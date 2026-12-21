@@ -3,4 +3,4 @@
 # synced = newest smartcampus commit whose EMS changes are ported here
 repo=smartcampus (private repository; see ROADMAP.md § 0)
 base=858a4f43b2bfcef87139d0730b41d2e1ec4ad9bd
-synced=858a4f43b2bfcef87139d0730b41d2e1ec4ad9bd
+synced=33fe76cbabf4070a581c9bdc4997b08b92df9aa3

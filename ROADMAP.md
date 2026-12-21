@@ -841,7 +841,9 @@ the dry runs above), T-DEP-3 (`push_server.sh --check`).
 
 Done when: both dry runs show no change to runtime files.
 
-### B7 — Upstream sync and freeze
+### B7 — Upstream sync and freeze (done locally 2026-12-21; freeze date pending owner)
+
+*Status 2026-12-21:* Created `tools/port_upstream.py` and `tools/UPSTREAM_LOG.md`. Reviewed `33fe76c` (site-only docs), updated `tools/UPSTREAM` `synced=33fe76c…`; `tools/check_upstream.sh` reports up to date. **D4** (freeze/cut-over date; recommended: cut over with `1.0.0`) remains with the owner.
 
 1. Run `tools/check_upstream.sh <SC>` at least once a week during Phase B. For
    every commit listed:
