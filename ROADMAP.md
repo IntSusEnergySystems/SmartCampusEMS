@@ -401,9 +401,9 @@ lines 20–30 and 395–405 (the redacted credentials).
 
 Done when: `main` on GitHub holds the import and the strict scan is clean.
 
-### B2 — Packaging, one test command, CI (done locally 2026-12-21; CI run pending push)
+### B2 — Packaging, one test command, CI (done 2026-12-21; CI green)
 
-*Status 2026-12-21:* Read-only checks recorded in `docs/deployments.md` (B49 & B52 Pis: Python `3.11.2`; bridge server: Python `3.12.3`). `pyproject.toml` created with `requires-python = ">=3.11"` (D6 keep `smartcampus_ems`, D7 `3.11–3.14`). `.github/workflows/ci.yml` created with `python` (incl. T-PKG), `web`, and `public` (`--strict`) jobs. `pip install .` verified in a fresh venv with import outside the repo. **D8** (branch protection on `main`) remains a GitHub UI action for the owner after CI is green.
+*Status 2026-12-21:* Read-only checks recorded in `docs/deployments.md` (B49 & B52 Pis: Python `3.11.2`; bridge server: Python `3.12.3`). `pyproject.toml` created with `requires-python = ">=3.11"` (D6 keep `smartcampus_ems`, D7 `3.11–3.14`). `.github/workflows/ci.yml` created and **all 8/8 jobs green** on run `50752135452` (`python` 3.11–3.14 incl. T-PKG, `web` incl. `php -l` & T-HOST, `public --strict`, `mysql` 8.0 T-APPLY/T-SQL-1..3, `php-api` T-WEB-1..4). While bringing up CI, fixed a real fresh-boot monotonic-clock bug in `src/smartcampus_ems/override.py` and `src/smartcampus_ems/setpoint_hold.py` (`_last_read` / `_last_refresh` sentinel changed from `0.0` to `None`, commit `62a1f74`) with a regression test. **D8** (branch protection on `main`) remains a GitHub UI action for the owner.
 
 Changes this repository. Read-only commands on the Pis.
 
@@ -475,9 +475,9 @@ Tests: CI green on a branch, then on `main`; `tools/test.sh` locally.
 Done when: CI is green and required for merging into `main` (GitHub branch
 protection: ask the owner, D8).
 
-### B3 — MySQL: migration runner and schema snapshot (done locally 2026-12-21; CI mysql job pending push)
+### B3 — MySQL: migration runner and schema snapshot (done 2026-12-21; CI mysql job green)
 
-*Status 2026-12-21:* Created `sql/mysql/apply.sh`, `sql/mysql/test_apply.sh` (T-APPLY OK), `sql/mysql/normalize.py`, `tests/test_normalize_schema.py` (OK), and `sql/mysql/ci_schema_check.sh`. Captured read-only production schema of all 12 `ems_*` tables into `sql/mysql/schema.snapshot.sql` (2 triggers preserved: `ems_readings_ai`, `ems_readings_au`) and all 32 stamps into `sql/mysql/production_stamps.txt`. Added the `mysql` job (`mysql:8.0`) to `.github/workflows/ci.yml`.
+*Status 2026-12-21:* Created `sql/mysql/apply.sh`, `sql/mysql/test_apply.sh` (T-APPLY OK), `sql/mysql/normalize.py`, `tests/test_normalize_schema.py` (OK), and `sql/mysql/ci_schema_check.sh`. Captured read-only production schema of all 12 `ems_*` tables into `sql/mysql/schema.snapshot.sql` (2 triggers preserved: `ems_readings_ai`, `ems_readings_au`) and all 32 stamps into `sql/mysql/production_stamps.txt`. CI `mysql` job (`mysql:8.0`) **green** on run `50752135452` (T-APPLY, T-SQL-1..3 exact match).
 
 Changes this repository. One *read-only* command on the server.
 
@@ -548,9 +548,9 @@ Tests: T-SQL-1 to T-SQL-3 (§ 10).
 
 Done when: the `mysql` CI job is green.
 
-### B4 — PHP host adapter (done locally 2026-12-21; CI php -l & T-HOST php -w check pending push)
+### B4 — PHP host adapter (done 2026-12-21; CI web & T-HOST green)
 
-*Status 2026-12-21:* Created `web/includes/host.php`, guarded `web/includes/db.php`, decoupled `ems_devices.php`, `ems_stats.php`, `overview-api.php`, and `api/monitoring.php` via `ems_host()` and `ems_hook()`. Added `examples/host/ems_host.minimal.php`, `examples/host/ems_host.smartcampus.php`, `docs/hosting.md`, and `tests/web/check_host_deps.sh` (wired into CI `web` job). Require-target check and raw function grep verified locally (PHP runs in CI).
+*Status 2026-12-21:* Created `web/includes/host.php`, guarded `web/includes/db.php`, decoupled `ems_devices.php`, `ems_stats.php`, `overview-api.php`, and `api/monitoring.php` via `ems_host()` and `ems_hook()`. Added `examples/host/ems_host.minimal.php`, `examples/host/ems_host.smartcampus.php`, `docs/hosting.md`, and `tests/web/check_host_deps.sh`. CI `web` job (`php -l`, `node --check`, `T-HOST`) **green** on run `50752135452`.
 
 Changes this repository. Goal: the files in `web/` no longer `require` any
 smartcampus file; everything site-specific comes from a host adapter.
@@ -686,9 +686,9 @@ comparison in B8.
 
 Done when: CI green, T-HOST OK.
 
-### B5 — PHP API contract tests (done locally 2026-12-21; CI php-api run & goldens pending push)
+### B5 — PHP API contract tests (done 2026-12-21; CI php-api green, goldens pending)
 
-*Status 2026-12-21:* Created `tests/web/fixtures.sql`, `ems_host.test.php`, `ems_host.nohooks.php`, `sc_like_db.php`, `ems_host.sc_like.php`, `router.php`, `run.sh`, and `test_api.py` (T-WEB-1..4). Added the `php-api` job (`mysql:8.0`, PHP 8.3 `pdo_mysql`, Python 3.12) to `.github/workflows/ci.yml`. Golden JSON files (`tests/web/golden/*.json`) are pending the first CI run (no PHP on workstation).
+*Status 2026-12-21:* Created `tests/web/fixtures.sql`, `ems_host.test.php`, `ems_host.nohooks.php`, `sc_like_db.php`, `ems_host.sc_like.php`, `router.php`, `run.sh`, and `test_api.py` (T-WEB-1..4). CI `php-api` job (`mysql:8.0`, PHP 8.3 `pdo_mysql`, Python 3.12) **green** on run `50752135452`. Golden JSON files (`tests/web/golden/*.json`) are still pending generation/review (`EMS_CHECK_GOLDENS=1`).
 
 Changes this repository. Goal: freeze the JSON behaviour of the four endpoints,
 so that later refactorings and the future Python backend (Phase E) can be
@@ -871,7 +871,9 @@ Done when: both dry runs show no change to runtime files.
    co-developer has commits in `EMS/`).
 3. At the freeze, `tools/check_upstream.sh` must print `up to date`.
 
-### B8 — smartcampus branch `ems-split`, and staging test
+### B8 — smartcampus branch `ems-split`, and staging test (local branch ready 2026-12-21; push, tag, and staging pending owner)
+
+*Status 2026-12-21:* Created local branch `ems-split` in `smartcampus` (not pushed; `main` untouched) with `EMS/core` submodule pinned to green commit `62a1f74` (re-pin to `v1.0.0-rc1` once owner approves tagging/pushing), moved files deleted per manifest, 14 symlinks created (0 broken), Basic Auth moved into root `.htaccess`, `EMS/ems_host.php` and `EMS/ems_host_ocpp.php` added, 7 site strategy tests updated (116/116 OK), and `update_server.sh` + `deploy.sh` updated (`bash -n` OK). Core tests pass via submodule (172/172 OK). Remaining for B8: owner approval to push `v1.0.0-rc1` and `ems-split`, plus staging test on server (needs `<WEB_SSH>` access and `EMS_WEB_AUTH`).
 
 Changes **smartcampus**, on a new branch `ems-split` (never on `main`). Run on
 the workstation unless a step says otherwise.
