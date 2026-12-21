@@ -318,6 +318,17 @@ class CollectorStrategyTest(unittest.TestCase):
         self.assertIn(("restore", {"control": "battery"}), driver.executed)
         col._spool.close()
 
+    def test_override_reads_on_fresh_boot_monotonic_clock(self):
+        from unittest.mock import patch
+        col = self.build_running()
+        with patch("smartcampus_ems.override.time.monotonic", return_value=5.0):
+            col._on_command({"id": 1, "device": "bat_test", "command": "discharge",
+                             "params": {"control": "battery", "value": 800}})
+            col._poll_once()
+        driver = col._driver_map["bat_test"]
+        self.assertIn(("battery_discharge", {"power_w": 800}), driver.executed)
+        col._spool.close()
+
 
 if __name__ == "__main__":
     unittest.main()

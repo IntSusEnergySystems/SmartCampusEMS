@@ -236,7 +236,7 @@ class OverrideManager:
         self._path = path
         self._refresh_s = refresh_s
         self._sample_path = sample_path
-        self._last_read = 0.0
+        self._last_read: float | None = None
         # Active holds keyed by (dkey, control_id) — one entry per CONTROL,
         # so a device with several subsystems (SMA battery+PV, Sigen ESS+EV)
         # can hold one override per subsystem simultaneously.
@@ -281,7 +281,7 @@ class OverrideManager:
         new override applies within milliseconds instead of at the next
         ~30 s file read.
         """
-        self._last_read = 0.0
+        self._last_read = None
 
     def apply_patch(
         self,
@@ -422,7 +422,7 @@ class OverrideManager:
         # arrive between two file reads and must not wait for the throttle.
         # With no strategy layer this is a no-op — `want == have` for every
         # control, so not a single Modbus write is issued.
-        if time.monotonic() - self._last_read >= self._refresh_s:
+        if self._last_read is None or time.monotonic() - self._last_read >= self._refresh_s:
             self._last_read = time.monotonic()
             self._manual, self._manual_meta = self._read_desired(
                 now or datetime.now(), driver_map

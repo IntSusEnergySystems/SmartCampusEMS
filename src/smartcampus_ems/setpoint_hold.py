@@ -22,11 +22,11 @@ class SetpointHolder:
     def __init__(self, refresh_s: float) -> None:
         self._refresh_s = refresh_s
         self._active: dict[Key, tuple[str, dict[str, Any]]] = {}
-        self._last_refresh: dict[Key, float] = {}
+        self._last_refresh: dict[Key, float | None] = {}
 
     def activate(self, key: Key, command: str, params: dict[str, Any]) -> None:
         self._active[key] = (command, dict(params))
-        self._last_refresh[key] = 0.0
+        self._last_refresh[key] = None
         log.info("Setpoint hold active on %s/%s: %s %s", key[0], key[1], command, params)
 
     def deactivate(self, key: Key) -> None:
@@ -50,8 +50,8 @@ class SetpointHolder:
         for key, (command, params) in list(self._active.items()):
             driver = drivers.get(key[0])
             interval = self.interval_for(driver)
-            last = self._last_refresh.get(key, 0.0)
-            if now - last < interval:
+            last = self._last_refresh.get(key)
+            if last is not None and now - last < interval:
                 continue
             if driver is None:
                 continue
@@ -75,8 +75,8 @@ class SetpointHolder:
         soonest: float | None = None
         for key in self._active:
             interval = self.interval_for(drivers.get(key[0]))
-            last = self._last_refresh.get(key, 0.0)
-            remaining = max(0.0, interval - (now - last))
+            last = self._last_refresh.get(key)
+            remaining = 0.0 if last is None else max(0.0, interval - (now - last))
             if soonest is None or remaining < soonest:
                 soonest = remaining
         return soonest
