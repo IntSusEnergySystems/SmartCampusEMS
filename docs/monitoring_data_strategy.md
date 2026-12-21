@@ -107,10 +107,10 @@ before 009 is applied), so it stays backward-compatible.
 
 ## 3. Filling the rollups — `EMS/server/rollup.py`
 
-Mirrors `bridge.py`: reads `config.yaml`, runs as user `sylvain` from the
-**manual copy** at `/home/sylvain/scripts/smartcampus-ems/` (see
+Mirrors `bridge.py`: reads `config.yaml`, runs as `<BRIDGE_USER>` from the
+**manual copy** at `<BRIDGE_DIR>/` (see
 `EMS/server/README.md` § *Where the bridge runs* — the git checkout under
-`/home/smartcampus/public_html/EMS/server/` has no venv/`config.yaml`).
+`<WEBROOT>/EMS/server/` has no venv/`config.yaml`).
 
 ```
 rollup.py --backfill       # one-time, all existing raw history, chunked by day
@@ -121,10 +121,10 @@ rollup.py --incremental    # cron: re-aggregate the last ~2 h (idempotent UPSERT
 each tier is rewritten as new raw rows arrive. Inserts use
 `ON DUPLICATE KEY UPDATE`, so overlapping runs are safe.
 
-### Cron (user `sylvain` — no root needed)
+### Cron (user `<BRIDGE_USER>` — no root needed)
 
 ```cron
-*/15 * * * * cd /home/sylvain/scripts/smartcampus-ems && .venv/bin/python rollup.py --incremental >> /home/sylvain/scripts/smartcampus-ems/rollup.log 2>&1
+*/15 * * * * cd <BRIDGE_DIR> && .venv/bin/python rollup.py --incremental >> <BRIDGE_DIR>/rollup.log 2>&1
 ```
 
 ### Deploy rule (important)
@@ -134,7 +134,7 @@ each tier is rewritten as new raw rows arrive. Inserts use
 copy:
 
 ```bash
-scp EMS/server/rollup.py sylvain@negawatt.squoilin.eu:/home/sylvain/scripts/smartcampus-ems/
+scp EMS/server/rollup.py <BRIDGE_USER>@<SERVER>:<BRIDGE_DIR>/
 ```
 
 No `systemctl restart` is needed (it is a cron job, not a service). The repo
@@ -246,7 +246,7 @@ reference.
 After applying 007 + 008 + 009 + backfill on the server:
 
 ```bash
-ssh sylvain@negawatt.squoilin.eu 'cd /home/sylvain/scripts/smartcampus-ems && .venv/bin/python - <<"PY"
+ssh <BRIDGE_USER>@<SERVER> 'cd <BRIDGE_DIR> && .venv/bin/python - <<"PY"
 import yaml, pymysql, time
 d=yaml.safe_load(open("config.yaml"))["db"]
 c=pymysql.connect(host=d["host"],user=d["user"],password=d["pass"],database=d["name"]); cur=c.cursor()

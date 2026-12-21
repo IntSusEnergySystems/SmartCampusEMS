@@ -26,6 +26,6 @@ else
 fi
 
 echo "==> Public-repository scan"
-python3 tools/check_public.py
+python3 tools/check_public.py --strict
 
 echo "==> all local checks passed"

@@ -1,7 +1,7 @@
 # Real-time mode — a badge or a charging session on the pages in seconds
 
 **Status (2026-10-20):** deployed and tested on production (§6). **On** on the
-web server and on Luhan (B52); **off** on Rlabo (B49) — deployed, not needed
+web server and on `<PI_B52>` (B52); **off** on `<PI_B49>` (B49) — deployed, not needed
 there yet.
 
 Before this mode, a newly associated badge or a session that had just started
@@ -14,9 +14,9 @@ load on Modbus, MQTT or the database.
 
 | Machine | Switch | Takes effect |
 |---|---|---|
-| Web server (labothap) | `includes/config.php` → `'realtime' => true` — flip it with `bash ~/public_html/bin/set_realtime.sh true\|false` (as smartcampus: edits the file in place, keeps Apache's access) | pages: next request · badge worker: next cron minute |
-| Pi B49 (Rlabo) | `EMS/config/config.yaml` → `realtime: true` | `sudo systemctl restart smartcampus-ems` |
-| Pi B52 (Luhan) | `EMS/config/config.yaml` → `realtime: true` | `sudo systemctl restart smartcampus-ems` |
+| Web server (`<SERVER>`) | `includes/config.php` → `'realtime' => true` — flip it with `bash ~/public_html/bin/set_realtime.sh true\|false` (as smartcampus: edits the file in place, keeps Apache's access) | pages: next request · badge worker: next cron minute |
+| Pi B49 (`<PI_B49>`) | `EMS/config/config.yaml` → `realtime: true` | `sudo systemctl restart smartcampus-ems` |
+| Pi B52 (`<PI_B52>`) | `EMS/config/config.yaml` → `realtime: true` | `sudo systemctl restart smartcampus-ems` |
 
 **Off means off.** With `false` every machine runs exactly the code paths it ran
 before the switch existed: the badge worker does one pass per cron minute in
@@ -37,7 +37,7 @@ answers `failed` (hidden from the control-page history).
 whole cycle — every device, aggregates, the strategy — runs every 3–30 s for
 ≤ 15 min, and its readings ride the setpoint mirror (`_live`) instead of
 telemetry, so `ems_readings` does not grow. Same switch: refused with
-`realtime: false`. Rlabo (B49) was switched on for it.
+`realtime: false`. `<PI_B49>` (B49) was switched on for it.
 
 ## 2. Where the minute went, and what changed
 
@@ -153,8 +153,8 @@ at `73ba86e`, clean tree, migrations up to 030 — the deploy was exactly
 
 | Pi | Drift found | Resolution |
 |---|---|---|
-| Luhan (B52) | hand-edited `drivers/sigen_hybrid.py` (no git commit has it): ESS discharge **mode 5** where git writes mode 6; `devices.b52.yaml` reordered (functionally identical); older `sma_tripower.py` (unused on B52) | mode 5 is what the Sigenstack is proven to obey (15 kW orders → −15,0 kW within a minute, 2026-10-19) → new registry option `options.ess_discharge_mode: 5` on the B52 Sigen devices; the git driver then writes exactly what Luhan's file wrote (all 6 devices × 11 commands compared) |
-| Rlabo (B49) | `drivers/sigen_hybrid.py` from `73a5237` (31 Aug) | deployed from git: ESS paths identical, EV commands now write the power limit **before** the session start (`1f1f584`, already running on Luhan) |
+| `<PI_B52>` (B52) | hand-edited `drivers/sigen_hybrid.py` (no git commit has it): ESS discharge **mode 5** where git writes mode 6; `devices.b52.yaml` reordered (functionally identical); older `sma_tripower.py` (unused on B52) | mode 5 is what the Sigenstack is proven to obey (15 kW orders → −15,0 kW within a minute, 2026-10-19) → new registry option `options.ess_discharge_mode: 5` on the B52 Sigen devices; the git driver then writes exactly what `<PI_B52>`'s file wrote (all 6 devices × 11 commands compared) |
+| `<PI_B49>` (B49) | `drivers/sigen_hybrid.py` from `73a5237` (31 Aug) | deployed from git: ESS paths identical, EV commands now write the power limit **before** the session start (`1f1f584`, already running on `<PI_B52>`) |
 
 Hand-made `*.bak*` files in the Pis' `EMS/` (deleted by `sync_pi.sh --delete`)
 are kept in the pre-deploy tarballs below.
@@ -173,8 +173,8 @@ are kept in the pre-deploy tarballs below.
    on the Pi.
 
 **Deployed (switches off), 04:04–04:10 local.** Web `73ba86e` → `7d27866` with
-`git pull --ff-only` + `update_server.sh` (lint OK, no migration). Luhan and
-Rlabo with `sync_pi.sh`; afterwards both run exactly git `7d27866` (checksum
+`git pull --ff-only` + `update_server.sh` (lint OK, no migration). `<PI_B52>` and
+`<PI_B49>` with `sync_pi.sh`; afterwards both run exactly git `7d27866` (checksum
 dry-run: 0 differences) and published every device every cycle.
 
 **Live tests on production (02:11–02:26 UTC), each run with the switch on
@@ -205,9 +205,9 @@ write commits (the next telemetry flush) — **up to ~30 s before dispatch**
 (27–31 s in the history, 20–28 s measured tonight). It delays every first
 command of the control page and the OCPP → EMS burst alike. Fix: one
 `conn.commit()` after the SELECT in `_publish_pending_commands`; the bridge
-runs from `/home/sylvain/scripts/smartcampus-ems/` and needs a root restart.
+runs from `<BRIDGE_DIR>/` and needs a root restart.
 
-**Final state (02:26 UTC).** Web switch **on**, Luhan **on**, Rlabo **off**
+**Final state (02:26 UTC).** Web switch **on**, `<PI_B52>` **on**, `<PI_B49>` **off**
 (deployed, switch never turned on). Test residue: tag `SCTEST-RT01` left
 **blocked** in SteVe's tag list (inert, labelled); its two test taps deleted;
 the `_ems` test commands #169–#179 kept as audit rows (the control page's
@@ -218,11 +218,11 @@ history hides `script_status` and `burst`). Pre-deploy backups:
 copies on the workstation.
 
 **Bridge snapshot fix — applied 2026-10-20 07:35 local (`67cefb4`).** The
-running bridge (`/home/sylvain/scripts/smartcampus-ems/bridge.py`, a manual
+running bridge (`<BRIDGE_DIR>/bridge.py`, a manual
 copy — it was byte-identical to `EMS/server/bridge.py`) now commits after its
-command poll. Installed with scp as `sylvain` (previous file kept as
+command poll. Installed with scp as `<BRIDGE_USER>` (previous file kept as
 `bridge.py.bak-20261020-pre-commitfix`), restarted **without root**: the unit
-runs as `sylvain` with `Restart=always`, so `kill -TERM <MainPID>` → clean
+runs as `<BRIDGE_USER>` with `Restart=always`, so `kill -TERM <MainPID>` → clean
 stop, systemd restart 5 s later. Timed between the two sites' publishes: no
 telemetry cycle lost. Result, each command sent after 35 s of idle (the case
 that stalled): **2.4 s, 0.4 s, 0.4 s** INSERT → `done`, against 20–28 s

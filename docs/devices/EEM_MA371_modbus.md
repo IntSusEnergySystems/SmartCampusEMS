@@ -1,10 +1,10 @@
 # Phoenix Contact EEM-MA371 — Modbus / REST access
 
-Guide for reading the site energy meter over Modbus TCP (and REST) from the lab Raspberry Pi (`Rlabo`), for B49 (domestic lab) and B52 (university site).
+Guide for reading the site energy meter over Modbus TCP (and REST) from the lab Raspberry Pi (`<PI_B49>`), for B49 (domestic lab) and B52 (university site).
 
 **Device family:** Phoenix Contact **EMpro** — model **EEM-MA371** (Rogowski current inputs, Modbus/TCP, display). Order no. **2908307**.
 
-**Last tested:** 2026-06-22 from `Rlabo` (`10.0.0.155`) via `ssh rlabo-root` — meter at B49 home LAN `10.0.0.11`.
+**Last tested:** 2026-06-22 from `<PI_B49>` (`10.0.0.155`) via `ssh <PI_B49>` — meter at B49 home LAN `10.0.0.11`.
 
 Official user manual (PDF, repo): [EEM_5.pdf](/technical/compteur_EEM-MA371/EEM_5.pdf) (Phoenix Contact EMpro DIN rail documentation).
 
@@ -109,15 +109,15 @@ Further fields in the same table (reactive power per phase, apparent power, powe
 ### REST — one-shot status (simplest)
 
 ```bash
-ssh rlabo-root 'curl -s http://10.0.0.11/api/v1/measurements | python3 -m json.tool | head -60'
-ssh rlabo-root 'curl -s http://10.0.0.11/api/v1/meters | python3 -m json.tool | head -40'
-ssh rlabo-root 'curl -s http://10.0.0.11/api/v1/information | python3 -m json.tool'
+ssh <PI_B49> 'curl -s http://10.0.0.11/api/v1/measurements | python3 -m json.tool | head -60'
+ssh <PI_B49> 'curl -s http://10.0.0.11/api/v1/meters | python3 -m json.tool | head -40'
+ssh <PI_B49> 'curl -s http://10.0.0.11/api/v1/information | python3 -m json.tool'
 ```
 
 ### Modbus — one-shot status (Python)
 
 ```bash
-ssh rlabo-root 'python3 <<'"'"'EOF'"'"'
+ssh <PI_B49> 'python3 <<'"'"'EOF'"'"'
 import socket, struct
 IP = "10.0.0.11"
 UID = 1
@@ -149,7 +149,7 @@ EOF'
 ### Device identification (Modbus `0x0000`)
 
 ```bash
-ssh rlabo-root 'python3 -c "
+ssh <PI_B49> 'python3 -c "
 import socket,struct
 ip=\"10.0.0.11\"
 pdu=struct.pack(\">BBHH\",1,3,0,20)

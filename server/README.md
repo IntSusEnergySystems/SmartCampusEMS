@@ -40,13 +40,13 @@ behaviour.
 
 1. **Deploy code** — git pull on the server so `EMS/server/` and
    `sql/migrations/003_ems.sql` are present under
-   `/home/smartcampus/public_html/`.
+   `<WEBROOT>/`.
 
 2. **Mosquitto (root)** — TLS listener on port **8883**, password auth, no
    anonymous clients:
 
    ```bash
-   sudo bash /home/smartcampus/public_html/EMS/server/install_mosquitto.sh
+   sudo bash <WEBROOT>/EMS/server/install_mosquitto.sh
    ```
 
    Credentials are written to `/etc/mosquitto/smartcampus_ems_credentials.txt`
@@ -56,13 +56,13 @@ behaviour.
 
    ```bash
    mysql -u smartcampus -p smartcampus \
-     < /home/smartcampus/public_html/sql/migrations/003_ems.sql
+     < <WEBROOT>/sql/migrations/003_ems.sql
    ```
 
-4. **Bridge service (mostly non-root)** — as user `smartcampus`:
+4. **Bridge service (mostly non-root)** — as `<WEB_SSH>`:
 
    ```bash
-   cd /home/smartcampus/public_html/EMS/server
+   cd <WEBROOT>/EMS/server
    # Edit config.yaml: mqtt + db credentials (never commit this file)
    bash install_bridge.sh
    # Then as root:
@@ -152,7 +152,7 @@ all current channels on any site.
 ### Migration state
 
 Migrations are tracked by **file stamps** in
-`/home/smartcampus/public_html/.migrations/*.done` (not a DB table).
+`<WEBROOT>/.migrations/*.done` (not a DB table).
 `EMS/deploy/update_server.sh` bootstraps stamps from the live schema, then
 applies any un-stamped `sql/migrations/*.sql`. `006_ems_command_schedule.sql`
 (adds `ems_commands.execute_at`) is required by `ems_command.py` and is
@@ -182,19 +182,19 @@ auto-detected by the bootstrap.
 
 ```
 # /etc/systemd/system/smartcampus-ems-bridge.service
-User=sylvain
-WorkingDirectory=/home/sylvain/scripts/smartcampus-ems
-ExecStart=/home/sylvain/scripts/smartcampus-ems/.venv/bin/python bridge.py
+User=<BRIDGE_USER>
+WorkingDirectory=<BRIDGE_DIR>
+ExecStart=<BRIDGE_DIR>/.venv/bin/python bridge.py
 ```
 
-The bridge is a **manual copy** at `/home/sylvain/scripts/smartcampus-ems/`
-(user `sylvain`) — not the git checkout at `/home/smartcampus/public_html/EMS/server/`
+The bridge is a **manual copy** at `<BRIDGE_DIR>/`
+(user `<BRIDGE_USER>`) — not the git checkout at `<WEBROOT>/EMS/server/`
 (which has no venv/`config.yaml`). After changing `bridge.py`, copy it across and
 restart (root):
 
 ```bash
-scp EMS/server/bridge.py sylvain@negawatt.squoilin.eu:/home/sylvain/scripts/smartcampus-ems/
-ssh root@negawatt.squoilin.eu 'systemctl restart smartcampus-ems-bridge'
+scp EMS/server/bridge.py <BRIDGE_USER>@<SERVER>:<BRIDGE_DIR>/
+ssh <SERVER> 'systemctl restart smartcampus-ems-bridge'
 ```
 
 ---
@@ -202,7 +202,7 @@ ssh root@negawatt.squoilin.eu 'systemctl restart smartcampus-ems-bridge'
 ## Inspecting telemetry (MySQL)
 
 ```bash
-ssh sylvain@negawatt.squoilin.eu 'cd /home/sylvain/scripts/smartcampus-ems && .venv/bin/python - <<"PY"
+ssh <BRIDGE_USER>@<SERVER> 'cd <BRIDGE_DIR> && .venv/bin/python - <<"PY"
 import yaml, pymysql
 d=yaml.safe_load(open("config.yaml"))["db"]
 c=pymysql.connect(host=d["host"],user=d["user"],password=d["pass"],database=d["name"]); cur=c.cursor()
@@ -264,17 +264,17 @@ rollup tables** (`ems_readings_15m` / `_1h` / `_1d`, migration `008`) instead of
 scanning raw history each request, and migration `007` adds the covering index
 that makes the 60 s `latest` poll constant-time. The rollups are filled by
 `rollup.py` (below), which — like `bridge.py` — runs from the manual copy at
-`/home/sylvain/scripts/smartcampus-ems/`:
+`<BRIDGE_DIR>/`:
 
 ```
 rollup.py --backfill       # once, over all existing raw history
 rollup.py --incremental    # cron every 15 min (idempotent UPSERT of last ~2 h)
 ```
 
-sylvain crontab entry (no root needed):
+`<BRIDGE_USER>` crontab entry (no root needed):
 
 ```cron
-*/15 * * * * cd /home/sylvain/scripts/smartcampus-ems && .venv/bin/python rollup.py --incremental >> /home/sylvain/scripts/smartcampus-ems/rollup.log 2>&1
+*/15 * * * * cd <BRIDGE_DIR> && .venv/bin/python rollup.py --incremental >> <BRIDGE_DIR>/rollup.log 2>&1
 ```
 
 Optional raw-purge escape hatch (only if storage ever needs capping — the UI keeps

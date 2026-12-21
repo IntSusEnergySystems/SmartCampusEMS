@@ -334,7 +334,9 @@ Goal: a tagged release that smartcampus can switch to in one night with **no
 change of behaviour**: same Python code on the Pis, same bridge, same database
 (no DDL), same pages and JSON. About 2 to 3 weeks of work.
 
-### B1 — Public hygiene and first push
+### B1 — Public hygiene and first push (done 2026-12-21, local commit; push pending)
+
+*Status 2026-12-21:* Completed using recommended decisions: `tools/public_allowlist.txt` created for untouched production/reference files, doc references replaced with § 3 placeholders, `tools/check_public.py` skips its allowlist file, `tools/test.sh` runs `--strict` (0 FAIL, 0 WARN), **D1** option (a) keep private IP/MAC addresses, **D2** attributed UCI household dataset (CC BY 4.0) in `config/profiles/README.md`, `.gitignore` rules verified. **D3** (owner action on server): rotating the control-page password remains recommended. Note: import commit `416ec4a` was already pushed to `origin/main` before B1.
 
 Changes this repository. No production access.
 

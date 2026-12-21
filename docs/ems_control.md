@@ -249,7 +249,7 @@ the next override sync within 30 s.
 \* the wake event interrupts the collector's inner sleep loop; if it arrives in
 the narrow window between the last inner iteration and the next poll cycle, the
 override applies at the next cycle start (≤ `poll_interval_s`, 60 s default).
-Optional: lower `poll_interval_sec` to `1` in `/home/sylvain/scripts/smartcampus-ems/config.yaml`
+Optional: lower `poll_interval_sec` to `1` in `<BRIDGE_DIR>/config.yaml`
 for a snappier worst case (~1.5 s typical).
 
 **Seeing the effect** is a separate delay: the override applies in ~1 s, but the
@@ -387,7 +387,7 @@ the setpoint mirror nests into the existing JSON column) and **no bridge
 change**. Deploy order matters for the Pis: the new collector understands both
 override file formats, so website-first or Pi-first are both safe; after a Pi
 restart, re-install the template (`sc.py template` or `sc.py clear`, per site —
-`SC_PI=luhan-root` for B52) so `data/override.yaml` carries the nested
+`SC_PI=<PI_B52>` for B52) so `data/override.yaml` carries the nested
 per-control blocks **of that site** (templates are per-site:
 `EMS/config/override.sample.<site>.yaml`). Sanity check after deploy:
 `python3 -m unittest discover -s EMS/tests` (on the Pi or the workstation),
@@ -395,9 +395,9 @@ then `?action=devices` on each alias shows `controls[]` per device.
 
 One-time, already done at rollout (documented for reference):
 
-1. **htpasswd** (no root, on the server as `smartcampus`):
+1. **htpasswd** (no root, on the server as `<WEB_SSH>`):
    ```bash
-   htpasswd -c /home/smartcampus/public_html/includes/ems-control.htpasswd <user>
+   htpasswd -c <HTPASSWD> <user>
    # or without apache2-utils:
    #   printf '<user>:%s\n' "$(openssl passwd -apr1 '<password>')" > …/ems-control.htpasswd
    chmod 640 …/ems-control.htpasswd   # readable by Apache (www-data) via group
@@ -406,17 +406,17 @@ One-time, already done at rollout (documented for reference):
    procedure as `includes/config.php` (root README §5).
 2. **Bridge update + restart** (root, once): copy the new `bridge.py` to the
    manual service copy and restart — scripted in
-   `/home/sylvain/scripts/ems-control-finalize.sh` on the server:
+   `ems-control-finalize.sh` on the server:
    ```bash
-   sudo bash /home/sylvain/scripts/ems-control-finalize.sh
+   sudo bash ems-control-finalize.sh
    ```
 
 ### Rollback
 
 ```bash
 git revert <commit> && EMS/deploy/deploy.sh --push     # website + Pi
-scp EMS/server/bridge.py sylvain@negawatt:scripts/smartcampus-ems/   # old bridge
-ssh root@labothap 'systemctl restart smartcampus-ems-bridge'
+scp EMS/server/bridge.py <BRIDGE_USER>@<SERVER>:<BRIDGE_DIR>/   # old bridge
+ssh <SERVER> 'systemctl restart smartcampus-ems-bridge'
 ```
 The old bridge simply ignores the `…/setpoint` topic; the Pi ignores commands
 if the callback is reverted. `ems_commands` rows stay as audit history.
@@ -464,7 +464,7 @@ if the callback is reverted. `ems_commands` rows stay as audit history.
 | Path | Writes | Notes |
 |---|---|---|
 | **Web `/controlb49/` · `/controlb52/`** | override file (via MQTT + wake) | full audit (`ems_commands`), ~1–4 s, scheduler + SoC stop, per-control |
-| `sc.py` (workstation, SSH) | override file (**regenerates the whole file from the site template**) | may clobber concurrent web edits of *other* devices — prefer the web UI when both are in use. Site-aware: detected from the Pi's `config.yaml` (`SC_PI=luhan-root` → B52, `SC_SITE` overrides). Supports `--soc 80` like the web UI and `--control battery\|pv\|ess\|ev` on multi-control devices (optional when the mode word is unambiguous: `limit` → SMA `pv`) |
+| `sc.py` (workstation, SSH) | override file (**regenerates the whole file from the site template**) | may clobber concurrent web edits of *other* devices — prefer the web UI when both are in use. Site-aware: detected from the Pi's `config.yaml` (`SC_PI=<PI_B52>` → B52, `SC_SITE` overrides). Supports `--soc 80` like the web UI and `--control battery\|pv\|ess\|ev` on multi-control devices (optional when the mode word is unambiguous: `limit` → SMA `pv`) |
 | `nano` on the Pi | override file directly | applied within ~30 s (no wake); nested per-control entries documented in the template header |
 | **Site strategy** (`/controlb49/script.html` or `data/strategy.<site>.py`) | nothing — it requests setpoints in memory each cycle | only on controls switched to *Automatique*; never touches the override file, so the manual layer stays clean. See [`ems_strategy.md`](ems_strategy.md) |
 

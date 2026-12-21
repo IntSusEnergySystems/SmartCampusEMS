@@ -6,7 +6,7 @@ Eniris reference material lives in `eniris/` and is out of scope here.
 ## Goals
 
 1. **Replace Eniris locally** for B49 (and later B52): read SMA inverter + site meter over Modbus TCP, publish to Smart Campus MQTT.
-2. **Resilient operation** on `Rlabo`: systemd auto-restart, SQLite spool when offline, per-device fault isolation.
+2. **Resilient operation** on `<PI_B49>`: systemd auto-restart, SQLite spool when offline, per-device fault isolation.
 3. **Control path** for SMA (power limit, battery discharge, restore) via MQTT commands — CLI/MQTT only for now.
 4. **Shared contracts** with server/website agents: topic names, JSON payloads, channel keys (`sma_b49`, `eem_b49`).
 

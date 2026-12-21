@@ -54,9 +54,9 @@ Controls per device: SMA `battery` (charge/discharge W) + `pv` (limit %) —
 (charge/discharge W, remote_ems) + `ev` (charge/discharge W max limits,
 charger_on/charger_off); Ambibox single control (charge/discharge W, wake).
 
-`SC_PI` (default `rlabo-root`) and `SC_PI_DIR` (default `/home/pi/smartcampus`)
+`SC_PI` (default: `<PI_B49>`) and `SC_PI_DIR` (default: `<PI_DIR>`)
 select the target. Off-LAN, jump through the server:
-`ssh -J sylvain@negawatt.squoilin.eu rlabo-root …` (or set `SC_PI` accordingly).
+`ssh -J <BRIDGE_USER>@<SERVER> <PI_B49> …` (or set `SC_PI` accordingly).
 
 ## The override file (edit by hand with `nano` on the Pi)
 
@@ -123,11 +123,11 @@ Bypass the service and write the device directly. Stop the service first, or
 use them only for `status` while the service runs:
 
 ```bash
-ssh rlabo-root 'cd ~/smartcampus/EMS && python3 scripts/sma.py status'
-ssh rlabo-root 'cd ~/smartcampus/EMS && python3 scripts/sma.py charge 0 --hold'  # Ctrl-C restores
+ssh <PI_B49> 'cd ~/smartcampus/EMS && python3 scripts/sma.py status'
+ssh <PI_B49> 'cd ~/smartcampus/EMS && python3 scripts/sma.py charge 0 --hold'  # Ctrl-C restores
 
-ssh rlabo-root 'cd ~/smartcampus/EMS && python3 scripts/ambibox.py status'
-ssh rlabo-root 'cd ~/smartcampus/EMS && python3 scripts/ambibox.py discharge 3000 --hold'
+ssh <PI_B49> 'cd ~/smartcampus/EMS && python3 scripts/ambibox.py status'
+ssh <PI_B49> 'cd ~/smartcampus/EMS && python3 scripts/ambibox.py discharge 3000 --hold'
 ```
 
 Ambibox `--hold` rewrites every **2 s** (not 30 s). Stop sid-os manual charge
@@ -136,8 +136,8 @@ first. From Paused, `wake` or a discharge setpoint restarts the session.
 ## autel.py — B52 Autel AC chargers, read-only
 
 ```bash
-ssh luhan-root 'cd ~pi/smartcampus/EMS && python3 scripts/autel.py status'             # all ten
-ssh luhan-root 'cd ~pi/smartcampus/EMS && python3 scripts/autel.py watch --every 10 10'  # Borne 10
+ssh <PI_B52> 'cd ~pi/smartcampus/EMS && python3 scripts/autel.py status'             # all ten
+ssh <PI_B52> 'cd ~pi/smartcampus/EMS && python3 scripts/autel.py watch --every 10 10'  # Borne 10
 ```
 
 Never writes: Eniris is the chargers' Modbus master (Autel EMS mode). Finds the

@@ -94,7 +94,7 @@ def main() -> int:
     fails = warns = 0
     for path in tracked_and_new_files():
         rel = path.relative_to(ROOT).as_posix()
-        if path.suffix in BINARY_SUFFIXES or not path.is_file() or rel == "tools/check_public.py":
+        if path.suffix in BINARY_SUFFIXES or not path.is_file() or rel in ("tools/check_public.py", "tools/public_allowlist.txt"):
             continue
         try:
             lines = path.read_text(encoding="utf-8").splitlines()
