@@ -40,9 +40,6 @@
 const EMS_CONTROL_TZ = 'Europe/Brussels';
 
 require_once __DIR__ . '/../includes/ems_devices.php';
-// billing.php (prices, ULiège's cost of a kWh) + ocpp_monitoring.php (Autel
-// ids, SteVe access) + SC_SIGEN_B52 (Sigen DC ids) — all through one file.
-require_once __DIR__ . '/../includes/charge_live.php';
 
 header('Cache-Control: no-store');
 
@@ -135,7 +132,6 @@ const OV_BURST_INTERVAL = ['b49' => 5, 'b52' => 10];
 const OV_BURST_SECONDS = 300;
 const OV_DAY_STEP_S = 120;
 const OV_INJECTION_COST = 5.0;          // €/MWh, c_inj — docs/B52_marginal_price.md
-const OV_CONNECTED = ['Preparing', 'Charging', 'SuspendedEV', 'SuspendedEVSE', 'Finishing'];
 
 /** The mirror row: [setpoints array, updated_at epoch] (empty when absent). */
 function ov_mirror(PDO $pdo): array
@@ -190,100 +186,15 @@ function ov_price_now(?array $slots, array $cost, int $now): ?array
     return null;
 }
 
-function ov_price_row(float $eurMwh, array $cost): array
+function ov_price_row(float $eurMwh, array $cost): ?array
 {
+    $buy = ems_hook('price_buy_ct', $eurMwh, $cost);
+    if (!is_numeric($buy)) return null;
     return [
         'eur_mwh' => round($eurMwh, 2),
-        'buy_ct'  => round(sc_uliege_cost_ct($eurMwh, $cost), 2),
+        'buy_ct'  => round((float)$buy, 2),
         'sell_ct' => round(($eurMwh - OV_INJECTION_COST) / 10, 2),
     ];
-}
-
-/**
- * B52 chargers as OCPP sees them: online / car connected / charging, and
- * the AC power (the Autel have no EMS driver). File-cached 10 s: two pages
- * polling every 2–3 s cost SteVe one round of queries per 10 s.
- */
-function ov_ocpp_b52(PDO $pdo, int $now): ?array
-{
-    $who = function_exists('posix_geteuid') ? (string)posix_geteuid() : 'u';
-    $cache = sys_get_temp_dir() . "/sc_overview_ocpp_b52_{$who}.json";
-    $hit = is_file($cache) ? json_decode((string)@file_get_contents($cache), true) : null;
-    if (is_array($hit) && ($hit['at'] ?? 0) > $now - 10) return $hit['data'];
-
-    $data = null;
-    try {
-        $steve = sc_ocpp_steve_db();
-        if ($steve) $data = ov_ocpp_read($steve, $pdo, $now);
-    } catch (Throwable $e) {
-        $data = null;
-    }
-    if ($data === null && is_array($hit) && ($hit['at'] ?? 0) > $now - 300) {
-        $data = $hit['data'];                     // a stale picture beats none
-    }
-    @file_put_contents($cache, json_encode(['at' => $now, 'data' => $data]), LOCK_EX);
-    return $data;
-}
-
-function ov_ocpp_read(PDO $steve, PDO $pdo, int $now): array
-{
-    $fleets = ['ac' => [], 'dc' => []];
-    foreach (SC_OCPP_AUTEL as $id => $n) $fleets['ac'][$id] = ['n' => $n, 'dkey' => null];
-    foreach (SC_SIGEN_B52 as $id => $info) $fleets['dc'][$id] = ['n' => $info['n'], 'dkey' => $info['dkey']];
-    $ids = array_merge(array_keys($fleets['ac']), array_keys($fleets['dc']));
-    $ph = implode(',', array_fill(0, count($ids), '?'));
-
-    // Connector 1 of every box, then its latest state — the same per-connector
-    // `ORDER BY status_timestamp DESC LIMIT 1` the Monitoring tab runs.
-    $stmt = $steve->prepare(
-        "SELECT charge_box_id, evse_pk FROM evse WHERE evse_id = 1 AND charge_box_id IN ($ph)"
-    );
-    $stmt->execute($ids);
-    $qState = $steve->prepare(
-        'SELECT status FROM connector_status WHERE evse_pk = ? ORDER BY status_timestamp DESC LIMIT 1'
-    );
-    $state = [];
-    foreach ($stmt->fetchAll() as $r) {
-        $qState->execute([(int)$r['evse_pk']]);
-        $st = $qState->fetchColumn();
-        $state[$r['charge_box_id']] = ['status' => $st === false ? null : (string)$st,
-                                       'evse_pk' => (int)$r['evse_pk']];
-    }
-    $presence = sc_ocpp_presence_now($pdo, $ids, $now);
-    $qPower = $steve->prepare(
-        "SELECT value FROM connector_meter_value
-          WHERE evse_pk = ? AND measurand = 'Power.Active.Import' AND phase IS NULL
-            AND value_timestamp >= FROM_UNIXTIME(?)
-          ORDER BY value_timestamp DESC LIMIT 1"
-    );
-
-    $out = [];
-    foreach ($fleets as $kind => $boxes) {
-        $sum = ['total' => count($boxes), 'online' => 0, 'connected' => 0, 'charging' => 0,
-                'power_w' => $kind === 'ac' ? 0.0 : null, 'boxes' => []];
-        foreach ($boxes as $id => $meta) {
-            $st = $state[$id]['status'] ?? null;
-            $online = ($presence[$id] ?? true) && $st !== null && $st !== 'Unavailable' && $st !== 'Faulted';
-            $connected = $online && in_array($st, OV_CONNECTED, true);
-            $charging = $online && $st === 'Charging';
-            $power = null;
-            if ($kind === 'ac' && $charging && isset($state[$id]['evse_pk'])) {
-                $qPower->execute([$state[$id]['evse_pk'], $now - 300]);
-                $v = $qPower->fetchColumn();
-                $power = is_numeric($v) ? max(0.0, (float)$v) : null;
-                if ($power !== null) $sum['power_w'] += $power;
-            }
-            $sum['online'] += $online ? 1 : 0;
-            $sum['connected'] += $connected ? 1 : 0;
-            $sum['charging'] += $charging ? 1 : 0;
-            $sum['boxes'][] = ['n' => $meta['n'], 'dkey' => $meta['dkey'], 'state' => $st,
-                               'online' => $online, 'connected' => $connected,
-                               'charging' => $charging, 'power_w' => $power];
-        }
-        usort($sum['boxes'], static fn($a, $b) => $a['n'] <=> $b['n']);
-        $out[$kind] = $sum;
-    }
-    return $out;
 }
 
 function action_state(): void
@@ -347,10 +258,13 @@ function action_state(): void
     }
 
     // ---- price of the current quarter-hour ---------------------------------
-    $cost = sc_billing_config()['cost'];
-    $price = ov_price_now(sc_dayahead_slots($cost, $now), $cost, $now);
-    if ($price === null && isset($values["signals_{$site}"]['dayahead_eur_mwh'])) {
-        $price = ov_price_row((float)$values["signals_{$site}"]['dayahead_eur_mwh'], $cost);
+    $cost = ems_hook('price_cost_config');
+    $price = null;
+    if (is_array($cost)) {
+        $price = ov_price_now(ems_hook('price_dayahead_slots', $cost, $now), $cost, $now);
+        if ($price === null && isset($values["signals_{$site}"]['dayahead_eur_mwh'])) {
+            $price = ov_price_row((float)$values["signals_{$site}"]['dayahead_eur_mwh'], $cost);
+        }
     }
 
     $ages = [];
@@ -372,8 +286,8 @@ function action_state(): void
         ],
         'price'    => $price,
     ];
-    if ($site === 'b52') {
-        $out['ocpp'] = ov_ocpp_b52($pdo, $now);
+    foreach ((array) ems_hook('overview_extra', $site, $pdo, $now) as $k => $v) {
+        $out[$k] = $v;
     }
     if ($live !== null) {
         $since = isset($_GET['since']) && ctype_digit((string)$_GET['since']) ? (int)$_GET['since'] : 0;
@@ -414,10 +328,12 @@ function action_day(): void
         $series["{$dev}/{$ch}"] = $arr;
     }
 
-    $cost = sc_billing_config()['cost'];
+    $cost = ems_hook('price_cost_config');
     $prices = [];
-    foreach (sc_dayahead_slots($cost, $now) ?? [] as [$t, $p]) {
-        if ($t >= $t0 && $t < $t1) $prices[] = [(int)$t, round((float)$p, 2)];
+    if (is_array($cost)) {
+        foreach (ems_hook('price_dayahead_slots', $cost, $now) ?? [] as [$t, $p]) {
+            if ($t >= $t0 && $t < $t1) $prices[] = [(int)$t, round((float)$p, 2)];
+        }
     }
 
     sc_json([
@@ -429,8 +345,10 @@ function action_day(): void
         'step'   => $step,
         'series' => $series ?: new stdClass(),
         'prices' => $prices,
-        'tariff' => ['vat' => $cost['vat'], 'tau_vol' => $cost['tau_vol'],
-                     'lambda' => $cost['lambda'], 'c_inj' => OV_INJECTION_COST],
+        'tariff' => is_array($cost)
+            ? ['vat' => $cost['vat'], 'tau_vol' => $cost['tau_vol'],
+               'lambda' => $cost['lambda'], 'c_inj' => OV_INJECTION_COST]
+            : null,
     ]);
 }
 

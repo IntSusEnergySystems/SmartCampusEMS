@@ -321,7 +321,7 @@ function ems_control_devices(): array
     if ($cache !== null) {
         return $cache;
     }
-    $path = __DIR__ . '/../EMS/config/devices.' . ems_control_site() . '.yaml';
+    $path = ems_host()['site_config_dir'] . '/devices.' . ems_control_site() . '.yaml';
     if (!is_file($path) || !is_readable($path)) {
         ems_fail("device registry not readable: {$path}", 500);
     }

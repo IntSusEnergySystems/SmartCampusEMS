@@ -548,7 +548,9 @@ Tests: T-SQL-1 to T-SQL-3 (§ 10).
 
 Done when: the `mysql` CI job is green.
 
-### B4 — PHP host adapter
+### B4 — PHP host adapter (done locally 2026-12-21; CI php -l & T-HOST php -w check pending push)
+
+*Status 2026-12-21:* Created `web/includes/host.php`, guarded `web/includes/db.php`, decoupled `ems_devices.php`, `ems_stats.php`, `overview-api.php`, and `api/monitoring.php` via `ems_host()` and `ems_hook()`. Added `examples/host/ems_host.minimal.php`, `examples/host/ems_host.smartcampus.php`, `docs/hosting.md`, and `tests/web/check_host_deps.sh` (wired into CI `web` job). Require-target check and raw function grep verified locally (PHP runs in CI).
 
 Changes this repository. Goal: the files in `web/` no longer `require` any
 smartcampus file; everything site-specific comes from a host adapter.

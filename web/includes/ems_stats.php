@@ -39,7 +39,7 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/billing.php';   // sc_db(), sc_billing_config(), sc_uliege_cost_ct()
+require_once __DIR__ . '/db.php';
 
 const EMS_STATS_TZ = 'Europe/Brussels';
 const EMS_STATS_VERSION = 1;
@@ -74,12 +74,18 @@ function ems_stats_day_bounds(string $day): array
     return [$d->getTimestamp(), $d->modify('+1 day')->getTimestamp()];
 }
 
-/** Buy price in ct/kWh TVAC for a day-ahead price in €/MWh. */
-function ems_stats_buy_ct(float $eurMwh): float
+/** Buy price in ct/kWh TVAC for a day-ahead price in €/MWh, or null without price hooks. */
+function ems_stats_buy_ct(float $eurMwh): ?float
 {
     static $cost = null;
-    if ($cost === null) $cost = sc_billing_config()['cost'];
-    return sc_uliege_cost_ct($eurMwh, $cost);
+    static $loaded = false;
+    if (!$loaded) {
+        $cost = ems_hook('price_cost_config');
+        $loaded = true;
+    }
+    if (!is_array($cost)) return null;
+    $ct = ems_hook('price_buy_ct', $eurMwh, $cost);
+    return is_numeric($ct) ? (float)$ct : null;
 }
 
 /**
@@ -254,6 +260,7 @@ function ems_stats_summary(PDO $pdo, string $dkey, int $days = 30): array
     }
     if (!$rows) return ['available' => false, 'reason' => 'no_stats'];
 
+    $hasPrice = is_array(ems_hook('price_cost_config'));
     $sum = static fn(string $k) => array_sum(array_map(static fn($r) => (float)($r[$k] ?? 0), $rows));
     $eIn = $sum('e_in_kwh');
     $eOut = $sum('e_out_kwh');
@@ -262,20 +269,20 @@ function ems_stats_summary(PDO $pdo, string $dkey, int $days = 30): array
     $cap = (float)($lastRow['capacity_kwh'] ?? 0) ?: null;
     $dStored = ($cap && $firstRow['soc_start'] !== null && $lastRow['soc_end'] !== null)
         ? ($lastRow['soc_end'] - $firstRow['soc_start']) / 100 * $cap : 0.0;
-    $costIn = $sum('cost_in_eur');
-    $valueOut = $sum('value_out_eur');
+    $costIn = $hasPrice ? $sum('cost_in_eur') : null;
+    $valueOut = $hasPrice ? $sum('value_out_eur') : null;
     $idleH = $sum('idle_h');
     $own = $sum('idle_dc_kwh');                            // the battery's own consumption
-    $priceIn = $sum('e_in_priced_kwh') > 0 ? $costIn / $sum('e_in_priced_kwh') : null;   // €/kWh
-    $gross = $valueOut - $costIn;
+    $priceIn = ($hasPrice && $sum('e_in_priced_kwh') > 0) ? $costIn / $sum('e_in_priced_kwh') : null;   // €/kWh
+    $gross = $hasPrice ? ($valueOut - $costIn) : null;
     // energy left in (or taken from) the battery, valued at what it cost
-    $stock = $priceIn !== null ? $dStored * $priceIn : 0.0;
+    $stock = $priceIn !== null ? $dStored * $priceIn : ($hasPrice ? 0.0 : null);
 
     $daily = [];
     foreach ($rows as $day => $r) {
         $daily[] = [
             'day' => $day,
-            'benefit_eur' => round((float)$r['value_out_eur'] - (float)$r['cost_in_eur'], 2),
+            'benefit_eur' => $hasPrice ? round((float)$r['value_out_eur'] - (float)$r['cost_in_eur'], 2) : null,
             'e_in_kwh' => round((float)$r['e_in_kwh'], 1),
             'e_out_kwh' => round((float)$r['e_out_kwh'], 1),
             'coverage' => $r['coverage'] ?? null,
@@ -320,21 +327,21 @@ function ems_stats_summary(PDO $pdo, string $dkey, int $days = 30): array
         'charge_h' => round($sum('charge_h'), 1),
         'discharge_h' => round($sum('discharge_h'), 1),
         'price_in_ct' => $priceIn !== null ? round($priceIn * 100, 2) : null,
-        'price_out_ct' => $ratio($valueOut * 100, $sum('e_out_priced_kwh'), 2),
-        'cost_in_eur' => round($costIn, 2),
-        'value_out_eur' => round($valueOut, 2),
-        'gross_eur' => round($gross, 2),
-        'stock_eur' => round($stock, 2),
-        'benefit_eur' => round($gross + $stock, 2),
-        'benefit_per_day_eur' => round(($gross + $stock) / $nDays, 2),
+        'price_out_ct' => $hasPrice ? $ratio($valueOut * 100, $sum('e_out_priced_kwh'), 2) : null,
+        'cost_in_eur' => $costIn !== null ? round($costIn, 2) : null,
+        'value_out_eur' => $valueOut !== null ? round($valueOut, 2) : null,
+        'gross_eur' => $gross !== null ? round($gross, 2) : null,
+        'stock_eur' => $stock !== null ? round($stock, 2) : null,
+        'benefit_eur' => $hasPrice ? round($gross + $stock, 2) : null,
+        'benefit_per_day_eur' => $hasPrice ? round(($gross + $stock) / $nDays, 2) : null,
         // what the strategy earns, apart from the battery's own consumption —
         // which it would draw idle too (heating, auxiliaries): a cost of owning
         // the battery, not of cycling it
         'arbitrage_eur' => $priceIn !== null ? round($gross + $stock + $own * $priceIn, 2) : null,
         'spread_ct' => ($priceIn !== null && $sum('e_out_priced_kwh') > 0)
             ? round($valueOut * 100 / $sum('e_out_priced_kwh') - $priceIn * 100, 2) : null,
-        'best_day' => $daily[array_search(max($benefits), $benefits, true)] ?? null,
-        'worst_day' => $daily[array_search(min($benefits), $benefits, true)] ?? null,
+        'best_day' => $hasPrice ? ($daily[array_search(max($benefits), $benefits, true)] ?? null) : null,
+        'worst_day' => $hasPrice ? ($daily[array_search(min($benefits), $benefits, true)] ?? null) : null,
         'daily' => $daily,
         'profile' => $profile,
     ];

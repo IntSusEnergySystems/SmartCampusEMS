@@ -454,50 +454,7 @@ try {
         sc_json(ems_stats_summary($pdo, $device, $days));
     }
 
-    if ($action === 'ocpp_latest' || $action === 'ocpp_series') {
-        require_once __DIR__ . '/../includes/ocpp_monitoring.php';
-
-        // SteVe's database, through the badge module's account (`ocpp.db`).
-        $steve = sc_ocpp_steve_db();
-        if (!$steve) {
-            ems_fail('ocpp_db_unavailable');
-        }
-
-        try {
-            if ($action === 'ocpp_latest') {
-                $site = $_GET['site'] ?? '';
-                if (!ems_valid_id($site)) {
-                    ems_fail('invalid_site');
-                }
-                sc_json(sc_ocpp_latest_payload($steve, $pdo));
-            }
-
-            $device = $_GET['device'] ?? '';
-            if (!ems_valid_id($device)) {
-                ems_fail('invalid_device');
-            }
-            $channels = array_values(array_filter(
-                array_map('trim', explode(',', $_GET['channels'] ?? '')),
-                'ems_valid_id'
-            ));
-            if (!$channels) {
-                ems_fail('invalid_channels');
-            }
-            $range = $_GET['range'] ?? 'day';
-            if (!in_array($range, ['day', 'week', 'month', 'all'], true)) {
-                ems_fail('invalid_range');
-            }
-            $maxpoints = isset($_GET['maxpoints']) ? (int)$_GET['maxpoints'] : 500;
-            $maxpoints = max(50, min(2000, $maxpoints));
-
-            sc_json(sc_ocpp_series_payload($steve, $pdo, $device, $channels, $range, $maxpoints));
-        } catch (PDOException $e) {
-            // A table the `ocpp.db` account cannot read, or SteVe's schema
-            // moved. The page renders its offline state; it must never see a
-            // 500.
-            ems_fail('ocpp_db_unavailable');
-        }
-    }
+    ems_hook('monitoring_action', $action, $pdo, (string)($_GET['site'] ?? ''));
 
     ems_fail('unknown_action');
 
