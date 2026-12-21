@@ -1,0 +1,35 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  python:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix: { python: ["3.11", "3.12", "3.13", "3.14"] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "${{ matrix.python }}" }
+      - run: pip install -r requirements.txt PyMySQL
+      - run: PYTHONPATH=src python -m unittest discover -s tests
+      - name: Package install smoke test (T-PKG)
+        run: |
+          python -m venv /tmp/ems-pkg-venv
+          /tmp/ems-pkg-venv/bin/pip install .
+          (cd /tmp && /tmp/ems-pkg-venv/bin/python -c "import smartcampus_ems.collector")
+          rm -rf /tmp/ems-pkg-venv
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: "8.3" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: find web -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: for f in web/assets/js/*.js; do node --check "$f"; done
+  public:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/check_public.py --strict
+  # mysql: added in B3, php-api: added in B5

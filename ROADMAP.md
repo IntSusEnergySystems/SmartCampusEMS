@@ -401,7 +401,9 @@ lines 20–30 and 395–405 (the redacted credentials).
 
 Done when: `main` on GitHub holds the import and the strict scan is clean.
 
-### B2 — Packaging, one test command, CI
+### B2 — Packaging, one test command, CI (done locally 2026-12-21; CI run pending push)
+
+*Status 2026-12-21:* Read-only checks recorded in `docs/deployments.md` (B49 & B52 Pis: Python `3.11.2`; bridge server: Python `3.12.3`). `pyproject.toml` created with `requires-python = ">=3.11"` (D6 keep `smartcampus_ems`, D7 `3.11–3.14`). `.github/workflows/ci.yml` created with `python` (incl. T-PKG), `web`, and `public` (`--strict`) jobs. `pip install .` verified in a fresh venv with import outside the repo. **D8** (branch protection on `main`) remains a GitHub UI action for the owner after CI is green.
 
 Changes this repository. Read-only commands on the Pis.
 
