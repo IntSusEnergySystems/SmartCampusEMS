@@ -782,7 +782,9 @@ Tests: T-WEB-1 to T-WEB-4 (§ 10).
 
 Done when: the `php-api` job is green.
 
-### B6 — Deployment tooling (Pis and bridge)
+### B6 — Deployment tooling (Pis and bridge) (done locally 2026-12-21; Pi drift found)
+
+*Status 2026-12-21:* Created `deploy/assemble.sh` (excludes `*.egg-info/`), `deploy/push_pi.sh`, `deploy/push_server.sh`, `deploy/check_dry_run.py`, `tests/test_check_dry_run.py`, and `tests/test_assemble.py` (3/3 OK). Read-only `push_server.sh --check` reported **`identical`**. Read-only Pi dry runs against base commit `858a4f4` detected **content drift** vs the base commit (reported to the owner outside this repo, counts only: B49: 3 `src/`, 1 `scripts/`, 2 new `config/` files; B52: 4 `src/` + 1 `.bak` file, 1 `scripts/`, 2 modified + 2 new `config/` files; plus timestamp/permission-only flags and non-empty excluded dirs). Per B6 step 5, **stop before deploying to Pis** until the owner reconciles the drift.
 
 Changes this repository. *Read-only* dry runs against production.
 
