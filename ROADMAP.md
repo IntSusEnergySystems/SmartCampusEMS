@@ -475,7 +475,9 @@ Tests: CI green on a branch, then on `main`; `tools/test.sh` locally.
 Done when: CI is green and required for merging into `main` (GitHub branch
 protection: ask the owner, D8).
 
-### B3 — MySQL: migration runner and schema snapshot
+### B3 — MySQL: migration runner and schema snapshot (done locally 2026-12-21; CI mysql job pending push)
+
+*Status 2026-12-21:* Created `sql/mysql/apply.sh`, `sql/mysql/test_apply.sh` (T-APPLY OK), `sql/mysql/normalize.py`, `tests/test_normalize_schema.py` (OK), and `sql/mysql/ci_schema_check.sh`. Captured read-only production schema of all 12 `ems_*` tables into `sql/mysql/schema.snapshot.sql` (2 triggers preserved: `ems_readings_ai`, `ems_readings_au`) and all 32 stamps into `sql/mysql/production_stamps.txt`. Added the `mysql` job (`mysql:8.0`) to `.github/workflows/ci.yml`.
 
 Changes this repository. One *read-only* command on the server.
 
