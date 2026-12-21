@@ -58,4 +58,34 @@ jobs:
           MYSQL_PASS: ci-test-password
           MYSQL_DB: smartcampus
         run: bash sql/mysql/ci_schema_check.sh
-  # php-api: added in B5
+  php-api:
+    runs-on: ubuntu-24.04
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test-password
+          MYSQL_DATABASE: smartcampus
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -pci-test-password"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.3"
+          extensions: pdo_mysql
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Run PHP API contract tests (T-WEB-1..4)
+        env:
+          MYSQL_HOST: 127.0.0.1
+          MYSQL_PORT: "3306"
+          MYSQL_USER: root
+          MYSQL_PASS: ci-test-password
+          MYSQL_DB: smartcampus
+        run: bash tests/web/run.sh

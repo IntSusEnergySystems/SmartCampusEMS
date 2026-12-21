@@ -686,7 +686,9 @@ comparison in B8.
 
 Done when: CI green, T-HOST OK.
 
-### B5 — PHP API contract tests
+### B5 — PHP API contract tests (done locally 2026-12-21; CI php-api run & goldens pending push)
+
+*Status 2026-12-21:* Created `tests/web/fixtures.sql`, `ems_host.test.php`, `ems_host.nohooks.php`, `sc_like_db.php`, `ems_host.sc_like.php`, `router.php`, `run.sh`, and `test_api.py` (T-WEB-1..4). Added the `php-api` job (`mysql:8.0`, PHP 8.3 `pdo_mysql`, Python 3.12) to `.github/workflows/ci.yml`. Golden JSON files (`tests/web/golden/*.json`) are pending the first CI run (no PHP on workstation).
 
 Changes this repository. Goal: freeze the JSON behaviour of the four endpoints,
 so that later refactorings and the future Python backend (Phase E) can be
