@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Monitoring EMS — Smart Campus V2G</title>
+  <meta name="description" content="Suivi en temps réel des équipements énergétiques du Smart Campus V2G (B49, B52)." />
+  <link rel="icon" href="/assets/img/logos/smartcampus_mark.svg" />
+  <link rel="stylesheet" href="/assets/css/style.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <section class="section">
+    <div class="container">
+      <h1>Monitoring EMS</h1>
+      <p class="lead">Mesures en temps réel collectées par le <strong>Smart Campus EMS</strong> (alternative expérimentale à Eniris) et stockées localement.</p>
+      <div class="note" id="monitoring-banner"><span class="status-dot"></span> Chargement…</div>
+    </div>
+  </section>
+
+  <section class="section section--alt" style="padding-top:0">
+    <div class="container monitoring">
+      <aside class="monitoring__nav" id="monitoring-nav" aria-label="Pages de monitoring"></aside>
+      <div class="monitoring__body" id="monitoring-body">
+        <div class="placeholder">Sélectionnez une page de monitoring.</div>
+      </div>
+    </div>
+  </section>
+
+  <div id="site-footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="/assets/js/site.js"></script>
+  <script src="/assets/js/chart-theme.js"></script>
+  <script src="/assets/js/monitoring.js"></script>
+</body>
+</html>

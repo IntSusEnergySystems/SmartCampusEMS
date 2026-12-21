@@ -1,0 +1,171 @@
+# =============================================================================
+#  Smart Campus EMS — manual override file, site B52 (per-control entries)
+# =============================================================================
+#  This file is the single operator control path. The EMS service (on the Pi)
+#  re-reads it every ~30 s and applies the overrides listed here, which take
+#  priority over the base logic (currently empty / pass-through).
+#
+#  How to use:
+#    • Edit by hand on the Pi:   nano ~/smartcampus/EMS/data/override.yaml
+#    • Or from the workstation:  SC_PI=luhan-root python3 EMS/scripts/sc.py \
+#                                  charge 2000 --device sigen_b52_stack --control ess
+#                                SC_PI=luhan-root python3 EMS/scripts/sc.py clear
+#    • Or via the web interface: https://smartcampus.fsa.uliege.be/controlb52/
+#
+#  Each device is a top-level key (its "dkey" from config/devices.b52.yaml).
+#  Fields of each entry:
+#    mode:        a generic mode word (see options per device below) — or 'none'
+#    value:       the number the mode needs (W or %); OMIT it for value-less modes
+#    target_soc:  optional SoC stop target in % — the EMS clears the override
+#                 when the control's SoC reaches it (charge: >=, discharge: <=)
+#    expires_at:  local time, e.g. 2026-08-26T10:30:00  (blank = forever)
+#    note:        free text (your own comment)
+#
+#  Clearing an override (→ EMS runs 'restore' for that control once):
+#    - set  mode: none            ,  OR
+#    - delete the whole entry     ,  OR
+#    - let  expires_at  pass
+#
+#  Time convention: expires_at is naive local time (no timezone suffix).
+#     Storage/telemetry timestamps remain UTC.
+#
+#  ⚠ Eniris conflict — the Sigenstack ESS and the SolarEdge inverters are
+#     normally piloted by Eniris (SmartgridOne): disable its control of the
+#     target device first, or it overwrites the setpoint within seconds.
+#     The 5 EVDC DC chargers are NOT controlled by Eniris. Note: releasing
+#     the Sigenstack (mode: none) writes 40029=0 — re-enable remote EMS
+#     (Eniris posture) afterwards if Eniris must keep controlling the plant.
+#
+#  Adding a new appliance: add its dkey as a new top-level block (mode: none)
+#  and make sure its driver exposes a controls() map (see drivers/).
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# sigen_b52_stack — Sigenstack Hybride: stationary ESS (10.0.0.159, uid 247)
+# -----------------------------------------------------------------------------
+#  Single control:
+#    ess:  charge / discharge (W)   ESS ceiling via the Eniris-style limit
+#                                 registers — mode 3/5 + 40032/40034
+#                                 (ess_setpoint: limit; docs/B52_sigenstack.md §4.3)
+#          remote_ems               enable remote EMS control (no value)
+#  Plant capabilities ~+96 / −48 kW; slider bounded to ±50 kW.
+# -----------------------------------------------------------------------------
+sigen_b52_stack:
+  ess:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Batterie ESS Sigenstack (⚠ Eniris)
+
+# Example — charge the ESS at 10 kW until 90 % SoC:
+# sigen_b52_stack:
+#   ess:
+#     mode: charge
+#     value: 10000
+#     target_soc: 90
+#     note: ESS charge 10 kW
+
+
+# -----------------------------------------------------------------------------
+# sigen_b52_dc_152 … _156 — Sigenergy EVDC 25 kW DC V2G chargers (parking P52)
+# -----------------------------------------------------------------------------
+#  One control each (writes go to the unit the config maps — direct TCP 502 for
+#  DC 1, plant uids 2–5 through the stack gateway for DC 2–5):
+#    ev:  charge / discharge (W)   max charge/discharge power limits 41002/41004
+#                                 (protocol V2.9 — bench-verify, README §9.11;
+#                                 the session is started too: 41000=0)
+#         charger_on / charger_off start / stop the DC charger (no value)
+# -----------------------------------------------------------------------------
+sigen_b52_dc_152:
+  ev:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Borne DC 1 — EVDC uid 1 direct (.154)
+
+sigen_b52_dc_153:
+  ev:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Borne DC 3 — EVDC plant uid 5 via stack gateway
+
+sigen_b52_dc_154:
+  ev:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Borne DC 4 — EVDC plant uid 4 via stack gateway
+
+sigen_b52_dc_155:
+  ev:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Borne DC 5 — EVDC plant uid 3 via stack gateway
+
+sigen_b52_dc_156:
+  ev:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Borne DC 2 — EVDC plant uid 2 via stack gateway
+
+# Example — cap vehicle DC charge at 10 kW on borne 1:
+# sigen_b52_dc_152:
+#   ev:
+#     mode: charge
+#     value: 10000
+#     note: véhicule max 10 kW
+
+
+# -----------------------------------------------------------------------------
+# solaredge_b52_inv_1 … _3 — SolarEdge SE66.6K PV inverters (leader 10.0.0.41:1502)
+# -----------------------------------------------------------------------------
+#  One control each:
+#    pv:  limit 0..100 %    active power limit, % of nominal (holding 62810,
+#                           SolarEdge Power Control app note)
+#  ⚠ NON TESTÉ — Eniris owns PV setpoints (RS485); writing the limit needs
+#    External Control enabled via SetApp and Eniris pilotage disabled first.
+# -----------------------------------------------------------------------------
+solaredge_b52_inv_1:
+  pv:
+    mode: none
+    value:
+    expires_at:
+    note: Limite PV onduleur 1 (⚠ Eniris actif — non testé)
+
+solaredge_b52_inv_2:
+  pv:
+    mode: none
+    value:
+    expires_at:
+    note: Limite PV onduleur 2 (⚠ Eniris actif — non testé)
+
+solaredge_b52_inv_3:
+  pv:
+    mode: none
+    value:
+    expires_at:
+    note: Limite PV onduleur 3 (⚠ Eniris actif — non testé)
+
+# Example — curtail inverter 1 to 60 %:
+# solaredge_b52_inv_1:
+#   pv:
+#     mode: limit
+#     value: 60
+#     note: curtailment 60 %
+
+
+# -----------------------------------------------------------------------------
+# eem_b52_main / eem_b52_branch — Phoenix Contact EEM-MA371 TGBT meters
+# -----------------------------------------------------------------------------
+#  Read-only (no control). Listed for reference; do not add a mode here.
+# -----------------------------------------------------------------------------

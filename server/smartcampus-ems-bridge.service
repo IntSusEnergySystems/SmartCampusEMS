@@ -1,0 +1,17 @@
+[Unit]
+Description=Smart Campus EMS MQTT bridge (telemetry + commands)
+After=network-online.target mosquitto.service mysql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=smartcampus
+Group=smartcampus
+WorkingDirectory=/home/smartcampus/public_html/EMS/server
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/smartcampus/public_html/EMS/server/.venv/bin/python bridge.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

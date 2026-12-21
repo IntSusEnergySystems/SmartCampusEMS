@@ -1,0 +1,111 @@
+# Copy to config/config.yaml and fill in real credentials (gitignored).
+
+site: b49
+
+poll_interval_s: 60
+
+# Real-time switch (docs/realtime.md) — the safety switch of the faster paths:
+# a short 10 s "burst" of reads on the `burst: true` devices after a command
+# or an OCPP session start/stop, Sigen registers read in blocks, command
+# feedback that no longer waits ~10 s. false = the EMS exactly as before.
+# Rollback: set false and `systemctl restart smartcampus-ems`.
+realtime: false
+# (With realtime on, the overview pages' « Mode rapide » runs the FULL cycle —
+#  every device and the strategy — every 3–30 s for ≤ 15 min, and mirrors the
+#  readings in the setpoint row instead of telemetry: docs/ems_overview.md.)
+
+# Re-send active setpoints this often while a hold is active (SMA).
+# Ambibox overrides this per device (`setpoint_refresh_s: 2` in devices.b49.yaml).
+setpoint_refresh_s: 30
+
+# Manual override file — the single operator control path. Edited by hand (nano)
+# on the Pi or via scripts/sc.py from the workstation. The EMS re-reads it each cycle.
+override_path: data/override.yaml
+
+# Optional operator / test alerts (copy config/alerts.sample.yaml → data/alerts.yaml).
+# Missing file = no extra alerts. Re-read every poll; until: is local naive time.
+# alerts_path: data/alerts.yaml
+
+devices_file: devices.b49.yaml
+
+# ---------------------------------------------------------------------------
+# Telemetry publication rate — decoupled from the poll rate.
+# Blank/absent = publish every poll (previous behaviour). Set it when a site
+# strategy drives the loop faster than 60 s: the EMS then reads (and controls)
+# at `poll_interval_s` while still publishing at this cadence, so the database
+# write rate stays constant. Changes (alerts, setpoints) are always published
+# immediately, whatever this value.
+# telemetry_interval_s: 60
+
+# ---------------------------------------------------------------------------
+# Site strategy — an operator-editable Python script drives the EMS.
+# Full documentation: docs/ems_strategy.md
+#
+#   enabled: false  →  MASTER OFF SWITCH. No script, no pilot file, no extra
+#                      publish: the EMS is byte-for-byte the pre-strategy EMS.
+strategy:
+  enabled: false
+  # Script on this host. Kept under data/ so a deploy (rsync --delete) never
+  # touches it. Created from config/strategy.<site>.sample.py at first start.
+  path: data/strategy.b49.py
+  # Which controls the script may drive (manual | auto, one line per control).
+  # Missing file = everything manual.
+  pilot_path: data/pilot.yaml
+  # Per-cycle budget for step(); past it the cycle is abandoned.
+  timeout_s: 5
+  # Consecutive failures before the strategy is suspended (auto controls are
+  # released and an alert is raised). Saving the script again resumes it.
+  max_errors: 3
+  # Cycle length while the strategy runs. Blank = the global poll_interval_s.
+  # 10-15 s is a sensible base for a supervisory strategy.
+  # poll_interval_s: 15
+  # Bounds ems.set_interval() may not leave.
+  min_interval_s: 2
+  max_interval_s: 900
+  # Lines kept for the web script console.
+  log_lines: 120
+
+# ---------------------------------------------------------------------------
+# External variables the strategy can read (prices, forecasts…).
+signals:
+  dayahead:
+    enabled: false
+    # energy_charts : free Belgian day-ahead prices, no API key, needs
+    #                 outbound HTTPS to api.energy-charts.info
+    # file          : read a JSON file kept up to date by someone else
+    #                 (use this when the EMS host has no internet access)
+    source: energy_charts
+    zone: BE
+    refresh_s: 3600
+    timeout_s: 10
+    cache: data/signals/dayahead.json
+    # file: data/signals/dayahead.input.json
+    # Publish the price as ordinary telemetry so it can be plotted next to
+    # power on the monitoring pages. Blank = do not publish.
+    publish_device: signals_b49
+  # Simulated household (B49 self-consumption — docs/ems_overview.md): a
+  # measured yearly load profile, one value per minute, replayed live and
+  # published as <publish_device>/house_demand_w. Read once at start-up.
+  household:
+    enabled: false
+    file: config/profiles/household_fr2007_2750kwh.csv.gz
+    publish_device: signals_b49
+    # scale: 1.0        # multiply every value (another annual consumption)
+
+mqtt:
+  host: smartcampus.fsa.uliege.be
+  port: 8883
+  username: YOUR_MQTT_USERNAME
+  password: YOUR_MQTT_PASSWORD
+  tls: true
+  # ca: /path/to/ca.pem   # optional; omit to use system CA store
+
+# Fallback when MQTT is unavailable (best-effort JSON lines over SSH).
+ssh_fallback:
+  enabled: false
+  host: smartcampus.fsa.uliege.be
+  user: YOUR_SSH_USER
+  # remote_path: /var/lib/smartcampus/ems-ingest/spool.jsonl
+
+spool:
+  path: data/spool.sqlite

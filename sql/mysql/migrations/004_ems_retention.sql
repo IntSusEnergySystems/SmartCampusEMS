@@ -1,0 +1,52 @@
+-- ============================================================
+-- Smart Campus EMS — migration 004: optional data retention
+-- ------------------------------------------------------------
+-- Policy (default): KEEP ALL raw 1-minute readings. At ~31 channels every
+-- 60 s for B49 that is ~45k rows/day (~16M rows/year) — comfortably handled
+-- by InnoDB with the (device, channel, ts) index for years.
+--
+-- If/when you want to cap storage, enable ONE of the options below. They are
+-- left commented so the default behaviour is "keep everything".
+-- Apply: mysql -u smartcampus -p smartcampus < sql/migrations/004_ems_retention.sql
+-- ============================================================
+
+-- ------------------------------------------------------------
+-- Option A — periodic purge of raw readings older than N days.
+-- Requires the MySQL event scheduler: SET GLOBAL event_scheduler = ON;
+-- (and add `event_scheduler=ON` under [mysqld] in my.cnf to persist).
+-- ------------------------------------------------------------
+-- CREATE EVENT IF NOT EXISTS ems_purge_old_readings
+--   ON SCHEDULE EVERY 1 DAY
+--   DO
+--     DELETE FROM ems_readings
+--      WHERE ts < NOW() - INTERVAL 180 DAY;
+
+-- ------------------------------------------------------------
+-- Option B — keep raw data short-term + roll up to hourly averages forever.
+-- Create a rollup table and a daily event that fills it, then purge raw.
+-- ------------------------------------------------------------
+-- CREATE TABLE IF NOT EXISTS ems_readings_hourly (
+--   ts_hour DATETIME NOT NULL,
+--   site    VARCHAR(8)  NOT NULL,
+--   device  VARCHAR(40) NOT NULL,
+--   channel VARCHAR(40) NOT NULL,
+--   avg_value DOUBLE DEFAULT NULL,
+--   min_value DOUBLE DEFAULT NULL,
+--   max_value DOUBLE DEFAULT NULL,
+--   PRIMARY KEY (ts_hour, device, channel),
+--   INDEX idx_dev_chan_hour (device, channel, ts_hour)
+-- ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+--
+-- CREATE EVENT IF NOT EXISTS ems_rollup_hourly
+--   ON SCHEDULE EVERY 1 HOUR
+--   DO
+--     INSERT INTO ems_readings_hourly (ts_hour, site, device, channel, avg_value, min_value, max_value)
+--     SELECT DATE_FORMAT(ts, '%Y-%m-%d %H:00:00') AS ts_hour, site, device, channel,
+--            AVG(value), MIN(value), MAX(value)
+--       FROM ems_readings
+--      WHERE ts >= NOW() - INTERVAL 2 HOUR
+--      GROUP BY ts_hour, site, device, channel
+--     ON DUPLICATE KEY UPDATE
+--       avg_value = VALUES(avg_value),
+--       min_value = VALUES(min_value),
+--       max_value = VALUES(max_value);

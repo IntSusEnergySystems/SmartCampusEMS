@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Run ON the Pi after rsync (normally invoked by EMS/deploy/sync_pi.sh).
+# Installs pip deps if requirements.txt changed, then restarts smartcampus-ems.
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+EMS_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+REPO_ROOT="$(cd "${EMS_ROOT}/.." && pwd)"
+VENV="${REPO_ROOT}/.venv"
+SERVICE_NAME="smartcampus-ems"
+REQ="${EMS_ROOT}/requirements.txt"
+REQ_HASH="${EMS_ROOT}/.requirements.sha256"
+
+NEW_HASH="$(sha256sum "${REQ}" | awk '{print $1}')"
+OLD_HASH=""
+if [[ -f "${REQ_HASH}" ]]; then
+  OLD_HASH="$(cat "${REQ_HASH}")"
+fi
+
+if [[ "${NEW_HASH}" != "${OLD_HASH}" ]]; then
+  echo "==> requirements.txt changed — pip install"
+  "${VENV}/bin/pip" install -r "${REQ}"
+  echo "${NEW_HASH}" > "${REQ_HASH}"
+else
+  echo "==> requirements unchanged"
+fi
+
+OVERRIDE="${EMS_ROOT}/data/override.yaml"
+SAMPLE="${EMS_ROOT}/config/override.sample.yaml"
+mkdir -p "${EMS_ROOT}/data"
+if [[ ! -f "${OVERRIDE}" ]]; then
+  echo "==> Creating override file from template"
+  cp "${SAMPLE}" "${OVERRIDE}"
+fi
+
+echo "==> Restarting ${SERVICE_NAME}"
+sudo systemctl restart "${SERVICE_NAME}"
+sudo systemctl status "${SERVICE_NAME}" --no-pager || true

@@ -1,0 +1,6 @@
+# Provenance of this repository (read by tools/check_upstream.sh).
+# base   = smartcampus commit the files were imported from (2026-12-20)
+# synced = newest smartcampus commit whose EMS changes are ported here
+repo=smartcampus (private repository; see ROADMAP.md § 0)
+base=858a4f43b2bfcef87139d0730b41d2e1ec4ad9bd
+synced=858a4f43b2bfcef87139d0730b41d2e1ec4ad9bd

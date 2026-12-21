@@ -1,0 +1,156 @@
+# =============================================================================
+#  Smart Campus EMS — manual override file (v2: per-control entries)
+# =============================================================================
+#  This file is the single operator control path. The EMS service (on the Pi)
+#  re-reads it every ~30 s and applies the overrides listed here, which take
+#  priority over the base logic (currently empty / pass-through).
+#
+#  How to use:
+#    • Edit by hand on the Pi:   nano ~/smartcampus/EMS/data/override.yaml
+#    • Or from the workstation:  python3 EMS/scripts/sc.py charge 0 --for 5m
+#                                python3 EMS/scripts/sc.py clear
+#
+#  Each device is a top-level key (its "dkey" from config/devices.*.yaml).
+#  Devices bundling SEVERAL controllable subsystems use one nested entry per
+#  control (e.g. the SMA hybrid inverter has a battery AND a PV limit; the
+#  SigenStor has an ESS battery AND a DC EV charger). Single-control devices
+#  (Ambibox) keep the flat form. Fields of each entry:
+#    mode:        a generic mode word (see options per device below) — or 'none'
+#    value:       the number the mode needs (W or %); OMIT it for value-less modes
+#    target_soc:  optional SoC stop target in % — the EMS clears the override
+#                 when the control's SoC reaches it (charge: >=, discharge: <=)
+#    expires_at:  local time, e.g. 2026-06-24T10:30:00  (blank = forever)
+#    note:        free text (your own comment)
+#
+#  Clearing an override (→ EMS runs 'restore' for that control once):
+#    - set  mode: none            ,  OR
+#    - delete the whole entry     ,  OR
+#    - let  expires_at  pass
+#
+#  Time convention: expires_at is naive local time (no timezone suffix).
+#     Storage/telemetry timestamps remain UTC.
+#
+#  ⚠ Disable Eniris control of a device before overriding it, or Eniris wins the
+#     setpoint race within seconds. Verify with:  sc.py status
+#
+#  Adding a new appliance: add its dkey as a new top-level block (mode: none)
+#  and make sure its driver exposes a controls() map (see drivers/).
+# =============================================================================
+
+
+# -----------------------------------------------------------------------------
+# sma_b49 — SMA Sunny Tripower 5.0-3SE hybrid: PV inverter + battery (10.0.0.41)
+# -----------------------------------------------------------------------------
+#  Two controls — ⚠ HARDWARE-EXCLUSIVE (they multiplex the same operating-mode
+#  register, WMod 40210): applying one automatically releases the other.
+#    battery:   charge 0..7500 W   cap battery charge power (PV-first)
+#               discharge >0 W     export/discharge setpoint
+#    pv:        limit 0..100 %     curtail PV output (manual %)
+# -----------------------------------------------------------------------------
+sma_b49:
+  battery:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Batterie SMA (exclusive avec la limite PV)
+  pv:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Limite PV (exclusive avec la batterie)
+
+# Example — cap battery charge at 1 kW, auto-clear at 80 % SoC:
+# sma_b49:
+#   battery:
+#     mode: charge
+#     value: 1000
+#     target_soc: 80
+#     note: PV-first charge, capped at 1 kW
+
+# Example — curtail PV to 60 %:
+# sma_b49:
+#   pv:
+#     mode: limit
+#     value: 60
+#     note: curtailment 60 %
+
+
+# -----------------------------------------------------------------------------
+# sigen_b49 — Sigenergy SigenStor: ESS battery + borne DC (10.0.0.152)
+# -----------------------------------------------------------------------------
+#  Two INDEPENDENT controls (separate register sets — both may be active):
+#    ess:       charge / discharge (W)   ESS battery power (plant 40029/40031/40001)
+#               remote_ems               enable remote EMS control (no value)
+#    ev:        charge / discharge (W)   DC charger max charge/discharge power
+#               (limits, V2.9 registers 41002/41004; session is started too)
+#               charger_on / charger_off start / stop the DC charger (no value)
+# -----------------------------------------------------------------------------
+sigen_b49:
+  ess:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Batterie ESS Sigen
+  ev:
+    mode: none
+    value:
+    target_soc:
+    expires_at:
+    note: Borne DC Sigen
+
+# Example — charge the ESS at 2 kW until 90 % SoC, while the vehicle charges
+# capped at 5 kW:
+# sigen_b49:
+#   ess:
+#     mode: charge
+#     value: 2000
+#     target_soc: 90
+#     note: ESS charge 2 kW
+#   ev:
+#     mode: charge
+#     value: 5000
+#     note: véhicule max 5 kW
+
+# Example — start the DC charger (no value):
+# sigen_b49:
+#   ev:
+#     mode: charger_on
+#     note: DC charging started
+
+
+# -----------------------------------------------------------------------------
+# ambibox_b49 — Ambibox ambiCHARGE BiDi DC wallbox (10.0.0.151)
+# -----------------------------------------------------------------------------
+#  Single control (flat form):
+#    mode:      charge      value: W   target_power = −value (rewrite every 2 s)
+#               discharge   value: W   target_power = +value (rewrite every 2 s)
+#               wake                       write wake_up=1 (no value)
+#               none                       (clear override → target_power=0)
+#
+#  Stop **manual charge** in the sid-os web UI first, or Modbus setpoints are
+#  ignored. From Paused, a charge-only setpoint may not restart the session —
+#  the driver sends wake_up=1 when the session looks idle.
+#  Sign: − = charge / + = discharge (same as the charger / evcc).
+# -----------------------------------------------------------------------------
+ambibox_b49:
+  mode: none
+  target_soc:
+  expires_at:
+  note: Ambibox BiDi DC wallbox (value-less 'wake' omits value)
+
+# Example — charge at 5 kW until the vehicle reaches 80 % SoC:
+# ambibox_b49:
+#   mode: charge
+#   value: 5000
+#   target_soc: 80
+#   note: Modbus charge 5 kW, stop at 80 %
+
+
+# -----------------------------------------------------------------------------
+# eem_b49 — Phoenix Contact EEM-MA371 site meter (10.0.0.11)
+# -----------------------------------------------------------------------------
+#  Read-only (no control). Listed for reference; do not add a mode here.
+# -----------------------------------------------------------------------------

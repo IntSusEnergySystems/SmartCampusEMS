@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Stratégie du site — Contrôle EMS</title>
+  <link rel="icon" href="/assets/img/logos/smartcampus_mark.svg" />
+  <link rel="stylesheet" href="/assets/css/style.css" />
+  <link rel="stylesheet" href="/assets/css/ems-control.css" />
+  <link rel="stylesheet" href="/assets/css/ems-script.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <section class="section ems-top">
+    <div class="container container--wide">
+      <div class="ems-head">
+        <div class="ems-head__title">
+          <h1 id="scr-page-title">Stratégie du site</h1>
+          <p class="lead">Un script Python, exécuté par l'EMS à chaque cycle. Il ne pilote que les
+            contrôles réglés sur « Automatique » sur la <a href="./">page de contrôle</a> ;
+            partout ailleurs le manuel garde la main.</p>
+        </div>
+        <div class="ems-head__meta" id="script-meta"></div>
+      </div>
+
+      <p class="ems-warn" id="script-alert" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <section class="section section--alt ems-body">
+    <div class="container container--wide">
+
+      <div class="scr-grid">
+
+        <!-- ---------- editor ---------- -->
+        <div class="ems-card scr-editor">
+          <div class="ems-card__head">
+            <h2 id="scr-file">strategy.py</h2>
+            <div class="scr-tools">
+              <button type="button" class="ems-action-btn ems-action-btn--primary" id="btn-save">Enregistrer</button>
+              <button type="button" class="ems-action-btn" id="btn-pull" title="Relire le script réellement présent sur l'EMS (quelqu'un a pu l'éditer en nano)">Relire depuis l'EMS</button>
+              <button type="button" class="ems-action-btn" id="btn-reload" title="Recharger le fichier sur l'EMS / relancer une stratégie suspendue">Relancer</button>
+              <select id="versions" class="scr-select" title="Versions enregistrées">
+                <option value="">Versions…</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="scr-edit">
+            <div class="scr-gutter" id="gutter" aria-hidden="true"></div>
+            <textarea id="code" spellcheck="false" autocomplete="off" autocorrect="off"
+              autocapitalize="off" wrap="off"
+              aria-label="Script de stratégie du site"></textarea>
+          </div>
+
+          <div class="ems-card__foot">
+            <p class="ems-status" id="save-status" role="status" aria-live="polite"></p>
+            <span class="scr-hint">Ctrl+S enregistre · Tab insère 4 espaces</span>
+          </div>
+        </div>
+
+        <!-- ---------- components palette ---------- -->
+        <div class="ems-card scr-palette">
+          <div class="ems-card__head">
+            <h2>Composants</h2>
+            <span class="ems-subtitle">clic = insertion</span>
+          </div>
+          <input type="search" id="palette-search" class="scr-search"
+            placeholder="Filtrer (Entrée insère le premier résultat)"
+            aria-label="Filtrer les composants" />
+          <div class="scr-list" id="palette"><p class="placeholder">Chargement…</p></div>
+        </div>
+      </div>
+
+      <!-- ---------- console ---------- -->
+      <div class="ems-card scr-console-card">
+        <div class="ems-card__head">
+          <h2>Console</h2>
+          <span class="ems-subtitle" id="console-sub">journal du script sur l'EMS</span>
+        </div>
+        <pre class="scr-console" id="console">Chargement…</pre>
+      </div>
+
+    </div>
+  </section>
+
+  <div id="site-footer"></div>
+
+  <script src="/assets/js/site.js"></script>
+  <script src="/assets/js/ems-script.js"></script>
+</body>
+</html>

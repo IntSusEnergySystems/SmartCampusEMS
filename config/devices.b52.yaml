@@ -1,0 +1,571 @@
+# B52 university site — EWON LAN 10.0.0.0/24
+# Survey 2026-06-23 + re-check 2026-08-01 + Architecture IT inventory 2026-07-31.
+# See docs/B52_local_network.md  |  DB dkeys: migrations 005 + 010 + 011 + 012 + 015.
+#
+# `control:` blocks define the items shown by the web control interface
+# (/controlb52/, docs/ems_control.md) — see devices.b49.yaml for the full
+# field reference. B52-specific: `group:` collapses several controllable
+# devices into ONE level-1 tab of the UI (the members become level-2 pills):
+#
+#   group:
+#     id: evdc        # group id — shared by every member device
+#     label: "…"      # tab label
+#
+# `burst: true` (any site): with `realtime: true` in config.yaml, the device is
+# read every 10 s for a short window after a command on it or an OCPP session
+# start/stop on it (docs/realtime.md). Ignored with the switch off.
+
+site: b52
+
+devices:
+  # --- EEM-MA371 meters (verified 2026-08-01, FC3 @0x8000/0x8100) ---
+  # Telemetry already flowing since 2026-07-25; dkeys match migration 005.
+  - dkey: eem_b52_main
+    type: eem_ma371
+    enabled: true
+    ip: 10.0.0.12
+    mac: cc:cc:ea:93:69:c3
+    port: 502
+    unit_id: 1
+    site: b52
+    channels: all
+    notes: "Compteur Transfo 2 / TGBT principal. 2026-08-01: p=0 (CTs see no load; load shifted to branch) — verify on site."
+
+  - dkey: eem_b52_branch
+    type: eem_ma371
+    enabled: true
+    ip: 10.0.0.11
+    mac: cc:cc:ea:93:69:be
+    port: 502
+    unit_id: 1
+    site: b52
+    channels: all
+    notes: "Compteur Transfo 1 / branch feed. 2026-08-01: ~22 kW import (live)."
+
+  # --- Sigenergy SigenStor EVDC 25 kW (5×, DHCP leases on EWON LAN) ---
+  # Model reads back "Sigen Hybrid 20.0 TP" (FC3 @30500). EVDC = DC charger, no
+  # integrated ESS → channels filtered to DC-relevant set.
+  #
+  # 2026-08-22 — plant/gateway reconfiguration (docs/B52_local_network.md § EVDC):
+  # the 6 Sigen units (5 EVDC + Sigenstack) now form ONE Modbus plant. Only the
+  # the stack and DC 1 still accept direct TCP 502; the other 4 EVDC
+  # refuse every TCP port (own Modbus TCP server off — fix in mySigen pending).
+  # They ARE readable as plant device uids through either gateway:
+  #   stack gw: uid1=stack · uid2=DC5(0055) · uid3=DC4(0073) · uid4=DC3(0076) · uid5=DC2(0082)
+  #   dc_152 gw: uid1=DC1(0089) · uid2..5 = same as stack
+  # (uids verified by SN @30515, 2026-08-22; re-verified 2026-09-30 — unchanged).
+  # DC 2–5 are polled through the stack gateway. They carry the GATEWAY's `mac:`
+  # (the stack's), not their own: their own MAC would resolve to their own IP,
+  # which refuses 502. Pinning the gateway's MAC lets collector ARP follow it
+  # through a DHCP move — 2026-09-30 the stack jumped .159 → .150 and the four
+  # chargers, then pinned to the literal .159, went dark for hours while the
+  # stack (MAC-tracked) recovered by itself. `ip:` is only a startup hint now.
+  # The real fix is still a static DHCP reservation on the EWON. If a future
+  # mySigen plant reshuffle changes uid↔SN mapping, re-verify via SN.
+  # ⚠ El numero "DC n" de la etiqueta sigue el ORDEN FISICO en el parking P52
+  #   (renumerado el 2026-10-07 a peticion del operador, para identificarlas
+  #   caminando de una a la siguiente). El sufijo del dkey (152…156) viene de
+  #   las IP que tenian en 2026-06 y YA NO coincide con ese numero. La identidad
+  #   estable es el dkey; la identidad fisica, el SN de la etiqueta. Tabla
+  #   completa con los chargeBoxId OCPP: docs/B52_local_network.md.
+  - dkey: sigen_b52_dc_152
+    type: sigen_hybrid
+    enabled: true
+    burst: true          # fast reads after a command / an OCPP session start (realtime)
+    ip: 10.0.0.152
+    mac: bc:31:98:d4:f8:55
+    port: 502
+    unit_id: 1
+    site: b52
+    channels: [dc_output_power, dc_current, vehicle_voltage, vehicle_soc, session_energy_wh, session_duration_s, ac_power, running_state, dc_rated_charge_w, dc_rated_discharge_w]
+    options:
+      ess_discharge_mode: 5   # its plant registers (uid 247) are the Sigenstack's — see sigen_b52_stack
+    label: "Borne DC 1 — EVDC Sigen SN …0089 (P52)"
+    group:
+      id: evdc
+      label: "Bornes DC Sigen (P52)"
+    control:
+      items:
+        - id: ev
+          label: "Borne DC"
+          power:
+            min: -25000
+            max: 25000
+            step: 500
+            unit: W
+            charge_mode: charge
+            discharge_mode: discharge
+            zero: hold        # 0 = 0 W both ways (41002=41004=0), not a release
+          measure:
+            channel: dc_output_power
+          soc:
+            channel: vehicle_soc
+            min: 0
+            max: 100
+            step: 5
+          actions:
+            - mode: charger_on
+              label: "Démarrer la borne DC"
+            - mode: charger_off
+              label: "Arrêter la borne DC"
+    notes: "DC 1 SN CMU110A535D0089 — direct TCP 502 (MAC-resolved; lease .152 on 2026-09-30); also a plant gateway for the other chargers. Control — `ev` = V2.9 max charge/discharge power limits (41002/41004) + session start/stop (41000), bench-verify before relying on it (README §9.11); NOT controlled by Eniris. OCPP chargeBoxId **110A426X0027** (observed, 2026-10-07)."
+
+  - dkey: sigen_b52_dc_156
+    type: sigen_hybrid
+    enabled: true
+    burst: true          # fast reads after a command / an OCPP session start (realtime)
+    ip: 10.0.0.150
+    mac: 0C:47:A9:90:A6:5E   # the stack gateway's MAC — follow it, not our own
+    port: 502
+    unit_id: 2
+    site: b52
+    channels: [dc_output_power, dc_current, vehicle_voltage, vehicle_soc, session_energy_wh, session_duration_s, ac_power, running_state, dc_rated_charge_w, dc_rated_discharge_w]
+    options:
+      ess_discharge_mode: 5   # its plant registers (uid 247) are the Sigenstack's — see sigen_b52_stack
+    label: "Borne DC 2 — EVDC Sigen SN …0055 (P52)"
+    group:
+      id: evdc
+      label: "Bornes DC Sigen (P52)"
+    control:
+      items:
+        - id: ev
+          label: "Borne DC"
+          power:
+            min: -25000
+            max: 25000
+            step: 500
+            unit: W
+            charge_mode: charge
+            discharge_mode: discharge
+            zero: hold        # 0 = 0 W both ways (41002=41004=0), not a release
+          measure:
+            channel: dc_output_power
+          soc:
+            channel: vehicle_soc
+            min: 0
+            max: 100
+            step: 5
+          actions:
+            - mode: charger_on
+              label: "Démarrer la borne DC"
+            - mode: charger_off
+              label: "Arrêter la borne DC"
+    notes: DC 2 SN CMU110A535D0055 (own lease .153, TCP 502 refused since 2026-08-20) — polled and controlled as plant uid 2 via the MAC-tracked stack gateway (SN-verified 2026-08-22). `ev` = V2.9 limits (bench-verify); NOT controlled by Eniris. OCPP chargeBoxId **110A426E0028** (observed, 2026-10-07).
+
+  # Sigenstack Hybride SN CMU120A136H0131 — DHCP, .150 on 2026-09-30 (first seen .159,
+  # 2026-08-01, re-confirmed 2026-08-03; static DHCP reservation still TODO).
+  # Hybrid inverter + stationary battery (HT cabin) — charge/discharge monitored here.
+  # Pack healthy as of 2026-08-03 (SoC fault cleared, 15 kWh daily charge — see
+  # docs/B52_sigenstack.md). Controllable since 2026-08-26: ESS via the
+  # Eniris-style limit registers (options.ess_setpoint: limit → mode 3/5 +
+  # 40032/40034 — field-verified, docs/B52_sigenstack.md §4.3; the default
+  # B49 40001 path does NOT apply to this plant). ⚠ Eniris SmartgridOne also
+  # writes these plant registers when it owns the site — disable its pilotage
+  # before driving the stack from the EMS.
+  - dkey: sigen_b52_dc_153
+    type: sigen_hybrid
+    enabled: true
+    burst: true          # fast reads after a command / an OCPP session start (realtime)
+    ip: 10.0.0.150
+    mac: 0C:47:A9:90:A6:5E   # the stack gateway's MAC — follow it, not our own
+    port: 502
+    unit_id: 5
+    site: b52
+    channels: [dc_output_power, dc_current, vehicle_voltage, vehicle_soc, session_energy_wh, session_duration_s, ac_power, running_state, dc_rated_charge_w, dc_rated_discharge_w]
+    options:
+      ess_discharge_mode: 5   # its plant registers (uid 247) are the Sigenstack's — see sigen_b52_stack
+    label: "Borne DC 3 — EVDC Sigen SN …0082 (P52)"
+    group:
+      id: evdc
+      label: "Bornes DC Sigen (P52)"
+    control:
+      items:
+        - id: ev
+          label: "Borne DC"
+          power:
+            min: -25000
+            max: 25000
+            step: 500
+            unit: W
+            charge_mode: charge
+            discharge_mode: discharge
+            zero: hold        # 0 = 0 W both ways (41002=41004=0), not a release
+          measure:
+            channel: dc_output_power
+          soc:
+            channel: vehicle_soc
+            min: 0
+            max: 100
+            step: 5
+          actions:
+            - mode: charger_on
+              label: "Démarrer la borne DC"
+            - mode: charger_off
+              label: "Arrêter la borne DC"
+    notes: DC 3 SN CMU110A535D0082 (own lease .157, TCP 502 refused since 2026-08-20) — polled and controlled as plant uid 5 via the MAC-tracked stack gateway (SN-verified 2026-08-22). `ev` = V2.9 limits (bench-verify); NOT controlled by Eniris. OCPP chargeBoxId **110A426E0002** (observed, 2026-10-07).
+
+  - dkey: sigen_b52_dc_154
+    type: sigen_hybrid
+    enabled: true
+    burst: true          # fast reads after a command / an OCPP session start (realtime)
+    ip: 10.0.0.150
+    mac: 0C:47:A9:90:A6:5E   # the stack gateway's MAC — follow it, not our own
+    port: 502
+    unit_id: 4
+    site: b52
+    channels: [dc_output_power, dc_current, vehicle_voltage, vehicle_soc, session_energy_wh, session_duration_s, ac_power, running_state, dc_rated_charge_w, dc_rated_discharge_w]
+    options:
+      ess_discharge_mode: 5   # its plant registers (uid 247) are the Sigenstack's — see sigen_b52_stack
+    label: "Borne DC 4 — EVDC Sigen SN …0076 (P52)"
+    group:
+      id: evdc
+      label: "Bornes DC Sigen (P52)"
+    control:
+      items:
+        - id: ev
+          label: "Borne DC"
+          power:
+            min: -25000
+            max: 25000
+            step: 500
+            unit: W
+            charge_mode: charge
+            discharge_mode: discharge
+            zero: hold        # 0 = 0 W both ways (41002=41004=0), not a release
+          measure:
+            channel: dc_output_power
+          soc:
+            channel: vehicle_soc
+            min: 0
+            max: 100
+            step: 5
+          actions:
+            - mode: charger_on
+              label: "Démarrer la borne DC"
+            - mode: charger_off
+              label: "Arrêter la borne DC"
+    notes: DC 4 SN CMU110A535D0076 (own lease .156, TCP 502 refused since ≈2026-08-08) — polled and controlled as plant uid 4 via the MAC-tracked stack gateway (SN-verified 2026-08-22). `ev` = V2.9 limits (bench-verify); NOT controlled by Eniris. OCPP chargeBoxId **110A426E0013** (observed, 2026-10-07).
+
+  - dkey: sigen_b52_dc_155
+    type: sigen_hybrid
+    enabled: true
+    burst: true          # fast reads after a command / an OCPP session start (realtime)
+    ip: 10.0.0.150
+    mac: 0C:47:A9:90:A6:5E   # the stack gateway's MAC — follow it, not our own
+    port: 502
+    unit_id: 3
+    site: b52
+    channels: [dc_output_power, dc_current, vehicle_voltage, vehicle_soc, session_energy_wh, session_duration_s, ac_power, running_state, dc_rated_charge_w, dc_rated_discharge_w]
+    options:
+      ess_discharge_mode: 5   # its plant registers (uid 247) are the Sigenstack's — see sigen_b52_stack
+    label: "Borne DC 5 — EVDC Sigen SN …0073 (P52)"
+    group:
+      id: evdc
+      label: "Bornes DC Sigen (P52)"
+    control:
+      items:
+        - id: ev
+          label: "Borne DC"
+          power:
+            min: -25000
+            max: 25000
+            step: 500
+            unit: W
+            charge_mode: charge
+            discharge_mode: discharge
+            zero: hold        # 0 = 0 W both ways (41002=41004=0), not a release
+          measure:
+            channel: dc_output_power
+          soc:
+            channel: vehicle_soc
+            min: 0
+            max: 100
+            step: 5
+          actions:
+            - mode: charger_on
+              label: "Démarrer la borne DC"
+            - mode: charger_off
+              label: "Arrêter la borne DC"
+    notes: DC 5 SN CMU110A535D0073 (own lease .158, TCP 502 refused since 2026-08-20) — polled and controlled as plant uid 3 via the MAC-tracked stack gateway (SN-verified 2026-08-22). `ev` = V2.9 limits (bench-verify); NOT controlled by Eniris. OCPP chargeBoxId **110A42750046** (by elimination, 2026-10-07).
+
+  - dkey: sigen_b52_stack
+    type: sigen_hybrid
+    enabled: true
+    ip: 10.0.0.150
+    mac: 0C:47:A9:90:A6:5E
+    port: 502
+    unit_id: 1
+    site: b52
+    channels: [ac_power, ess_power, ess_soc, ess_soh, ess_capacity_kwh, running_state, plant_ess_power]
+    label: "Sigenstack — batterie stationnaire"
+    group:
+      id: stack
+      label: "Sigenstack"
+    options:
+      ess_setpoint: limit
+      # Discharge in mode 5 (40031), not the driver's default 6 (« ESS first »,
+      # chosen on B49's SigenStor EC firmware): mode 5 is what this plant has
+      # been driven with — every 15 kW strategy order gave −15,0 kW within a
+      # minute on 2026-10-19 (05:01, 14:46, 15:16 UTC); mode 6 was never tried
+      # here. Was a hand edit on Luhan until 2026-10-20 (docs/realtime.md §6).
+      ess_discharge_mode: 5
+    control:
+      items:
+        - id: ess
+          label: "Batterie ESS"
+          power:
+            min: -50000
+            max: 50000
+            step: 500
+            unit: W
+            charge_mode: charge
+            discharge_mode: discharge
+          measure:
+            channel: ess_power
+          soc:
+            channel: ess_soc
+            min: 0
+            max: 100
+            step: 5
+          actions:
+            - mode: remote_ems
+              label: "Activer le remote EMS"
+    notes: "Sigenstack Hybride (SN CMU120A136H0131) — DHCP, MAC-tracked (.150 on 2026-09-30, was .159); static reservation still TODO — it is what broke DC 2–5 that day. Control — ESS via 40032/40034 limit registers (ess_setpoint: limit; plant caps ~+96/−48 kW, slider ±50 kW). ⚠ Eniris conflict — disable its pilotage first (docs/B52_sigenstack.md §4/§7). Restore (mode none) writes 40029=0 — re-enable remote EMS (Eniris posture) afterwards."
+
+  # --- Autel AC 1–10 (.21–.30) — no EMS driver; OCPP primary (ocpp.squoilin.eu). ---
+  # FC3 holding @0 readable, but FC4 input map (1000+) returns short payloads — needs a dedicated driver.
+  # AC-charger *power* is instead read from the Eniris cloud via the eniris_b52
+  # aggregate driver below (the Autel units are EVCharger nodes on Eniris).
+
+  # --- Eniris aggregate (charger_ac only since 2026-08-24) ---
+  # Channel sources for the virtual eniris_b52 device (migration 012) — pick
+  # per channel; the active setup measures everything possible directly:
+  #   pv:             SolarEdge Modbus sum (aggregates below)         [direct]
+  #   grid:           Σ TGBT EEM meters (aggregate)                    [direct]
+  #   battery:        Sigenstack ess_power (aggregate)                 [direct]
+  #   building_demand: meters + pv − battery − chargers (aggregate)    [direct]
+  #   charger_dc:     Σ sigen_b52_dc_* (aggregate)                     [direct]
+  #   charger_ac:     Eniris local dashboard `ev` (fields below) — the
+  #                   Autel AC chargers have no EMS driver (OCPP-only);
+  #                   frozen since the Eniris controller hung (2026-10-15).
+  # Fallback (full-Eniris mapping incl. grid/battery/building_demand/pv):
+  #   config/devices.b52.eniris-fallback.yaml (inactive — loader reads only
+  #   devices_file). Rationale: the SmartgridOne dashboard is a single point
+  #   of failure (5 h outage 2026-08-22 — docs/B52_incident_2026-08-22_balance_gap.md).
+  - dkey: eniris_b52
+    type: eniris_local
+    enabled: true
+    ip: 0.0.0.0
+    site: b52
+    label: "Agrégat Eniris (local)"
+    eniris:
+      # ⚠ Hard-coded, and the ONLY device endpoint on this site that does
+      # not follow its MAC: eniris_local reaches the controller over HTTP,
+      # not Modbus, and does not implement update_endpoint(). If the
+      # controller moves on DHCP, this driver goes silent and nothing
+      # re-points it. See EMS/README.md § Device addressing (Known gap).
+      controller_ip: 10.0.0.2
+      credentials_file: config/eniris.local.yaml
+      session_cache: data/eniris_local_session.txt   # git-ignored (runtime state)
+      # eniris_b52 channel -> key in /dataAnalysis/live `values` object.
+      # Sign conventions match migration 012 (+import/+charge, ≥0 for loads/ev).
+      # 2026-08-24: grid / battery / building_demand moved to direct-Modbus
+      # aggregates (see `aggregates:` below) — do NOT re-map them here, that
+      # would overwrite the computed values. Eniris now provides charger_ac only.
+      fields:
+        # grid: grid                # → aggregate from Σ TGBT meters
+        # pv: pv                    # → SolarEdge Modbus aggregate (unchanged)
+        # battery: battery          # → aggregate from sigen_b52_stack.ess_power
+        # building_demand: loads    # → computed residual (meters + pv − batt − chargers)
+        charger_ac: ev              # Autel AC total (>= 0)
+    notes: "Eniris local dashboard for B52 — charger_ac only. grid/battery/building_demand/pv come from direct Modbus aggregates since 2026-08-24. Fallback: config/devices.b52.eniris-fallback.yaml."
+
+  # --- SolarEdge SE66.6K ×3 (Synergy) — direct SunSpec Modbus TCP (preferred PV path) ---
+  # Leader Ethernet 10.0.0.41:1502 (MAC 84:d6:c5:3c:fd:da). Followers have no NIC;
+  # they are unit IDs 2 and 3 on the same TCP session (verified 2026-08-19).
+  # Same MAC on all three so a DHCP move of the leader updates every unit ID.
+  # timeout_s: 1 + 3 attempts (driver) — measured 2026-10-05: a follower that
+  # answers does so in ~0.2 s, one that does not never answers even in 15 s, and
+  # the drops are isolated. So retry fast rather than wait: waiting bought
+  # nothing and cost ~18 % of daylight readings, silently shrinking the PV sum.
+  # FC3 telemetry only. The `pv` control (options.limit_register: 62810 — active
+  # power limit, % of nominal, SolarEdge Power Control app note) is exposed for
+  # completeness but ⚠ NON TESTÉ and normally Eniris-owned (RS485 setpoints):
+  # writing it needs External Control enabled via SetApp and Eniris pilotage
+  # disabled first. Restore writes 100 % (no limit).
+  - dkey: solaredge_b52_inv_1
+    type: solaredge
+    enabled: true
+    ip: 10.0.0.41
+    mac: 84:d6:c5:3c:fd:da
+    port: 1502
+    unit_id: 1
+    timeout_s: 1
+    site: b52
+    label: "Onduleur PV 1 (7E05DB31)"
+    group:
+      id: pv
+      label: "Onduleurs PV SolarEdge"
+    options:
+      limit_register: 62810
+    control:
+      items:
+        - id: pv
+          label: "Limite PV (⚠ Eniris actif — non testé)"
+          power:
+            min: 0
+            max: 100
+            step: 5
+            unit: "%"
+            charge_mode: limit
+          measure:
+            channel: ac_power
+            unit: W
+    channels: [ac_power, dc_power, lifetime_wh, status]
+    notes: "Leader. SunSpec uid 1. docs/B52_solaredge_modbus.md — ⚠ Eniris owns PV setpoints (RS485); the pv limit control (62810) is untested."
+
+  - dkey: solaredge_b52_inv_2
+    type: solaredge
+    enabled: true
+    ip: 10.0.0.41
+    mac: 84:d6:c5:3c:fd:da
+    port: 1502
+    unit_id: 2
+    timeout_s: 1
+    site: b52
+    label: "Onduleur PV 2 (7E05DB1F)"
+    group:
+      id: pv
+      label: "Onduleurs PV SolarEdge"
+    options:
+      limit_register: 62810
+    control:
+      items:
+        - id: pv
+          label: "Limite PV (⚠ Eniris actif — non testé)"
+          power:
+            min: 0
+            max: 100
+            step: 5
+            unit: "%"
+            charge_mode: limit
+          measure:
+            channel: ac_power
+            unit: W
+    channels: [ac_power, dc_power, lifetime_wh, status]
+    notes: "Follower via leader TCP uid 2. ⚠ Eniris owns PV setpoints; pv limit control (62810) untested."
+
+  - dkey: solaredge_b52_inv_3
+    type: solaredge
+    enabled: true
+    ip: 10.0.0.41
+    mac: 84:d6:c5:3c:fd:da
+    port: 1502
+    unit_id: 3
+    timeout_s: 1
+    site: b52
+    label: "Onduleur PV 3 (7E05DB2F)"
+    group:
+      id: pv
+      label: "Onduleurs PV SolarEdge"
+    options:
+      limit_register: 62810
+    control:
+      items:
+        - id: pv
+          label: "Limite PV (⚠ Eniris actif — non testé)"
+          power:
+            min: 0
+            max: 100
+            step: 5
+            unit: "%"
+            charge_mode: limit
+          measure:
+            channel: ac_power
+            unit: W
+    channels: [ac_power, dc_power, lifetime_wh, status]
+    notes: "Follower via leader TCP uid 3. ⚠ Eniris owns PV setpoints; pv limit control (62810) untested."
+
+# ----------------------------------------------------------------------------
+# Cross-device aggregates → published into the virtual `eniris_b52` device.
+# Evaluated IN ORDER (later aggregates may chain on earlier results — see
+# collector.apply_aggregates). Since 2026-08-24 every channel except
+# charger_ac is measured directly (Eniris dashboard outage 2026-08-22,
+# docs/B52_incident_2026-08-22_balance_gap.md § P2):
+#   charger_dc       Σ 5× EVDC dc_output_power (direct Modbus)
+#   pv               Σ 3× SolarEdge ac_power (direct Modbus)
+#   grid             Σ 2× TGBT EEM meters p (direct Modbus, +import/−export;
+#                    parity vs Eniris grid verified ~1–5 kW)
+#   battery          sigen_b52_stack.ess_power (direct Modbus, +charge/−discharge;
+#                    parity vs Eniris battery verified ±5 %)
+#   building_demand  grid + pv − battery − charger_dc − charger_ac  (residual,
+#                    README §6a "meter − PV − battery − chargers"). Required
+#                    terms null the aggregate when absent; charger_ac is
+#                    optional (Eniris-only — missing Eniris does not blank the
+#                    demand, which then includes the AC chargers). Until
+#                    2026-10-21 the charger_ac term had no `sign: -1`: AC
+#                    charging was ADDED, the building rose by twice the AC
+#                    power (EMS/tests/test_b52_building_residual.py).
+# ----------------------------------------------------------------------------
+aggregates:
+  - target_device: eniris_b52
+    target_channel: charger_dc
+    compute: sum
+    unit: W
+    sources:
+      - { device: sigen_b52_dc_152, channel: dc_output_power }
+      - { device: sigen_b52_dc_153, channel: dc_output_power }
+      - { device: sigen_b52_dc_154, channel: dc_output_power }
+      - { device: sigen_b52_dc_155, channel: dc_output_power }
+      - { device: sigen_b52_dc_156, channel: dc_output_power }
+  - target_device: eniris_b52
+    target_channel: pv
+    compute: sum
+    unit: W
+    sources:
+      - { device: solaredge_b52_inv_1, channel: ac_power }
+      - { device: solaredge_b52_inv_2, channel: ac_power }
+      - { device: solaredge_b52_inv_3, channel: ac_power }
+  - target_device: eniris_b52
+    target_channel: grid
+    compute: sum
+    unit: W
+    sources:
+      - { device: eem_b52_main,   channel: p, required: true }
+      - { device: eem_b52_branch, channel: p, required: true }
+  - target_device: eniris_b52
+    target_channel: battery
+    compute: sum
+    unit: W
+    sources:
+      - { device: sigen_b52_stack, channel: ess_power, required: true }
+  - target_device: eniris_b52
+    target_channel: building_demand
+    compute: sum
+    unit: W
+    sources:
+      - { device: eniris_b52,      channel: grid,        required: true }   # Σ meters
+      - { device: eniris_b52,      channel: pv,          required: true }   # SolarEdge
+      - { device: eniris_b52,      channel: battery,     required: true, sign: -1 }
+      - { device: eniris_b52,      channel: charger_dc,  required: true, sign: -1 }
+      - { device: eniris_b52,      channel: charger_ac,  sign: -1 }      # optional (Eniris-only)
+
+# Reachability alerts — evaluated each poll, stored in ems_alerts (active/resolved).
+# `{unreachable}` `{ok}` `{total}` `{names}` are filled in by the collector.
+# `devices: all` = every enabled device in this file.
+alerts:
+  - id: devices
+    check: reachability
+    devices: all
+    severity: warning
+    message: "{unreachable} équipement(s) sur {total} sont inaccessibles ({names})"
+  - id: solaredge
+    check: reachability
+    devices:
+      - solaredge_b52_inv_1
+      - solaredge_b52_inv_2
+      - solaredge_b52_inv_3
+    severity: error
+    message: "{unreachable} onduleur(s) SolarEdge sur {total} sont inaccessibles ({names})"
+
+

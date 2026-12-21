@@ -1,0 +1,28 @@
+# Copy to config.yaml and fill in real credentials (config.yaml is gitignored).
+# The bridge reads this file only — not includes/config.php.
+
+mqtt:
+  # Use the FQDN (not 127.0.0.1): TLS verifies the hostname against the broker
+  # certificate, whose SAN is smartcampus.fsa.uliege.be (the shared Let's Encrypt
+  # cert). Connecting to 127.0.0.1 would fail certificate hostname verification.
+  host: smartcampus.fsa.uliege.be
+  port: 8883
+  username: smartcampus_bridge
+  password: CHANGE_ME
+  tls: true
+  # CA bundle for verifying the broker certificate (Debian/Ubuntu default):
+  ca_file: /etc/ssl/certs/ca-certificates.crt
+
+db:
+  host: 127.0.0.1
+  name: smartcampus
+  user: smartcampus
+  pass: CHANGE_ME
+
+sites:
+  - b49
+
+bridge:
+  poll_interval_sec: 3
+  batch_size: 100
+  batch_flush_sec: 2

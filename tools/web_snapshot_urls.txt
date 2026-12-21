@@ -1,0 +1,53 @@
+# URLs checked by tools/web_snapshot.py — GET only.
+# NEVER add a URL that changes state: no POST actions, no overview `burst`,
+# no script-api command/save/pull/reload/refresh/import.
+#
+# mode       path
+status401    /controlb49/api.php?action=devices
+status401    /controlb52/api.php?action=devices
+
+# static pages and assets
+exact        /controlb49/
+exact        /controlb49/overview.html
+exact        /controlb49/script.html
+exact        /controlb52/
+exact        /controlb52/overview.html
+exact        /monitoring/
+exact        /assets/js/ems-control.js
+exact        /assets/js/ems-overview.js
+exact        /assets/js/ems-script.js
+exact        /assets/js/monitoring.js
+exact        /assets/js/chart-theme.js
+exact        /assets/css/ems-control.css
+exact        /assets/css/ems-overview.css
+exact        /assets/css/ems-script.css
+
+# control API (control/api.php)
+exact        /controlb49/api.php?action=devices
+exact        /controlb52/api.php?action=devices
+shape        /controlb49/api.php?action=history
+shape        /controlb52/api.php?action=history
+shape        /controlb49/api.php?action=setpoint
+shape        /controlb52/api.php?action=setpoint
+shape        /controlb49/api.php?action=schedule
+
+# overview API (control/overview-api.php)
+shape        /controlb49/overview-api.php?action=state
+shape        /controlb52/overview-api.php?action=state
+shape        /controlb49/overview-api.php?action=day
+shape        /controlb52/overview-api.php?action=day
+shape        /controlb49/overview-api.php?action=recent
+
+# strategy script API (control/script-api.php), read actions only
+exact        /controlb49/script-api.php?action=components
+shape        /controlb49/script-api.php?action=state
+shape        /controlb52/script-api.php?action=state
+shape        /controlb49/script-api.php?action=versions
+
+# monitoring API (api/monitoring.php)
+exact        /api/monitoring.php?action=devices&site=b49
+exact        /api/monitoring.php?action=devices&site=b52
+shape        /api/monitoring.php?action=latest&site=b49
+shape        /api/monitoring.php?action=latest&site=b52
+shape        /api/monitoring.php?action=series&device=sma_b49&channels=ac_power&range=day
+shape        /api/monitoring.php?action=ocpp_latest&site=b52

@@ -1,0 +1,44 @@
+# =============================================================================
+#  Smart Campus EMS — operator / test alerts
+# =============================================================================
+#  Copy to data/alerts.yaml on the Pi (git-ignored, not overwritten by rsync):
+#    cp config/alerts.sample.yaml data/alerts.yaml
+#    nano ~/smartcampus/EMS/data/alerts.yaml
+#
+#  The collector re-reads this file every poll. Each enabled, in-window entry
+#  is published as an active ems_alerts row (id stored as manual:<id>) and
+#  shown on B52 — État du système. Several entries can be active at once.
+#
+#  An alert stops (row marked resolved) when you:
+#    - delete its block, OR
+#    - set enabled: false, OR
+#    - let `until` pass, OR
+#    - delete this file
+#
+#  Times are naive local (Europe/Brussels), same as override.yaml expires_at.
+#  Omit `until` (or leave it blank) to keep the alert until you remove it.
+#  Optional `after:` delays the start.
+# =============================================================================
+
+alerts:
+  # --- example: banner until 18:00 local, then auto-resolved ---
+  # - id: test_banner
+  #   enabled: true
+  #   severity: warning          # warning | error | info
+  #   message: "Test EMS — ignore (alerte manuelle)"
+  #   until: 2026-08-19T18:00:00
+  #   note: injected from data/alerts.yaml
+
+  # --- example: stays until you delete the block ---
+  # - id: planned_work
+  #   enabled: true
+  #   severity: error
+  #   message: "Onduleur SolarEdge #2 en maintenance"
+  #   until:
+  #   note: site visit
+
+  # Mapping form is also accepted (id is the key):
+  # test_banner:
+  #   message: "Test EMS — ignore"
+  #   severity: warning
+  #   until: 2026-08-19T18:00:00

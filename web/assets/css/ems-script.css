@@ -1,0 +1,195 @@
+/* ============================================================
+   Smart Campus V2G — site strategy editor (/control/script.html)
+   ------------------------------------------------------------
+   Loaded AFTER ems-control.css, which supplies the shared card,
+   button and status styles. Everything here is specific to the
+   editor: the code area with its line gutter, the components
+   palette and the console.
+   Deliberately no editor library — a textarea, a gutter div kept
+   in scroll sync, and the site's own type scale.
+   ============================================================ */
+
+.scr-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 2fr);
+  gap: 1.1rem;
+  align-items: start;
+}
+
+/* ---------- toolbar ---------- */
+.scr-tools {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+
+.scr-select {
+  font: inherit;
+  font-size: .8rem;
+  padding: .3rem .5rem;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--c-ink);
+  max-width: 15rem;
+}
+
+.scr-hint {
+  font-size: .76rem;
+  color: var(--c-ink-soft);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+/* ---------- code area ---------- */
+/* Fixed-height scroll box: the gutter is a plain div whose height would
+   otherwise be driven by the number of lines and stretch the whole card. */
+.scr-edit {
+  display: flex;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  background: var(--c-bg-alt);
+  overflow: hidden;
+  height: min(68vh, 44rem);
+}
+
+.scr-gutter {
+  flex: 0 0 auto;
+  height: 100%;
+  padding: .7rem .5rem .7rem .7rem;
+  text-align: right;
+  font-family: var(--mono);
+  font-size: .82rem;
+  line-height: 1.5;
+  color: var(--c-ink-soft);
+  opacity: .55;
+  background: #eef2f6;
+  border-right: 1px solid var(--c-line);
+  overflow: hidden;
+  user-select: none;
+}
+
+.scr-gutter span { display: block; }
+
+.scr-edit textarea {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: none;
+  /* No manual resize: the gutter is scroll-synced to this element, and a
+     resized textarea would drift away from it. */
+  resize: none;
+  padding: .7rem .8rem;
+  font-family: var(--mono);
+  font-size: .82rem;
+  line-height: 1.5;
+  color: var(--c-ink);
+  background: transparent;
+  tab-size: 4;
+  white-space: pre;
+  overflow: auto;
+}
+
+body.is-busy .scr-edit textarea { opacity: .6; }
+
+/* ---------- components palette ---------- */
+.scr-palette { display: flex; flex-direction: column; max-height: 78vh; }
+
+.scr-search {
+  font: inherit;
+  font-size: .84rem;
+  width: 100%;
+  padding: .4rem .6rem;
+  border: 1px solid var(--c-line);
+  border-radius: 8px;
+  margin-bottom: .6rem;
+}
+
+.scr-list { overflow: auto; min-height: 0; }
+
+.scr-group + .scr-group { margin-top: .9rem; }
+
+.scr-group h3 {
+  margin: 0 0 .35rem;
+  font-size: .74rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--c-ink-soft);
+  font-weight: 600;
+}
+
+.scr-item {
+  display: flex;
+  flex-direction: column;
+  gap: .1rem;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  padding: .3rem .5rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+.scr-item:hover { background: var(--c-bg-alt); border-color: var(--c-line); }
+
+.scr-item__name {
+  font-family: var(--mono);
+  font-size: .8rem;
+  color: var(--c-ink);
+}
+
+.scr-item--control .scr-item__name { color: var(--c-primary); font-weight: 600; }
+
+.scr-item__meta {
+  font-size: .72rem;
+  color: var(--c-ink-soft);
+}
+
+/* ---------- console ---------- */
+.scr-console-card { margin-top: 1.1rem; }
+
+.scr-console {
+  margin: 0;
+  max-height: 16rem;
+  overflow: auto;
+  padding: .7rem .8rem;
+  border: 1px solid var(--c-line);
+  border-radius: var(--radius);
+  background: #10202c;
+  color: #d7e2ea;
+  font-family: var(--mono);
+  font-size: .78rem;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.scr-console--error { border-color: var(--c-danger); cursor: pointer; }
+
+/* ---------- state chip ---------- */
+.scr-state {
+  display: inline-block;
+  padding: .12rem .55rem;
+  border-radius: 999px;
+  font-size: .74rem;
+  font-weight: 600;
+  border: 1px solid var(--c-line);
+  background: var(--c-bg-alt);
+  color: var(--c-ink);
+}
+
+.scr-state--ok { background: rgba(42, 157, 143, .14); border-color: var(--c-accent); }
+.scr-state--error,
+.scr-state--suspended { background: rgba(192, 86, 59, .12); border-color: var(--c-danger); }
+.scr-state--missing,
+.scr-state--disabled { color: var(--c-ink-soft); }
+
+@media (max-width: 900px) {
+  .scr-grid { grid-template-columns: minmax(0, 1fr); }
+  .scr-palette { max-height: 24rem; }
+}

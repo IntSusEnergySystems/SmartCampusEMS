@@ -1,0 +1,20 @@
+[Unit]
+Description=Smart Campus EMS collector (Modbus -> MQTT)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+# Adjust REPO_ROOT to the install root on the Pi (EMS/ is rsynced under REPO_ROOT/EMS).
+Environment=SMARTCAMPUS_EMS_ROOT=REPO_ROOT/EMS
+Environment=PYTHONPATH=REPO_ROOT/EMS/src
+WorkingDirectory=REPO_ROOT/EMS
+ExecStart=REPO_ROOT/.venv/bin/python -m smartcampus_ems
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=smartcampus-ems
+
+[Install]
+WantedBy=multi-user.target

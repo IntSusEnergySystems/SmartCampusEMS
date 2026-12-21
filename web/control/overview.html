@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Vue d’ensemble en direct — Smart Campus V2G</title>
+  <link rel="icon" href="/assets/img/logos/smartcampus_mark.svg" />
+  <link rel="stylesheet" href="/assets/css/style.css" />
+  <link rel="stylesheet" href="/assets/css/ems-control.css" />
+  <link rel="stylesheet" href="/assets/css/ems-overview.css" />
+</head>
+<!--
+  Live overview page — one per site, served at /controlb49/overview.html and
+  /controlb52/overview.html (control/ symlinks; site from the URL, like api.php).
+  Kiosk layout for a 1920×1080 screen: no site menu, a compact header that
+  still carries the funding logos (RRF visibility). Everything below the
+  header is drawn by assets/js/ems-overview.js. Reference: docs/ems_overview.md.
+-->
+<body class="ov-body">
+  <div class="ov" id="ov" data-site="">
+    <header class="ov-head">
+      <a class="ov-brand" href="/" title="Smart Campus V2G — site du projet">
+        <img src="/assets/img/logos/smartcampus_mark.svg" alt="" />
+      </a>
+      <div class="ov-title">
+        <h1 id="ov-title">Vue d’ensemble</h1>
+        <p id="ov-sub">Chargement…</p>
+      </div>
+      <div class="ov-clock" aria-live="off">
+        <span class="ov-clock__time" id="ov-time">--:--:--</span>
+        <span class="ov-clock__fresh" id="ov-fresh">—</span>
+      </div>
+      <button type="button" class="ov-burst" id="ov-burst" role="switch" aria-checked="false"
+              title="Mode rapide : l'EMS relit tout le site et décide toutes les quelques secondes, et la page suit en direct">
+        <span class="ov-burst__knob" aria-hidden="true"></span>
+        <span class="ov-burst__text">
+          <b>Mode rapide</b>
+          <small id="ov-burst-sub">rafraîchi chaque minute</small>
+        </span>
+      </button>
+      <nav class="ov-nav" id="ov-nav"></nav>
+      <div class="ov-funders" aria-label="Financement">
+        <img src="/assets/img/logos/uliege_ises.svg" alt="ULiège — ISES" />
+        <img src="/assets/img/logos/eu_nextgen.svg" alt="Financé par l'Union européenne — NextGenerationEU" />
+        <img class="ov-funders--spf" src="/assets/img/logos/spf_economie.svg" alt="SPF Économie — Fonds de Transition énergétique" />
+        <img src="/assets/img/logos/fwb_horizontal.svg" alt="Fédération Wallonie-Bruxelles" />
+      </div>
+    </header>
+
+    <main class="ov-main">
+      <section class="ov-flow" aria-label="Flux d'énergie en direct">
+        <!-- three layers: static background, the moving dots (canvas), static
+             foreground (nodes + controls) — only the canvas changes per frame -->
+        <svg id="ov-svg-bg" viewBox="0 0 1700 560" preserveAspectRatio="xMidYMid meet" aria-hidden="true"></svg>
+        <canvas id="ov-dots" aria-hidden="true"></canvas>
+        <svg id="ov-svg" viewBox="0 0 1700 560" preserveAspectRatio="xMidYMid meet"
+             aria-labelledby="ov-svg-title">
+          <title id="ov-svg-title">Flux d'énergie en direct</title>
+        </svg>
+      </section>
+    </main>
+
+    <section class="ov-plot" aria-label="Aujourd'hui">
+      <div class="ov-plot__head">
+        <h2 id="ov-plot-title">Aujourd'hui</h2>
+        <p id="ov-plot-sub"></p>
+      </div>
+      <div class="ov-plot__canvas"><canvas id="ov-chart"></canvas></div>
+    </section>
+  </div>
+  <p class="ov-toast" id="ov-toast" role="status" hidden></p>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="/assets/js/chart-theme.js"></script>
+  <script src="/assets/js/ems-overview.js"></script>
+</body>
+</html>

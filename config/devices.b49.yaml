@@ -1,0 +1,234 @@
+# B49 domestic lab — direct Modbus on 10.0.0.0/24 (Rlabo Pi).
+
+site: b49
+
+# `control:` blocks define the items shown by the web control interface
+# (/control/, docs/ems_control.md). The same file drives the Pi collector and
+# the website (control/api.php parses this file directly), so the UI always
+# matches what the device actually supports.
+#
+# A device that bundles SEVERAL controllable subsystems (the SMA hybrid has a
+# battery AND a PV limit; the SigenStor has an ESS battery AND a DC EV
+# charger) lists one item per control under `items:` — the web UI then shows
+# a second selector row (one pill per control) under the device tab. Devices
+# with a single subsystem keep the flat v1 form (power/measure/soc/actions
+# directly under `control:`) — both forms are accepted everywhere.
+#
+#   exclusive: true   only one control of this device may be active at a time
+#                     (SMA: battery setpoints and the PV manual limit share
+#                     the WMod operating-mode register — the EMS releases the
+#                     sibling automatically and the UI shows it as released)
+#   items[].id        control id — must match a key of the driver's controls()
+#   items[].power     one slider per consigne. min < 0 → bidirectional
+#                     (negative = discharge); charge_mode is the override mode
+#                     for values >= 0, discharge_mode (optional) for negative
+#                     values. Keep it one-directional (a plain PV inverter
+#                     that can only be curtailed) by omitting discharge_mode
+#                     and setting min: 0. On a bidirectional slider 0 means
+#                     *release* (mode none) — unless `zero: hold`, where 0 is
+#                     a real 0 W setpoint (charge_mode, value 0) and the ↺
+#                     button is the only release. Set on the Sigen DC
+#                     chargers: there a release hands the car the full rated
+#                     power, the opposite of what a 0 asks for.
+#   items[].measure   telemetry channel plotted / shown as the *measured*
+#                     power, i.e. where the "Maintenant" slider parks itself
+#                     when no override is active. `scale` flips drivers whose
+#                     native sign is the opposite of the slider convention
+#                     (+ = charge). Optional.
+#   items[].soc       optional SoC window. min/max bound the two small fields
+#                     shown left (floor, discharge side) and right (ceiling,
+#                     charge side) of every slider; they default to those
+#                     bounds, i.e. no stop condition. The EMS clears the
+#                     override when `channel` reaches the active bound
+#                     (charge: >= ceiling, discharge: <= floor).
+#   items[].actions   value-less buttons of this control, sent as-is (mode
+#                     word from the driver's controls() map). Shown under the
+#                     control selector, never in the schedule.
+#   actions           device-level value-less buttons (v1 position) — shown in
+#                     the side card.
+
+devices:
+  - dkey: sma_b49
+    type: sma_tripower
+    enabled: true
+    ip: 10.0.0.41
+    mac: 00:15:bb:06:bc:18
+    port: 502
+    unit_id: 3
+    site: b49
+    channels: all
+    label: "SMA Tripower — onduleur PV + batterie"
+    control:
+      exclusive: true
+      items:
+        - id: battery
+          label: "Batterie"
+          power:
+            min: -7500
+            max: 7500
+            step: 250
+            unit: W
+            charge_mode: charge
+            discharge_mode: discharge
+          measure:
+            channel: battery_power
+          soc:
+            channel: battery_soc
+            min: 0
+            max: 100
+            step: 5
+        - id: pv
+          label: "Limite PV"
+          power:
+            min: 0
+            max: 100
+            step: 5
+            unit: "%"
+            charge_mode: limit
+          measure:
+            channel: ac_power
+            unit: W
+    notes: "SMA STP5.0-3SE-40 hybride (6 kWc PV + 2x Home Storage 3.2 kWh). Deux contrôles hardware-exclusifs (batterie W en mode externe WMod=1079 vs limite PV manuelle % WMod=1078 — même registre) : en appliquer un relâche l'autre. Décharge diurne limitée par le PV/WMax (README §9.6)."
+
+  - dkey: eem_b49
+    type: eem_ma371
+    enabled: true
+    ip: 10.0.0.11
+    mac: cc:cc:ea:93:69:e0
+    port: 502
+    unit_id: 1
+    site: b49
+    channels: all
+
+  - dkey: sigen_b49
+    type: sigen_hybrid
+    enabled: true
+    burst: true          # fast reads after a command / an OCPP session start (realtime)
+    ip: 10.0.0.152
+    mac: bc:31:98:de:30:7b
+    port: 502
+    unit_id: 1
+    site: b49
+    channels: all
+    label: "Sigenergy SigenStor — ESS + borne DC"
+    control:
+      items:
+        - id: ess
+          label: "Batterie ESS"
+          power:
+            min: -10000
+            max: 10000
+            step: 250
+            unit: W
+            charge_mode: charge
+            discharge_mode: discharge
+          measure:
+            channel: ess_power
+          soc:
+            channel: ess_soc
+            min: 0
+            max: 100
+            step: 5
+          actions:
+            - mode: remote_ems
+              label: "Activer le remote EMS"
+        - id: ev
+          label: "Borne DC"
+          power:
+            min: -10000
+            max: 10000
+            step: 500
+            unit: W
+            charge_mode: charge
+            discharge_mode: discharge
+            zero: hold        # 0 = 0 W both ways (41002=41004=0), not a release
+          measure:
+            channel: dc_output_power
+          soc:
+            channel: vehicle_soc
+            min: 0
+            max: 100
+            step: 5
+          actions:
+            - mode: charger_on
+              label: "Démarrer la borne DC"
+            - mode: charger_off
+              label: "Arrêter la borne DC"
+    notes: "SigenStor EC 10.0 TP BE — IP changed again (DHCP): .153 -> .150 (2026-06-29) -> .152 (2026-08-06, found unreachable @ .150). MAC bc:31:98:de:30:7b. A static DHCP reservation is needed (see docs/B49_sigen_modbus.md). Two INDEPENDENT controls: the ESS battery (plant uid 247: 40029/40031/40001) and the DC EV charger (uid 1: 41000 start/stop + 41002/41004 max charge/discharge power — V2.9 limits, verify on the bench)."
+
+  - dkey: ambibox_b49
+    type: ambibox
+    enabled: true
+    burst: true          # fast reads after a command / an OCPP session start (realtime)
+    ip: 10.0.0.151
+    mac: 00:01:87:35:0f:57
+    port: 502
+    unit_id: 1
+    connector: 1
+    setpoint_refresh_s: 2
+    site: b49
+    channels: all
+    label: "Ambibox ambiCHARGE — borne DC V2G"
+    control:
+      power:
+        min: -22000
+        max: 22000
+        step: 500
+        unit: W
+        charge_mode: charge
+        discharge_mode: discharge
+      measure:
+        channel: ac_power
+        scale: -1
+      soc:
+        channel: vehicle_soc
+        min: 0
+        max: 100
+        step: 5
+      # No « Réveiller la borne » button (removed 2026-11-26): the driver
+      # already wakes an idle session whenever a setpoint is held, a wake does
+      # not renegotiate a direct-charge session (docs/V2G_charging.md §8), and
+      # as an override the button replaced the held setpoint with a wake_up
+      # rewritten every 2 s. `wake` stays a mode word for sc.py / the file.
+    notes: "Ambibox ambiCHARGE 11 kW Home BiDi DC. target_power times out in ~8 s — rewrite every 2 s. Stop sid-os manual charge before Modbus control. Word order ABCD/CDAB auto-detected. See docs/B49_ambibox.md."
+
+# ----------------------------------------------------------------------------
+# Cross-device aggregate → published into the virtual `ems_b49` device.
+# Mirrors devices.b52.yaml's `building_demand` residual (see collector.
+# apply_aggregates): computed ONCE here server-side instead of client-side in
+# monitoring.js, so a missing essential reading nulls the value instead of
+# silently defaulting to 0 (2026-09-27 — B49 flow accuracy pass).
+#   building_demand = eem_b49.p + sma_b49.ac_power + sigen_b49.ac_power
+#                     + ambibox_b49.ac_power
+#     Every term is the device's AC exchange with the house, already signed
+#     + feeding the house / − drawing from it, so all enter with sign +1:
+#     ambiBOX ac_power is − while charging a car, + in V2G; SigenStor
+#     ac_power is − while it draws (car or its own battery), + while it feeds.
+#     Until 2026-10-22 the ambiBOX was subtracted (charging a car raised the
+#     house) and the SigenStor entered as − dc_output_power — what the car
+#     gets, part of which comes from the SigenStor battery, not the house
+#     (−4 kW house at 12 kW). EMS/tests/test_b49_house_residual.py.
+#     meter (grid exchange) and inverter (SMA AC production, a separate
+#     source feeding the house on top of the meter) are required — B49 has
+#     no single point that meters the whole site like B52's TGBT, so either
+#     one missing makes the residual meaningless. The two EV-charging units
+#     exchange ~0 W whenever idle, so their absence does not null the result.
+# ----------------------------------------------------------------------------
+aggregates:
+  - target_device: ems_b49
+    target_channel: building_demand
+    compute: sum
+    unit: W
+    sources:
+      - { device: eem_b49, channel: p, required: true }
+      - { device: sma_b49, channel: ac_power, required: true }
+      - { device: sigen_b49, channel: ac_power }
+      - { device: ambibox_b49, channel: ac_power }
+
+# Reachability of every enabled device. Shown on B49 flow if `showAlerts` is on.
+alerts:
+  - id: devices
+    check: reachability
+    devices: all
+    severity: warning
+    message: "{unreachable} équipement(s) sur {total} sont inaccessibles ({names})"

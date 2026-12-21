@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Contrôle EMS — Smart Campus V2G</title>
+  <link rel="icon" href="/assets/img/logos/smartcampus_mark.svg" />
+  <link rel="stylesheet" href="/assets/css/style.css" />
+  <link rel="stylesheet" href="/assets/css/ems-control.css" />
+</head>
+<body>
+  <div id="site-header"></div>
+
+  <section class="section ems-top">
+    <div class="container container--wide">
+      <div class="ems-head">
+        <div class="ems-head__title">
+          <h1 id="ems-page-title">Contrôle EMS</h1>
+          <p class="lead">Chaque ligne est une consigne de puissance : « Maintenant » suit la mesure
+            et fixe le setpoint, les lignes suivantes s'appliquent à l'heure indiquée.
+            <a href="overview.html">Vue d'ensemble en direct →</a></p>
+        </div>
+        <div class="ems-head__meta" id="ems-meta"></div>
+      </div>
+
+      <!-- Per-site Eniris warning (text from ?action=devices — b49/b52 differ). -->
+      <p class="ems-warn" id="ems-warn" role="alert">⚠ <strong>Conflit Eniris</strong> — désactivez
+        le contrôle Eniris de l'appareil visé avant d'appliquer une consigne, sinon elle est écrasée
+        en quelques secondes.</p>
+
+      <div class="ems-tabs" id="device-tabs" role="tablist" aria-label="Appareil piloté"></div>
+
+      <!-- level-2 selector: one pill per controllable subsystem of the selected
+           device (SMA: batterie / limite PV — Sigen: ESS / borne DC), plus that
+           control's action buttons. Hidden for single-control devices. -->
+      <div class="ems-ctl-row" id="control-row" hidden>
+        <div class="ems-tabs ems-tabs--sub" id="control-tabs" role="tablist" aria-label="Sous-ensemble piloté"></div>
+        <div class="ems-actions-inline" id="control-actions"></div>
+      </div>
+
+      <!-- Session health of the SELECTED device, from telemetry (replug
+           required / direct-charge session). Hidden unless something is
+           actually wrong — see sessionWarning() in ems-control.js. -->
+      <p class="ems-warn ems-warn--session" id="session-warn" role="alert" hidden></p>
+    </div>
+  </section>
+
+  <section class="section section--alt ems-body">
+    <div class="container container--wide">
+
+      <!-- ---------- full-width consigne timeline ---------- -->
+      <div class="ems-card ems-timeline" id="timeline">
+        <div class="ems-card__head">
+          <h2 id="tl-title">Consignes</h2>
+          <!-- Pilotage of the selected control: manual (this page) or
+               automatic (the site strategy script). Rendered only when the EMS
+               actually runs a strategy — see docs/ems_strategy.md. -->
+          <div class="ems-pilot" id="tl-pilot" hidden></div>
+          <div class="ems-chips" id="tl-chips"></div>
+        </div>
+
+        <p class="ems-note" id="pilot-note" hidden></p>
+
+        <div class="ems-scale" id="tl-scale" aria-hidden="true"></div>
+        <div class="ems-rows" id="tl-rows"></div>
+
+        <div class="ems-card__foot">
+          <button type="button" class="ems-add" id="tl-add">
+            <span aria-hidden="true">+</span> Consigne planifiée
+          </button>
+          <p class="ems-status" id="cmd-status" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <!-- ---------- plot + side cards ---------- -->
+      <div class="ems-grid ems-grid--plot">
+        <div class="ems-card">
+          <div class="ems-card__head">
+            <h2>Puissance &amp; consignes</h2>
+            <span class="ems-subtitle">6 h mesurées → planning</span>
+          </div>
+          <div class="ems-chart"><canvas id="tl-chart"></canvas></div>
+        </div>
+
+        <div class="ems-side">
+          <div class="ems-card">
+            <div class="ems-card__head">
+              <h2>Override actif</h2>
+              <span class="ems-subtitle">miroir publié par le Pi</span>
+            </div>
+            <div id="active-override" class="ems-active"><p class="placeholder">Chargement…</p></div>
+          </div>
+
+          <div class="ems-card" id="actions-card" hidden>
+            <div class="ems-card__head">
+              <h2>Actions immédiates</h2>
+            </div>
+            <div id="f-actions" class="ems-actions"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ---------- readings + history ---------- -->
+      <div class="ems-grid ems-grid--tables">
+        <div class="ems-card">
+          <div class="ems-card__head">
+            <h2>Mesures en direct</h2>
+            <span class="ems-subtitle">appareil sélectionné</span>
+          </div>
+          <div class="ems-table-wrap"><table class="ems-table" id="readings-table">
+            <thead><tr><th>Canal</th><th>Valeur</th><th>MAJ</th></tr></thead>
+            <tbody><tr><td colspan="3" class="placeholder">Chargement…</td></tr></tbody>
+          </table></div>
+        </div>
+
+        <div class="ems-card">
+          <div class="ems-card__head">
+            <h2>Historique des commandes</h2>
+            <span class="ems-subtitle">tous appareils</span>
+          </div>
+          <div class="ems-table-wrap"><table class="ems-table" id="history-table">
+            <thead><tr>
+              <th>#</th><th>Heure</th><th>Appareil</th><th>Consigne</th>
+              <th>Statut</th><th>Résultat</th>
+            </tr></thead>
+            <tbody><tr><td colspan="6" class="placeholder">Chargement…</td></tr></tbody>
+          </table></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <div id="site-footer"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="/assets/js/site.js"></script>
+  <script src="/assets/js/ems-control.js"></script>
+</body>
+</html>
