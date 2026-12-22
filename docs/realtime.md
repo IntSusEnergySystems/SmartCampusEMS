@@ -90,7 +90,7 @@ seconds: 120}`, at most one per site every 30 s (`rfid_sync_state` key
 `ems_burst_b52`). The bridge is unchanged; the history of `/controlb52/` hides
 `burst` rows. The Autel AC chargers are not polled by the EMS: no burst.
 
-**EMS burst** (`collector.py`). A command on a `burst: true` device, or the
+**EMS burst** (`scheduler.py`). A command on a `burst: true` device, or the
 `_ems`/`burst` verb, opens a window (default 120 s, at most 600 s, extended by
 a new request). Inside it, between full cycles, the collector reads **only**
 the `burst: true` devices every 10 s and publishes them as they are — no

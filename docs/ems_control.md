@@ -371,7 +371,8 @@ serves it to the UI, which understands both this and the pre-v4 flat shape
 | `sql/migrations/017_ems_command_cancel.sql` | server | `cancelled` status for scheduled commands |
 | `sql/migrations/019_b52_evdc_rated.sql` | server | B52 EVDC rated-power channels (`dc_rated_charge_w`/`_discharge_w`) |
 | `EMS/server/bridge.py` | server | site-agnostic (wildcard topics + `ems_commands.site`): params (incl. `control`) forwarded verbatim; the setpoint mirror stores whatever JSON the Pi publishes |
-| `EMS/src/smartcampus_ems/collector.py` | Pi | `_on_command` (control resolution + validation, exclusive-sibling reset) + wake event; per-control SoC channels fed to the override sync; per-site `override.sample.<site>.yaml` template |
+| `EMS/src/smartcampus_ems/command_handler.py` | Pi | `_on_command` (control resolution + validation, exclusive-sibling reset) + wake event |
+| `EMS/src/smartcampus_ems/collector.py` | Pi | per-control SoC channels fed to the override sync; per-site `override.sample.<site>.yaml` template |
 | `EMS/src/smartcampus_ems/override.py` | Pi | nested per-control entries (+flat legacy), `patch_override_text()`, `apply_patch()` (atomic, sibling reset), **exclusive rule**, per-control SoC stop (`target_soc` auto-clear) |
 | `EMS/src/smartcampus_ems/drivers/*.py` | Pi | `controls()` per subsystem + `exclusive_controls()`; per-control `restore`; per-device `options:` (Sigen limit registers, SolarEdge limit register) |
 | `EMS/tests/test_command_flow.py` | both | unit tests (B49 + B52 classes): `python3 -m unittest discover -s EMS/tests` |

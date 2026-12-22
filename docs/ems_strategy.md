@@ -403,7 +403,8 @@ Nothing a script does may take the EMS down.
 | `…/strategy/registry.py` | EMS | control index = device YAML ⨝ driver `controls()` |
 | `…/signals/dayahead.py` | EMS | day-ahead price service (fetch, cache, snapshot) |
 | `…/override.py` | EMS | reconciliation now merges both layers; mirror carries `source` + `mode` |
-| `…/collector.py` | EMS | runs the strategy, dynamic cadence, `_ems` verbs, `pilot` |
+| `…/collector.py` | EMS | runs the strategy, dynamic cadence |
+| `…/command_handler.py` | EMS | `_ems` verbs, `pilot` |
 | `EMS/config/strategy.b49.sample.py` · `.b52.` | EMS | commented model scripts (installed into `data/` once) |
 | `EMS/config/strategy.b49.dayahead.py` | EMS | worked example: day-ahead arbitrage on both B49 batteries |
 | `EMS/config/strategy.b49.arbitrage.py` | EMS | v1 (2026-08-27→31), kept as a rollback — price-only, nominal-power peaks, retail-valued (wrong) |

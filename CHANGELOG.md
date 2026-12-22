@@ -5,6 +5,24 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- Characterisation tests of the collector (T-CHAR): 15 scenarios on a fake
+  clock, compared with golden files recorded before the split.
+- `tools/check_sizes.py` (CI): no function over 80 lines in the collector modules.
+
+### Changed
+- `collector.py` (1,270 lines) is split into `scheduler.py`,
+  `command_handler.py`, `publisher.py` and `readings.py`; `Collector` inherits
+  from the first three. No behaviour change: functions moved as they were,
+  except `__init__` and `_on_command`, cut into shorter ones.
+
+### Production impact
+- DB migrations: none. Bridge: none. Web: none.
+- Edge: restart both collectors, in a quiet period. Log lines carry the new
+  module names (`[smartcampus_ems.scheduler]`…): adapt any journal filter on
+  `smartcampus_ems.collector`.
+- Site changes required: none.
+
 ## 1.0.1 — 2026-12-22
 
 ### Added

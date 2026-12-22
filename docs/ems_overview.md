@@ -99,7 +99,7 @@ Pi  ── telemetry (60 s) ──► ems_readings / ems_latest ─┐
 
 The switch queues `_ems`/`burst` with `params.full` (`overview-api.php
 ?action=burst`, renewed by the page every few minutes while it is shown and
-on, stopped by the switch). On the EMS (`collector.py`, **real-time mode
+on, stopped by the switch). On the EMS (`command_handler.py`, `scheduler.py`, **real-time mode
 only**, `realtime: true` in the Pi's `config.yaml`):
 
 - the **full cycle** — every device, aggregates, the strategy — runs every
@@ -211,7 +211,9 @@ EMS's own map, shared with `/controlb49/`.
 | `assets/js/ems-overview.js` | everything else; per-site config in `SITES` (nodes, links, model, controls and where they sit, plot) |
 | `assets/css/ems-overview.css` | layout (namespaced `.ov-*`, `.dn`, `.dl`, `.dc`, `.dk`); the control bar reuses `ems-control.css` |
 | `assets/js/ems-control.js` | `#dkey/control` deep link (initial selection only) |
-| `EMS/src/smartcampus_ems/collector.py` | live burst, `_live` mirror block, `_engagement_key`, household signal |
+| `EMS/src/smartcampus_ems/scheduler.py`, `command_handler.py` | live burst |
+| `EMS/src/smartcampus_ems/publisher.py` | `_live` mirror block, `_engagement_key` |
+| `EMS/src/smartcampus_ems/collector.py` | household signal |
 | `EMS/src/smartcampus_ems/signals/household.py` | the simulated household |
 | `EMS/config/strategy.b49.autoconso.py` | B49 self-consumption strategy |
 | `sql/migrations/031_household_profile.sql` | channel label |

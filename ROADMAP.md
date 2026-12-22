@@ -1784,6 +1784,14 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
   devices with a MAC); 15 golden files recorded from the unsplit collector
   (90 % of `collector.py` covered; 12 of 12 deliberate faults caught; same
   output in 3 time zones).
+- **2–3:** done on `main`, not released or deployed. `collector.py` 1,270 → 457
+  lines. Difference from the plan: the new modules are mixins that `Collector`
+  inherits from, not separate objects behind delegates. The state stays on
+  `Collector` (the old tests read it there), so the move could be exact: 36 of
+  38 functions have an identical syntax tree; only `__init__` and `_on_command`
+  changed, to get under 80 lines. A fourth module, `readings.py`, holds the
+  functions shared by the others. Goldens identical, 250 tests, T-SITE (116) OK.
+- **To do:** release (MINOR, 1.1.0), then restart both collectors (owner's "go").
 
 1. **Characterisation tests first**, `tests/test_collector_characterisation.py`:
    a fake site (a meter, a battery with controls, a `burst: true` device), a
