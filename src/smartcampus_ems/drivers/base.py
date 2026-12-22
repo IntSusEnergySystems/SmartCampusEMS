@@ -3,11 +3,32 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Any
+from typing import Any, Callable, TypeVar
 
 from smartcampus_ems.config import DeviceConfig
 
 Reading = tuple[str, float | int | None, str]
+
+# Device type (``type:`` in devices.<site>.yaml) -> driver class. Filled by
+# @register when the driver modules are imported (see drivers/__init__.py).
+DRIVER_TYPES: dict[str, type[Driver]] = {}
+
+_D = TypeVar("_D", bound="type[Driver]")
+
+
+def register(type_name: str) -> Callable[[_D], _D]:
+    """Class decorator: make a driver available as ``type: <type_name>``."""
+
+    def add(cls: _D) -> _D:
+        if type_name in DRIVER_TYPES:
+            raise ValueError(
+                f"device type {type_name!r} is already registered "
+                f"by {DRIVER_TYPES[type_name].__name__}"
+            )
+        DRIVER_TYPES[type_name] = cls
+        return cls
+
+    return add
 
 
 class Driver(ABC):

@@ -7,7 +7,7 @@ import time
 from typing import Any
 
 from smartcampus_ems.config import DeviceConfig
-from smartcampus_ems.drivers.base import Driver, Reading
+from smartcampus_ems.drivers.base import Driver, Reading, register
 from smartcampus_ems import modbus
 
 log = logging.getLogger(__name__)
@@ -32,6 +32,7 @@ _RATED_BLOCK = (31523, 4, ("dc_rated_charge_w", "dc_rated_discharge_w"))
 _RATED_EVERY_S = 3600.0
 
 
+@register("sigen_hybrid")
 class SigenHybridDriver(Driver):
     """Sigenergy SigenStor hybrid + DC charger — docs/B49_sigen_modbus.md."""
 

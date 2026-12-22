@@ -1,23 +1,24 @@
-"""Device drivers."""
+"""Device drivers.
 
-from smartcampus_ems.drivers.ambibox import AmbiboxDriver
-from smartcampus_ems.drivers.base import Driver
-from smartcampus_ems.drivers.eem_ma371 import EemMa371Driver
-from smartcampus_ems.drivers.eniris_api import EnirisApiDriver
-from smartcampus_ems.drivers.eniris_local import EnirisLocalDriver
-from smartcampus_ems.drivers.sigen_hybrid import SigenHybridDriver
-from smartcampus_ems.drivers.sma_tripower import SmaTripowerDriver
-from smartcampus_ems.drivers.solaredge import SolarEdgeDriver
+To add a device type: write ``drivers/<name>.py`` with a ``Driver`` subclass
+decorated with ``@register("<type>")``, import the module below, and add a
+sample to ``tests/test_driver_contract.py``.
+"""
 
-DRIVER_TYPES = {
-    "sma_tripower": SmaTripowerDriver,
-    "eem_ma371": EemMa371Driver,
-    "sigen_hybrid": SigenHybridDriver,
-    "ambibox": AmbiboxDriver,
-    "eniris_api": EnirisApiDriver,
-    "eniris_local": EnirisLocalDriver,
-    "solaredge": SolarEdgeDriver,
-}
+from smartcampus_ems.drivers.base import DRIVER_TYPES, Driver, register
+
+# Importing a driver module registers its type(s).
+from smartcampus_ems.drivers import (  # noqa: E402,F401  isort: skip
+    ambibox,
+    eem_ma371,
+    eniris_api,
+    eniris_local,
+    sigen_hybrid,
+    sma_tripower,
+    solaredge,
+)
+
+__all__ = ["DRIVER_TYPES", "Driver", "create_driver", "register"]
 
 
 def create_driver(device) -> Driver:

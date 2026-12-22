@@ -25,7 +25,7 @@ import requests  # noqa: E402
 
 from smartcampus_ems import modbus  # noqa: E402
 from smartcampus_ems.config import DeviceConfig  # noqa: E402
-from smartcampus_ems.drivers import DRIVER_TYPES, create_driver  # noqa: E402
+from smartcampus_ems.drivers import DRIVER_TYPES, create_driver, register  # noqa: E402
 
 CHANNEL_KEY = re.compile(r"[a-z0-9_]+\Z")
 IP, OTHER_IP = "192.0.2.10", "192.0.2.11"          # documentation addresses (RFC 5737)
@@ -92,6 +92,11 @@ class DriverContract(unittest.TestCase):
     def test_an_unknown_type_is_refused(self):
         with self.assertRaisesRegex(ValueError, "Unknown device type"):
             create_driver(DeviceConfig(dkey="x", type="no_such_type", enabled=True, ip=IP))
+
+    def test_a_type_name_is_registered_once(self):
+        with self.assertRaisesRegex(ValueError, "already registered by SmaTripowerDriver"):
+            register("sma_tripower")(type("Other", (), {}))
+        self.assertEqual(DRIVER_TYPES["sma_tripower"].__name__, "SmaTripowerDriver")
 
     def test_the_constructor_does_no_io(self):
         def check(name, driver):

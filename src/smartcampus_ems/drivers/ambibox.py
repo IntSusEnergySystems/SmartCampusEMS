@@ -9,7 +9,7 @@ import time
 from typing import Any
 
 from smartcampus_ems.config import DeviceConfig
-from smartcampus_ems.drivers.base import Driver, Reading
+from smartcampus_ems.drivers.base import Driver, Reading, register
 from smartcampus_ems import modbus
 
 log = logging.getLogger(__name__)
@@ -65,6 +65,7 @@ _CHANNELS = (
 )
 
 
+@register("ambibox")
 class AmbiboxDriver(Driver):
     """Ambibox ambiCHARGE 11 kW Home BiDi DC — docs/B49_ambibox.md."""
 

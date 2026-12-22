@@ -17,7 +17,7 @@ from typing import Any
 import requests
 
 from smartcampus_ems.config import DeviceConfig, ems_root
-from smartcampus_ems.drivers.base import Driver, Reading
+from smartcampus_ems.drivers.base import Driver, Reading, register
 
 log = logging.getLogger(__name__)
 
@@ -152,6 +152,7 @@ def _client_for(credentials_file: str | Path) -> EnirisClient:
     return c
 
 
+@register("eniris_api")
 class EnirisApiDriver(Driver):
     """Reads Eniris site-level telemetry into the ``eniris_b52`` virtual device.
 

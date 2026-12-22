@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from smartcampus_ems.config import DeviceConfig
-from smartcampus_ems.drivers.base import Driver, Reading
+from smartcampus_ems.drivers.base import Driver, Reading, register
 from smartcampus_ems import modbus
 
 log = logging.getLogger(__name__)
@@ -14,6 +14,7 @@ TABLE_INST = 0x8000
 TABLE_ENERGY = 0x8100
 
 
+@register("eem_ma371")
 class EemMa371Driver(Driver):
     """EEM-MA371 energy meter — docs/EEM_MA371_modbus.md."""
 
