@@ -1793,7 +1793,8 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
   functions shared by the others. Goldens identical, 250 tests, T-SITE (116) OK.
   First CI run (`4b614f3`) failed: one golden held a Python traceback, with the
   path of the recording computer. Tracebacks are now masked; the corrected
-  goldens match the collector before and after the split.
+  goldens match the collector before and after the split; CI green on all jobs
+  (`849cabd`).
 - **To do:** release (MINOR, 1.1.0), then restart both collectors (owner's "go").
 
 1. **Characterisation tests first**, `tests/test_collector_characterisation.py`:
