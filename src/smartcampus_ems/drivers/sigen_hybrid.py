@@ -38,8 +38,6 @@ class SigenHybridDriver(Driver):
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)
-        self._ip = device.ip
-        self._port = device.port
         self._uid = device.unit_id
         self._plant_uid = 247
         # ESS setpoint register family. B49 (SigenStor EC): mode 3/5 + fixed
@@ -83,8 +81,8 @@ class SigenHybridDriver(Driver):
                 return hit
         try:
             if not self._realtime:
-                return modbus.read_ro(self._ip, uid, addr, count, port=self._port)
-            return modbus.read_ro(self._ip, uid, addr, count, port=self._port, timeout=self._timeout)
+                return self.bus.read_ro(uid, addr, count)
+            return self.bus.read_ro(uid, addr, count, timeout=self._timeout)
         except modbus.ModbusError as exc:
             log.warning("%s: read RO @%s uid=%s failed: %s", self.device.dkey, addr, uid, exc)
             if self._cache is not None and not isinstance(exc, modbus.ModbusExceptionResponse):
@@ -100,7 +98,7 @@ class SigenHybridDriver(Driver):
     def _prefetch(self, start: int, count: int) -> tuple[int, ...] | None:
         """One request for a whole span, kept for the read() in progress."""
         try:
-            regs = modbus.read_ro(self._ip, self._uid, start, count, port=self._port, timeout=self._timeout)
+            regs = self.bus.read_ro(self._uid, start, count, timeout=self._timeout)
         except modbus.ModbusExceptionResponse as exc:
             log.warning("%s: block read @%s+%d refused (%s) — per-register reads from now on",
                         self.device.dkey, start, count, exc)
@@ -234,14 +232,6 @@ class SigenHybridDriver(Driver):
             return True
         return channel in ch
 
-    def update_endpoint(self, ip: str) -> bool:
-        """Apply a freshly resolved IP (MAC->IP discovery)."""
-        if ip and ip != self._ip:
-            self._ip = ip
-            self.device.ip = ip
-            return True
-        return False
-
     def control_commands(self) -> set[str]:
         return {
             "charger_start",
@@ -297,17 +287,17 @@ class SigenHybridDriver(Driver):
 
     def execute(self, command: str, params: dict[str, Any]) -> str:
         if command == "charger_start":
-            modbus.write_single(self._ip, self._uid, 41000, 0, port=self._port)
+            self.bus.write_single(self._uid, 41000, 0)
             return "DC charger start command sent (41000=0)"
         if command == "charger_stop":
-            modbus.write_single(self._ip, self._uid, 41000, 1, port=self._port)
+            self.bus.write_single(self._uid, 41000, 1)
             return "DC charger stop command sent (41000=1)"
         if command == "remote_ems_enable":
-            modbus.write_single(self._ip, self._plant_uid, 40029, 1, port=self._port)
-            modbus.write_single(self._ip, self._plant_uid, 40031, 0, port=self._port)
+            self.bus.write_single(self._plant_uid, 40029, 1)
+            self.bus.write_single(self._plant_uid, 40031, 0)
             return "Remote EMS enabled (40029=1, 40031=PCS remote)"
         if command == "remote_ems_disable":
-            modbus.write_single(self._ip, self._plant_uid, 40029, 0, port=self._port)
+            self.bus.write_single(self._plant_uid, 40029, 0)
             return "Remote EMS disabled (40029=0)"
         if command == "ess_charge":
             power_kw = params.get("power_kw")
@@ -315,16 +305,15 @@ class SigenHybridDriver(Driver):
                 power_kw = float(params.get("power_w", 0)) / 1000.0
             else:
                 power_kw = float(power_kw)
-            modbus.write_single(self._ip, self._plant_uid, 40029, 1, port=self._port)
-            modbus.write_single(self._ip, self._plant_uid, 40031, 3, port=self._port)
+            self.bus.write_single(self._plant_uid, 40029, 1)
+            self.bus.write_single(self._plant_uid, 40031, 3)
             if self._ess_setpoint_limit:
-                modbus.write_sigen_s32(
-                    self._ip, self._plant_uid, 40032, int(round(power_kw * 1000)),
-                    port=self._port,
+                self.bus.write_sigen_s32(
+                    self._plant_uid, 40032, int(round(power_kw * 1000)),
                 )
                 return f"ESS charge mode (40031=3) ceiling {power_kw:.3f} kW via 40032"
-            modbus.write_sigen_s32(
-                self._ip, self._plant_uid, 40001, int(round(power_kw * 1000)), port=self._port
+            self.bus.write_sigen_s32(
+                self._plant_uid, 40001, int(round(power_kw * 1000))
             )
             return f"ESS charge mode (40031=3) target {power_kw:.3f} kW via 40001"
         if command == "ess_discharge":
@@ -333,7 +322,7 @@ class SigenHybridDriver(Driver):
                 power_kw = float(params.get("power_w", 0)) / 1000.0
             else:
                 power_kw = float(power_kw)
-            modbus.write_single(self._ip, self._plant_uid, 40029, 1, port=self._port)
+            self.bus.write_single(self._plant_uid, 40029, 1)
             # Mode 6 = « Command discharging, ESS FIRST » — le mode qui
             # correspond à l'usage (couvrir la charge du site, la batterie
             # d'abord). ⚠ Établi au banc puis sur une session voiture RÉELLE
@@ -346,7 +335,7 @@ class SigenHybridDriver(Driver):
             # Le Sigenstack B52, lui, décharge en mode 5 : voir
             # self._ess_discharge_mode (options.ess_discharge_mode).
             mode = self._ess_discharge_mode
-            modbus.write_single(self._ip, self._plant_uid, 40031, mode, port=self._port)
+            self.bus.write_single(self._plant_uid, 40031, mode)
             if mode == 6:
                 label = "40031=6, ESS first"
                 caveat = (" — ⚠ non suivi par ce firmware (décharge remote-EMS "
@@ -355,13 +344,12 @@ class SigenHybridDriver(Driver):
             else:
                 label, caveat = f"40031={mode}", ""
             if self._ess_setpoint_limit:
-                modbus.write_sigen_s32(
-                    self._ip, self._plant_uid, 40034, int(round(power_kw * 1000)),
-                    port=self._port,
+                self.bus.write_sigen_s32(
+                    self._plant_uid, 40034, int(round(power_kw * 1000)),
                 )
                 return f"ESS discharge mode ({label}) ceiling {power_kw:.3f} kW via 40034{caveat}"
-            modbus.write_sigen_s32(
-                self._ip, self._plant_uid, 40001, int(round(-power_kw * 1000)), port=self._port
+            self.bus.write_sigen_s32(
+                self._plant_uid, 40001, int(round(-power_kw * 1000))
             )
             return f"ESS discharge mode ({label}) target {power_kw:.3f} kW via 40001{caveat}"
         if command in ("ev_charge", "ev_discharge") and self._ev_power_w(params) == 0:
@@ -372,12 +360,12 @@ class SigenHybridDriver(Driver):
             # session. Both halves of that order are deliberate: see
             # _try_start_session().
             power_w = self._ev_power_w(params)
-            modbus.write_sigen_s32(self._ip, self._uid, 41002, power_w, port=self._port)
+            self.bus.write_sigen_s32(self._uid, 41002, power_w)
             return f"DC charge: max {power_w} W (41002){self._try_start_session()}"
         if command == "ev_discharge":
             # V2G: same shape on the discharge limit (41004, V2.9).
             power_w = self._ev_power_w(params)
-            modbus.write_sigen_s32(self._ip, self._uid, 41004, power_w, port=self._port)
+            self.bus.write_sigen_s32(self._uid, 41004, power_w)
             return f"DC discharge (V2G): max {power_w} W (41004){self._try_start_session()}"
         if command == "restore":
             return self._restore(str(params.get("control") or ""))
@@ -409,7 +397,7 @@ class SigenHybridDriver(Driver):
             return ""
         self._ev_start_sent = True      # refused or not: asked once is enough
         try:
-            modbus.write_single(self._ip, self._uid, 41000, 0, port=self._port)
+            self.bus.write_single(self._uid, 41000, 0)
             return ", session started (41000=0)"
         except modbus.ModbusError as exc:
             log.info("%s: session start refused (%s) — limit applied anyway",
@@ -427,8 +415,8 @@ class SigenHybridDriver(Driver):
         0 W or ends it is not yet measured (docs/charging_procedure.md §3.4).
         """
         self._ev_start_sent = False
-        modbus.write_sigen_s32(self._ip, self._uid, 41002, 0, port=self._port)
-        modbus.write_sigen_s32(self._ip, self._uid, 41004, 0, port=self._port)
+        self.bus.write_sigen_s32(self._uid, 41002, 0)
+        self.bus.write_sigen_s32(self._uid, 41004, 0)
         return "DC pause: max 0 W both ways (41002=0, 41004=0)"
 
     @staticmethod
@@ -457,14 +445,14 @@ class SigenHybridDriver(Driver):
         do_ess = control in ("", "ess")
         do_ev = control in ("", "ev")
         if do_ess:
-            modbus.write_single(self._ip, self._plant_uid, 40029, 0, port=self._port)
+            self.bus.write_single(self._plant_uid, 40029, 0)
             parts.append("remote EMS released (40029=0)")
         if do_ev:
             self._ev_start_sent = False
             rated = self._ev_rated_w()
             if rated:
-                modbus.write_sigen_s32(self._ip, self._uid, 41002, rated[0], port=self._port)
-                modbus.write_sigen_s32(self._ip, self._uid, 41004, rated[1], port=self._port)
+                self.bus.write_sigen_s32(self._uid, 41002, rated[0])
+                self.bus.write_sigen_s32(self._uid, 41004, rated[1])
                 parts.append(f"DC limits restored to rated ({rated[0]}/{rated[1]} W)")
             else:
                 log.warning(

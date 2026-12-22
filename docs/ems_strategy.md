@@ -236,6 +236,7 @@ Three different rates, deliberately decoupled:
 | Rate | Set by | Default | Effect |
 |---|---|---|---|
 | **Poll / control cycle** | `poll_interval_s`, or `strategy.poll_interval_s` while a strategy runs, or `ems.set_interval()` at runtime | 60 s (15 s is a sensible strategy base) | how often devices are read **and** the strategy decides |
+| **One device, less often** | `interval_s` on the device in `devices.<site>.yaml` | every cycle | a slow or fragile device is read at most this often (never faster than the cycle); aggregates use its last reading |
 | **Telemetry publication** | `telemetry_interval_s` | = the configured poll interval | how often readings are pushed to MQTT → MySQL |
 | **Setpoint hold refresh** | `setpoint_refresh_s`, per device | 30 s (Ambibox 2 s) | how often an active setpoint is re-sent to the hardware |
 

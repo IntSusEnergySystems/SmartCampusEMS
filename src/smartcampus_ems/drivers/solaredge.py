@@ -71,8 +71,6 @@ class SolarEdgeDriver(Driver):
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)
-        self._ip = device.ip
-        self._port = device.port
         self._uid = device.unit_id
         self._timeout = device.timeout_s if device.timeout_s is not None else _TIMEOUT_S
         self._reachable = False
@@ -82,13 +80,6 @@ class SolarEdgeDriver(Driver):
 
     def reachable(self) -> bool:
         return self._reachable
-
-    def update_endpoint(self, ip: str) -> bool:
-        if ip and ip != self._ip:
-            self._ip = ip
-            self.device.ip = ip
-            return True
-        return False
 
     def _nulls(self) -> list[Reading]:
         out: list[Reading] = []
@@ -114,12 +105,10 @@ class SolarEdgeDriver(Driver):
         last_exc: Exception | None = None
         for attempt in range(1, _ATTEMPTS + 1):
             try:
-                regs = modbus.read_holding(
-                    self._ip,
+                regs = self.bus.read_holding(
                     self._uid,
                     _BASE,
                     _COUNT,
-                    port=self._port,
                     timeout=self._timeout,
                 )
                 break
@@ -127,7 +116,7 @@ class SolarEdgeDriver(Driver):
                 last_exc = exc
         if regs is None:
             log.warning("%s: SunSpec read %s:%s uid=%s failed after %d attempts: %s",
-                        self.device.dkey, self._ip, self._port, self._uid,
+                        self.device.dkey, self.bus.host, self.bus.port, self._uid,
                         _ATTEMPTS, last_exc)
             return self._nulls()
 
@@ -194,9 +183,8 @@ class SolarEdgeDriver(Driver):
             percent = int(params.get("percent") or 0)
             if not 0 <= percent <= 100:
                 raise ValueError("percent must be 0..100")
-            modbus.write_single(
-                self._ip, self._uid, self._limit_register, percent,
-                port=self._port, timeout=self._timeout,
+            self.bus.write_single(
+                self._uid, self._limit_register, percent, timeout=self._timeout,
             )
             return (
                 f"PV active-power limit {percent} % of nominal "
@@ -204,9 +192,8 @@ class SolarEdgeDriver(Driver):
             )
         if command == "restore":
             # Release the curtailment: 100 % = no limit.
-            modbus.write_single(
-                self._ip, self._uid, self._limit_register, 100,
-                port=self._port, timeout=self._timeout,
+            self.bus.write_single(
+                self._uid, self._limit_register, 100, timeout=self._timeout,
             )
             return f"PV limit restored to 100 % (holding reg {self._limit_register})"
         return super().execute(command, params)

@@ -16,6 +16,7 @@ from typing import Any
 
 import requests
 
+from smartcampus_ems.buses import Bus
 from smartcampus_ems.config import DeviceConfig, ems_root
 from smartcampus_ems.drivers.base import Driver, Reading, register
 
@@ -170,6 +171,8 @@ class EnirisApiDriver(Driver):
         "charger_ac": "childrenEVPower_W",
         "building_demand": "childrenLoadsPower_W",
     }
+
+    make_bus = Bus            # HTTP requests of its own, no Modbus
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)

@@ -25,21 +25,11 @@ class SmaTripowerDriver(Driver):
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)
-        self._ip = device.ip
-        self._port = device.port
         self._uid = device.unit_id
-
-    def update_endpoint(self, ip: str) -> bool:
-        """Apply a freshly resolved IP (MAC->IP discovery)."""
-        if ip and ip != self._ip:
-            self._ip = ip
-            self.device.ip = ip
-            return True
-        return False
 
     def _read_pair(self, addr: int) -> tuple[int, ...] | None:
         try:
-            return modbus.read_holding(self._ip, self._uid, addr, 2, port=self._port)
+            return self.bus.read_holding(self._uid, addr, 2)
         except modbus.ModbusError as exc:
             log.warning("%s: read @%s failed: %s", self.device.dkey, addr, exc)
             return None
@@ -186,26 +176,26 @@ class SmaTripowerDriver(Driver):
     def _power_limit(self, percent: int) -> str:
         if not 0 <= percent <= 100:
             raise ValueError("percent must be 0..100")
-        modbus.write_u32(self._ip, self._uid, 40210, 1078, port=self._port)
-        modbus.write_u32(self._ip, self._uid, 40214, percent, port=self._port)
-        modbus.write_u32(self._ip, self._uid, 40915, 5000, port=self._port)
+        self.bus.write_u32(self._uid, 40210, 1078)
+        self.bus.write_u32(self._uid, 40214, percent)
+        self.bus.write_u32(self._uid, 40915, 5000)
         return f"Manual % limit set to {percent}% (WMax=5000 W)"
 
     def _external_active(self, power_w: int) -> None:
         """External active-power setpoint (40149/44425) with comm control enabled."""
-        modbus.write_u32(self._ip, self._uid, 40210, 1079, port=self._port)
-        modbus.write_u32(self._ip, self._uid, 40915, 5000, port=self._port)
-        modbus.write_u32(self._ip, self._uid, 40151, 802, port=self._port)
-        modbus.write_u32(self._ip, self._uid, 44427, 802, port=self._port)
-        modbus.write_u32(self._ip, self._uid, 40149, power_w, port=self._port)
-        modbus.write_u32(self._ip, self._uid, 44425, power_w, port=self._port)
+        self.bus.write_u32(self._uid, 40210, 1079)
+        self.bus.write_u32(self._uid, 40915, 5000)
+        self.bus.write_u32(self._uid, 40151, 802)
+        self.bus.write_u32(self._uid, 44427, 802)
+        self.bus.write_u32(self._uid, 40149, power_w)
+        self.bus.write_u32(self._uid, 44425, power_w)
 
     def _battery_charge_limit(self, power_w: int) -> None:
         """CmpBMS.BatChaMaxW — max battery charge power (40795/44433, WO)."""
         if not 0 <= power_w <= 7500:
             raise ValueError("power_w must be 0..7500")
-        modbus.write_u32(self._ip, self._uid, 40795, power_w, port=self._port)
-        modbus.write_u32(self._ip, self._uid, 44433, power_w, port=self._port)
+        self.bus.write_u32(self._uid, 40795, power_w)
+        self.bus.write_u32(self._uid, 44433, power_w)
 
     def _battery_charge(self, power_w: int) -> str:
         # Consigne externe NÉGATIVE = puissance de CHARGE de la batterie,

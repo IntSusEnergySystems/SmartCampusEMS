@@ -71,8 +71,6 @@ class AmbiboxDriver(Driver):
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)
-        self._ip = device.ip
-        self._port = device.port
         self._uid = device.unit_id
         connector = max(1, int(device.connector or 1))
         self._input_base = 4000 + (connector - 1) * 200
@@ -95,13 +93,6 @@ class AmbiboxDriver(Driver):
         if ch == "all" or ch is None:
             return True
         return channel in ch
-
-    def update_endpoint(self, ip: str) -> bool:
-        if ip and ip != self._ip:
-            self._ip = ip
-            self.device.ip = ip
-            return True
-        return False
 
     def _finite(self, value: float) -> float | None:
         if not math.isfinite(value):
@@ -128,8 +119,8 @@ class AmbiboxDriver(Driver):
 
     def _read_input(self) -> tuple[int, ...] | None:
         try:
-            return modbus.read_input(
-                self._ip, self._uid, self._input_base, _INPUT_LEN, port=self._port
+            return self.bus.read_input(
+                self._uid, self._input_base, _INPUT_LEN
             )
         except modbus.ModbusError as exc:
             log.warning("%s: input @%s failed: %s", self.device.dkey, self._input_base, exc)
@@ -137,8 +128,8 @@ class AmbiboxDriver(Driver):
 
     def _read_hold(self) -> tuple[int, ...] | None:
         try:
-            return modbus.read_holding(
-                self._ip, self._uid, self._hold_base, _HOLD_LEN, port=self._port
+            return self.bus.read_holding(
+                self._uid, self._hold_base, _HOLD_LEN
             )
         except modbus.ModbusError as exc:
             log.warning("%s: holding @%s failed: %s", self.device.dkey, self._hold_base, exc)
@@ -152,19 +143,19 @@ class AmbiboxDriver(Driver):
 
     def _write_i32(self, addr: int, value: int) -> None:
         words = modbus.pack_i32_word_order(int(value), self._order)
-        modbus.write_multiple(self._ip, self._uid, addr, words, port=self._port)
+        self.bus.write_multiple(self._uid, addr, words)
 
     def _write_u32(self, addr: int, value: int) -> None:
         hi, lo = struct.unpack(">HH", struct.pack(">I", int(value) & 0xFFFFFFFF))
         words = (lo, hi) if self._order == "cdab" else (hi, lo)
-        modbus.write_multiple(self._ip, self._uid, addr, words, port=self._port)
+        self.bus.write_multiple(self._uid, addr, words)
 
     def _session_is_idle(self) -> bool:
         if self._session_state is not None:
             return self._session_state in _IDLE_STATES
         try:
-            regs = modbus.read_input(
-                self._ip, self._uid, self._input_base + 82, 2, port=self._port
+            regs = self.bus.read_input(
+                self._uid, self._input_base + 82, 2
             )
             st = modbus.u32_word_order(regs, 0, self._order)
             return st in _IDLE_STATES

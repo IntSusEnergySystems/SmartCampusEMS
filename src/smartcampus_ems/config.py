@@ -114,6 +114,12 @@ class DeviceConfig:
     # follows a command on the device or an OCPP session start/stop
     # (docs/realtime.md). Only acted upon when `realtime` is on.
     burst: bool = False
+    # Name of the RS485 line behind a Modbus gateway. Devices with the same
+    # name are read one after the other. None = one bus per address.
+    bus: str | None = None
+    # Read this device at most every interval_s, for slow or fragile devices.
+    # None = every poll cycle. A burst reads it anyway.
+    interval_s: float | None = None
     # Copy of the site's `realtime` switch, so a driver can tell (Sigen block
     # reads). False keeps every driver exactly as before.
     realtime: bool = False
@@ -244,6 +250,8 @@ def load_config(config_path: Path | None = None) -> AppConfig:
             control=dict(d.get("control") or {}),
             options=dict(d.get("options") or {}),
             burst=bool(d.get("burst", False)),
+            bus=str(d["bus"]) if d.get("bus") else None,
+            interval_s=float(d["interval_s"]) if d.get("interval_s") is not None else None,
             realtime=realtime,
         )
         for d in dev_raw.get("devices", [])

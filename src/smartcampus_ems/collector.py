@@ -14,10 +14,13 @@ from __future__ import annotations
 import logging
 import threading
 import time
+from collections.abc import Collection
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from typing import Any
 
 from smartcampus_ems.alerts import ManualAlertSource
+from smartcampus_ems.buses import Bus, join_bus
 from smartcampus_ems.command_handler import CommandHandlerMixin
 from smartcampus_ems.config import (
     AppConfig,
@@ -65,17 +68,7 @@ class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin):
     def __init__(self, config: AppConfig) -> None:
         self.config = config
         self._running = True
-        self._drivers: list[tuple[DeviceConfig, Driver]] = []
-        self._driver_map: dict[str, Driver] = {}
-        for dev in config.devices:
-            if not dev.enabled:
-                continue
-            try:
-                driver = create_driver(dev)
-                self._drivers.append((dev, driver))
-                self._driver_map[dev.dkey] = driver
-            except Exception:
-                log.exception("Failed to create driver for %s", dev.dkey)
+        self._init_drivers(config)
 
         self._mqtt = MqttTransport(config.site, config.mqtt, realtime=config.realtime)
         self._ssh: SshTransport | None = None
@@ -141,6 +134,33 @@ class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin):
         self._empty_streak: dict[str, int] = {}
         self._last_mac_resolve: float = 0.0
         self._resolve_mac_devices(reason="startup")
+
+    def _init_drivers(self, config: AppConfig) -> None:
+        self._drivers: list[tuple[DeviceConfig, Driver]] = []
+        self._driver_map: dict[str, Driver] = {}
+        buses: list[Bus] = []
+        for dev in config.devices:
+            if not dev.enabled:
+                continue
+            try:
+                driver = create_driver(dev)
+                join_bus(buses, driver)
+                self._drivers.append((dev, driver))
+                self._driver_map[dev.dkey] = driver
+            except Exception:
+                log.exception("Failed to create driver for %s", dev.dkey)
+        self._init_buses(buses)
+
+    def _init_buses(self, buses: list[Bus]) -> None:
+        self._init_reads()
+        if len(buses) > 1:
+            self._bus_pool = ThreadPoolExecutor(len(buses), thread_name_prefix="bus")
+        for bus in buses:
+            log.info("Bus %s: %s", bus, ", ".join(d.dkey for d in bus.devices))
+        for dev, _ in self._drivers:
+            if dev.interval_s and dev.interval_s < self.config.poll_interval_s:
+                log.warning("%s: interval_s %.0f is shorter than the %d s poll cycle and has no effect",
+                            dev.dkey, dev.interval_s, self.config.poll_interval_s)
 
     @staticmethod
     def _watched_soc_channels(config: AppConfig) -> dict[tuple[str, str], str]:
@@ -216,14 +236,18 @@ class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin):
         for dev, driver in devs:
             resolved = found.get(dev.mac.lower())
             if resolved:
-                if driver.update_endpoint(resolved):
-                    log.info("ARP %s: %s -> %s (%s)", dev.dkey, dev.mac, resolved, reason)
+                # Once per bus: the other devices behind a gateway follow.
+                if driver.bus.update_endpoint(resolved):
+                    log.info("ARP %s: %s -> %s (%s)",
+                             ", ".join(d.dkey for d in driver.bus.devices), dev.mac, resolved, reason)
             else:
                 log.warning("ARP %s: %s did not answer (%s); keeping ip %s",
                             dev.dkey, dev.mac, reason, dev.ip)
         self._last_mac_resolve = time.monotonic()
 
-    def _maybe_re_resolve(self, readings: list[dict[str, Any]]) -> None:
+    def _maybe_re_resolve(
+        self, readings: list[dict[str, Any]], skipped: Collection[str] = (),
+    ) -> None:
         """Re-resolve device MACs after silent polls OR on a periodic timer.
 
         Triggered two ways: (a) a device's read() yields only nulls for
@@ -233,6 +257,8 @@ class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin):
         ``_MAC_REFRESH_S`` regardless (slow path — catches a shuffle where the
         old IP is answered by a *different* responsive device, which would
         otherwise be read silently mis-identified).
+
+        ``skipped``: devices not read this cycle, whose streak stays as it is.
         """
         if not self._mac_devices():
             return
@@ -244,6 +270,8 @@ class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin):
             present.setdefault(r["device"], []).append(r["value"])
         any_silent = False
         for dev, _ in self._mac_devices():
+            if dev.dkey in skipped:
+                continue
             vals = present.get(dev.dkey)
             if vals and all(v is None for v in vals):
                 streak = self._empty_streak.get(dev.dkey, 0) + 1

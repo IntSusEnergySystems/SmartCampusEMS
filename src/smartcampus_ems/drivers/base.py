@@ -5,6 +5,7 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 from typing import Any, Callable, TypeVar
 
+from smartcampus_ems.buses import modbus_bus
 from smartcampus_ems.config import DeviceConfig
 
 Reading = tuple[str, float | int | None, str]
@@ -36,6 +37,14 @@ class Driver(ABC):
 
     def __init__(self, device: DeviceConfig) -> None:
         self.device = device
+        # The collector may replace it by one shared with other drivers
+        # (buses.join_bus): always go through self.bus, never keep the address.
+        self.bus = self.make_bus(device)
+
+    @staticmethod
+    def make_bus(device: DeviceConfig) -> Any:
+        """The bus this device is reached by. Default: Modbus TCP."""
+        return modbus_bus(device)
 
     @abstractmethod
     def read(self) -> list[Reading]:
@@ -122,11 +131,3 @@ class Driver(ABC):
         should set this explicitly — see ``SolarEdgeDriver``.
         """
         return getattr(self, "_reachable", None)
-
-    def update_endpoint(self, ip: str) -> bool:
-        """Hot-swap the device IP (e.g. after a MAC->IP re-resolve).
-
-        Returns True if the endpoint changed. Default: not supported (read-only
-        drivers / fixed-IP devices). Drivers that cache ``self._ip`` override.
-        """
-        return False

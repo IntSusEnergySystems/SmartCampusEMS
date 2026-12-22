@@ -1795,8 +1795,8 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
   path of the recording computer. Tracebacks are now masked; the corrected
   goldens match the collector before and after the split; CI green on all jobs
   (`849cabd`).
-- **Release 1.1.0:** prepared 2026-12-22, **not tagged or deployed**; each needs
-  the owner's "go"; steps in the CHANGELOG. Checks: 250 tests, MySQL test,
+- **Release 1.1.0:** tagged 2026-12-22 (CI green), **not deployed**: needs the
+  owner's "go"; steps in the CHANGELOG. Checks: 250 tests, MySQL test,
   package install, T-SITE (116); both sites' real device files with the network
   blocked, 1.0.0 against 1.1.0: identical output (B49 18 commands, B52 60).
   Dry run on both Pis (read-only): the same 18 files on each, all expected (14
@@ -1829,6 +1829,22 @@ Tests: golden outputs identical; every old test passes.
 Production: restart both edge collectors (quiet time).
 
 ### R2 — buses separate from drivers (MINOR; edge restart; no DB)
+
+**Status (2026-12-22): code done; not released or deployed.**
+- `buses.py`: `Bus`, `ModbusTcpBus`, `ModbusRtuGatewayBus` (chosen by `bus:`),
+  `join_bus`. The devices with the same MAC share a bus even when their `ip:`
+  hints differ; two different MACs never do. Each request still opens its own
+  connection. The Eniris drivers have a bus of their own until `HttpApiBus`.
+- The main loop waits for all the buses, then decides and writes: a setpoint is
+  never written during a cycle's reads.
+- `interval_s` can only lengthen the cadence; shorter than the poll cycle has no
+  effect (warning at startup).
+- Tests: `tests/test_buses.py`; T-WIRE `tests/test_driver_requests.py`: same
+  bytes as 1.1.0. The R1 goldens are identical, timing included: that test reads
+  one device after the other, because threads would share its fake clock.
+- Both sites' real device files, network blocked, against 1.1.0: same events.
+- **To do:** release (MINOR, 1.2.0), after 1.1.0 has run on both Pis; then
+  restart both collectors (owner's "go") and compare the cycle times for a day.
 
 1. `src/smartcampus_ems/buses.py`: `ModbusTcpBus(host, port)`,
    `ModbusRtuGatewayBus(host, port)` (one transaction at a time on the RS485
@@ -2065,6 +2081,7 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-DRV | driver contract for every registered type | CI | every commit | R0 |
 | T-STALE | stale pending command not sent | CI | every commit | R0 |
 | T-CHAR | collector characterisation goldens | CI | every commit | R1 |
+| T-WIRE | exact bytes each driver sends, against the 1.1.0 recording | CI | every commit | R2 |
 | T-BUS | bus serialisation, concurrency, intervals, timeouts, endpoints | CI | every commit | R2 |
 | T-CAT | channel declarations, roles validation, catalogue upsert | CI | every commit | R3 |
 | T-R3-grep | no site name in `src/` or `web/` | CI | every commit | R3 |

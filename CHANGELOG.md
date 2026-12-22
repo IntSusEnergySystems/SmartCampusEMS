@@ -5,6 +5,34 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- Buses (`buses.py`): the devices of one address (or of one RS485 line named
+  with `bus:`) share a bus, which sends one request at a time and follows the
+  gateway's MAC → IP changes for all of them. Drivers no longer hold an address.
+- `interval_s:` per device in the site file: read a slow or fragile device less
+  often than every cycle. Between two reads its channels are not published
+  again; aggregates and alerts use the last reading. It cannot be shorter than
+  the poll cycle.
+- Journal: the buses at startup, and an hourly line with the read times (with
+  what they would be one bus after the other).
+- T-WIRE: the exact bytes every driver sends, recorded with 1.1.0.
+
+### Changed
+- The buses are read in parallel (one worker per bus); the devices of one bus
+  stay one after the other. A cycle lasts as long as the slowest bus, and a
+  device that times out delays only its own bus. The strategy, the setpoints and
+  the publication still wait for all the reads, as before.
+- After an address change the journal has one ARP line per bus, with all its
+  devices, instead of one per device.
+
+### Production impact
+- DB migrations: none. Bridge: none. Web: none. Site changes required: none
+  (existing site files keep working; `bus:` and `interval_s:` are optional).
+- Edge: restart both collectors, in a quiet period. Several devices are now
+  asked at the same moment. For a day, compare the hourly "Device reads" lines
+  and the number of read errors with the days before.
+- Rollback: push the previous version with `deploy/push_pi.sh`.
+
 ## 1.1.0 — 2026-12-22
 
 ### Added

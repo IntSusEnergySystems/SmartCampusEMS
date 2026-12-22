@@ -161,12 +161,12 @@ class DriverContract(unittest.TestCase):
 
     def test_update_endpoint_returns_a_bool(self):
         def check(name, driver):
-            moved = driver.update_endpoint(OTHER_IP)
+            moved = driver.bus.update_endpoint(OTHER_IP)
             self.assertIsInstance(moved, bool)
             self.assertEqual(moved, name not in FIXED_ENDPOINT)
             if moved:
                 self.assertEqual(driver.device.ip, OTHER_IP)
-            self.assertIs(driver.update_endpoint(OTHER_IP), False, "same address again")
+            self.assertIs(driver.bus.update_endpoint(OTHER_IP), False, "same address again")
         self.each_driver(check)
 
 

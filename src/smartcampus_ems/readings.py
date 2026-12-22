@@ -1,47 +1,73 @@
 """One poll cycle's readings: device reads, health, derived channels.
 
-Pure functions: no state, no clock, nothing published.
+No state, nothing published.
 """
 
 from __future__ import annotations
 
 import logging
+import time
+from concurrent.futures import Executor
 from typing import Any
 
 from smartcampus_ems.config import AggregateConfig, AppConfig, DeviceConfig
-from smartcampus_ems.drivers.base import Driver
+from smartcampus_ems.drivers.base import Driver, Reading
 
 log = logging.getLogger(__name__)
 
 
+def _read_bus(
+    drivers: list[tuple[DeviceConfig, Driver]],
+) -> tuple[dict[str, list[Reading] | None], float]:
+    """Read the devices of one bus, one after the other: ``{dkey: rows}``, None
+    after an unexpected error, and the seconds it took."""
+    started = time.monotonic()
+    rows: dict[str, list[Reading] | None] = {}
+    for device, driver in drivers:
+        try:
+            rows[device.dkey] = driver.read()
+        except Exception:
+            log.exception("Unexpected error reading %s", device.dkey)
+            rows[device.dkey] = None
+    return rows, time.monotonic() - started
+
+
 def collect_readings(
     drivers: list[tuple[DeviceConfig, Driver]],
+    pool: Executor | None = None,
+    bus_seconds: dict[str, float] | None = None,
 ) -> tuple[list[dict[str, Any]], dict[str, bool]]:
-    """Poll every enabled driver.
+    """Read every enabled device: the buses in parallel on ``pool``, the
+    devices of one bus one after the other. Returns when all are read. Without
+    a pool, everything is read one after the other, in the order given.
 
-    Returns ``(readings, health)`` where ``health[dkey]`` is True iff the
-    device answered this cycle. Used by the YAML alert rules.
+    Returns ``(readings, health)``, both in the order of ``drivers``, where
+    ``health[dkey]`` is True iff the device answered this cycle. Used by the
+    YAML alert rules. ``bus_seconds`` receives the time spent on each bus.
     """
+    drivers = [(device, driver) for device, driver in drivers if device.enabled]
+    groups: dict[int, list[tuple[DeviceConfig, Driver]]] = {}
+    for device, driver in drivers:
+        groups.setdefault(id(driver.bus) if pool else 0, []).append((device, driver))
+    if pool is None or len(groups) < 2:
+        results = [_read_bus(group) for group in groups.values()]
+    else:
+        results = list(pool.map(_read_bus, groups.values()))
+    rows_of: dict[str, list[Reading] | None] = {}
+    for group, (rows, seconds) in zip(groups.values(), results):
+        rows_of.update(rows)
+        if bus_seconds is not None:
+            bus_seconds[str(group[0][1].bus)] = seconds
+
     out: list[dict[str, Any]] = []
     health: dict[str, bool] = {}
     for device, driver in drivers:
-        if not device.enabled:
-            continue
-        try:
-            rows = driver.read()
-        except Exception:
-            log.exception("Unexpected error reading %s", device.dkey)
+        rows = rows_of[device.dkey]
+        if rows is None:
             health[device.dkey] = False
             continue
-        for channel, value, unit in rows:
-            out.append(
-                {
-                    "device": device.dkey,
-                    "channel": channel,
-                    "value": value,
-                    "unit": unit,
-                }
-            )
+        out.extend({"device": device.dkey, "channel": channel, "value": value, "unit": unit}
+                   for channel, value, unit in rows)
         flag = driver.reachable()
         if flag is None:
             flag = any(value is not None for _, value, _ in rows)

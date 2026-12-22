@@ -29,6 +29,8 @@ and control.
 - **Drivers** (`src/smartcampus_ems/drivers/`): one per device type (SMA
   Tripower, Sigenergy, Ambibox, Phoenix Contact EEM-MA371, SolarEdge, Eniris).
   New device types are added here.
+- **Buses** (`src/smartcampus_ems/buses.py`): one per address or RS485 line, one
+  request at a time on each; the collector reads the buses in parallel.
 - **Server** (`server/`): the MQTT ↔ MySQL bridge (telemetry in, command queue
   out) and the 15 min / 1 h / 1 day rollups.
 - **Web** (`web/`): control, overview, strategy-editor and monitoring pages, and

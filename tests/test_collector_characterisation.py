@@ -47,6 +47,7 @@ sys.path.insert(0, str(EMS_ROOT / "src"))
 from smartcampus_ems import arp  # noqa: E402
 from smartcampus_ems import collector as collector_mod  # noqa: E402
 from smartcampus_ems.alerts import parse_alert_rules  # noqa: E402
+from smartcampus_ems.buses import Bus  # noqa: E402
 from smartcampus_ems.config import (  # noqa: E402
     AggregateConfig,
     AggregateSource,
@@ -160,6 +161,7 @@ class FakeDriver(Driver):
     def __init__(self, device: DeviceConfig, site: Site) -> None:
         super().__init__(device)
         self.site, self.reads = site, 0
+        self.bus = FakeBus(device, site)
 
     def read(self):
         dkey = self.device.dkey
@@ -188,8 +190,19 @@ class FakeDriver(Driver):
         self.site.log("execute", self.device.dkey, command, dict(params))
         return "ok"
 
+
+class FakeBus(Bus):
+    """One per device, so that every endpoint change is logged."""
+
+    def __init__(self, device: DeviceConfig, site: Site) -> None:
+        super().__init__(device)
+        self.site = site
+
+    def same_line(self, other) -> bool:
+        return False
+
     def update_endpoint(self, ip):
-        self.site.log("endpoint", self.device.dkey, ip)
+        self.site.log("endpoint", self.devices[0].dkey, ip)
         return True
 
 
@@ -459,6 +472,9 @@ def play(sc: Scenario) -> str:
         try:
             site.root = Path(tmp)
             col = collector_mod.Collector(make_config(sc, Path(tmp)))
+            # Read one after the other: threads would share the fake clock. The
+            # parallel reads are tested in test_buses.py.
+            col._bus_pool = None
             plan = [(t, lambda action=action: action(site)) for t, action in sc.plan]
             col._wake = Wake(site.clock, plan)
             plan_end = (sc.until, lambda: (col._handle_signal(15, None), col._wake.set()))

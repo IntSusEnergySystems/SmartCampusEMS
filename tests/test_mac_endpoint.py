@@ -2,11 +2,11 @@
 """Every Modbus-over-IP driver must follow a MAC->IP re-resolve.
 
 A `mac:` in the device config is only half the mechanism: the collector
-resolves it by ARP, then calls `driver.update_endpoint(ip)`. Drivers that do
-not override the base method silently return False and keep polling the stale
-address — the config *looks* protected but is not. That is what blacked out
-the four B52 DC chargers on 2026-09-30 (docs/B52_local_network.md), so the
-contract is asserted here for the whole family at once.
+resolves it by ARP, then calls `driver.bus.update_endpoint(ip)`. A driver that
+kept an address of its own would go on polling the stale one — the config
+*looks* protected but is not. That is what blacked out the four B52 DC chargers
+on 2026-09-30 (docs/B52_local_network.md), so the contract is asserted here for
+the whole family at once.
 
 Run: python3 -m unittest discover -s EMS/tests
 """
@@ -73,7 +73,7 @@ class TestMacEndpoint(unittest.TestCase):
             with self.subTest(driver=dtype):
                 d = cls(_device(dtype))
                 self.assertTrue(
-                    d.update_endpoint(NEW_IP),
+                    d.bus.update_endpoint(NEW_IP),
                     f"{dtype}: update_endpoint() returned False — a DHCP move "
                     f"would leave it polling {OLD_IP} for ever",
                 )
@@ -83,13 +83,13 @@ class TestMacEndpoint(unittest.TestCase):
         for dtype, cls in DRIVERS:
             with self.subTest(driver=dtype):
                 d = cls(_device(dtype))
-                self.assertFalse(d.update_endpoint(OLD_IP))
+                self.assertFalse(d.bus.update_endpoint(OLD_IP))
 
     def test_empty_ip_is_ignored(self) -> None:
         for dtype, cls in DRIVERS:
             with self.subTest(driver=dtype):
                 d = cls(_device(dtype))
-                self.assertFalse(d.update_endpoint(""))
+                self.assertFalse(d.bus.update_endpoint(""))
                 self.assertEqual(d.device.ip, OLD_IP)
 
     def test_reads_actually_go_to_the_new_address(self) -> None:
@@ -97,7 +97,7 @@ class TestMacEndpoint(unittest.TestCase):
         for dtype, cls in DRIVERS:
             with self.subTest(driver=dtype):
                 d = cls(_device(dtype))
-                d.update_endpoint(NEW_IP)
+                d.bus.update_endpoint(NEW_IP)
                 seen: list[str] = []
 
                 def spy(ip, *a, **k):

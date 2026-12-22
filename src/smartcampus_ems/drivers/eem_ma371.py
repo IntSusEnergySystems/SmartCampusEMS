@@ -20,21 +20,11 @@ class EemMa371Driver(Driver):
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)
-        self._ip = device.ip
-        self._port = device.port
         self._uid = device.unit_id
-
-    def update_endpoint(self, ip: str) -> bool:
-        """Apply a freshly resolved IP (MAC->IP discovery)."""
-        if ip and ip != self._ip:
-            self._ip = ip
-            self.device.ip = ip
-            return True
-        return False
 
     def _read_block(self, addr: int, count: int) -> tuple[int, ...] | None:
         try:
-            return modbus.read_holding(self._ip, self._uid, addr, count, port=self._port)
+            return self.bus.read_holding(self._uid, addr, count)
         except modbus.ModbusError as exc:
             log.warning("%s: read @0x%x failed: %s", self.device.dkey, addr, exc)
             return None
