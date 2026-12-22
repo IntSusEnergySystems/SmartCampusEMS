@@ -1,0 +1,154 @@
+"""tools/web_snapshot.py: the strict `pair` mode and the auth probes of `compare`."""
+from __future__ import annotations
+
+import contextlib
+import io
+import json
+import sys
+import tempfile
+import threading
+import time
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import web_snapshot as ws  # noqa: E402
+
+
+def serve(make_body):
+    """Start a local server whose GET answers make_body(path, hit) -> (status, bytes)."""
+    hits = {"n": 0}
+
+    class H(BaseHTTPRequestHandler):
+        def do_GET(self):
+            hits["n"] += 1
+            status, body = make_body(self.path, hits["n"])
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv, f"http://127.0.0.1:{srv.server_address[1]}"
+
+
+def js(obj) -> bytes:
+    return json.dumps(obj).encode()
+
+
+class CanonicalTests(unittest.TestCase):
+    def test_clock_fields_are_masked(self):
+        a = js({"now": 1, "ages": {"x": 3}, "v": 2})
+        b = js({"now": 9, "ages": {"x": 7}, "v": 2})
+        self.assertEqual(ws.canonical(a), ws.canonical(b))
+
+    def test_a_value_turning_null_is_caught(self):
+        a = js({"now": 1, "price": 3.2})
+        b = js({"now": 1, "price": None})
+        self.assertNotEqual(ws.canonical(a), ws.canonical(b))
+        self.assertIn("$.price", ws.first_difference(json.loads(a), json.loads(b)))
+
+    def test_key_order_is_caught(self):
+        a = js({"a": 1, "b": 2})
+        b = js({"b": 2, "a": 1})
+        self.assertNotEqual(ws.canonical(a), ws.canonical(b))
+
+    def test_non_json_is_compared_byte_for_byte(self):
+        self.assertEqual(ws.canonical(b"<html>x"), b"<html>x")
+
+
+class PairTests(unittest.TestCase):
+    def run_pair(self, body_a, body_b, urls):
+        sa, base_a = serve(body_a)
+        sb, base_b = serve(body_b)
+        self.addCleanup(sa.shutdown)
+        self.addCleanup(sb.shutdown)
+        out = Path(tempfile.mkdtemp())
+        with mock.patch.object(ws, "read_urls", return_value=urls), \
+                mock.patch.object(ws.time, "sleep", lambda s: None), \
+                contextlib.redirect_stdout(io.StringIO()) as log:
+            rc = ws.pair(base_a, base_b, out)
+        return rc, log.getvalue(), out
+
+    def test_identical_servers_pass(self):
+        body = lambda path, n: (200, js({"now": time.time(), "path": path}))
+        rc, log, _ = self.run_pair(body, body, [("shape", "/x"), ("exact", "/y")])
+        self.assertEqual(rc, 0, log)
+
+    def test_a_real_difference_fails_and_keeps_both_bodies(self):
+        rc, log, out = self.run_pair(
+            lambda p, n: (200, js({"v": 1})),
+            lambda p, n: (200, js({"v": None})),
+            [("shape", "/x")],
+        )
+        self.assertEqual(rc, 1)
+        self.assertIn("DIFF /x: $.v", log)
+        self.assertEqual(len(list(out.iterdir())), 2)
+
+    def test_a_status_difference_fails(self):
+        rc, log, _ = self.run_pair(
+            lambda p, n: (200, b"{}"),
+            lambda p, n: (500, b"{}"),
+            [("exact", "/x")],
+        )
+        self.assertEqual(rc, 1)
+        self.assertIn("status 200 vs 500", log)
+
+    def test_a_reading_inserted_between_two_requests_is_retried(self):
+        # B is one reading ahead on its first answer only.
+        rc, log, _ = self.run_pair(
+            lambda p, n: (200, js({"rows": 1})),
+            lambda p, n: (200, js({"rows": 2 if n == 1 else 1})),
+            [("shape", "/x")],
+        )
+        self.assertEqual(rc, 0, log)
+        self.assertIn("after 2 rounds", log)
+
+
+class CompareProbeTests(unittest.TestCase):
+    def snapshot(self, records) -> Path:
+        d = Path(tempfile.mkdtemp())
+        (d / "index.json").write_text(json.dumps(records))
+        return d
+
+    def compare(self, before, after) -> int:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return ws.compare(self.snapshot(before), self.snapshot(after))
+
+    def test_auth_off_after_the_switch_fails(self):
+        before = [{"mode": "status401", "path": "/c/", "status": 401}]
+        self.assertEqual(self.compare(before, before), 0)
+        self.assertEqual(self.compare(before, [dict(before[0], status=200)]), 1)
+
+    def test_a_url_listed_twice_keeps_its_auth_probe(self):
+        # The same URL is fetched with credentials (exact) and without (status401).
+        before = [
+            {"mode": "status401", "path": "/c/api", "status": 401},
+            {"mode": "exact", "path": "/c/api", "status": 200, "sha256": "x"},
+        ]
+        after = [dict(before[0], status=200), before[1]]
+        self.assertEqual(self.compare(before, before), 0)
+        self.assertEqual(self.compare(before, after), 1)
+
+    def test_a_served_source_file_fails(self):
+        before = [{"mode": "denied", "path": "/EMS/x.php", "status": 404}]
+        self.assertEqual(self.compare(before, before), 0)
+        self.assertEqual(self.compare(before, [dict(before[0], status=200)]), 1)
+
+    def test_the_url_list_parses(self):
+        modes = {m for m, _ in ws.read_urls()}
+        self.assertLessEqual(modes, {"exact", "shape", "status401", "denied"})
+        items = ws.read_urls()
+        self.assertEqual(len(items), len(set(items)), "duplicate line")
+        paths = [p for _, p in items]
+        self.assertTrue(any("action=stats" in p for p in paths))
+        self.assertTrue(any("action=ocpp_series" in p for p in paths))
+
+
+if __name__ == "__main__":
+    unittest.main()

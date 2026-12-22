@@ -1,10 +1,14 @@
 #!/usr/bin/env python3
-"""B5 PHP API contract tests (T-WEB-1..4)."""
+"""B5 PHP API contract tests (T-WEB-1..5); T-WEB-6 (parity) runs in run.sh.
+
+No golden files: the fixtures are relative to the current time, so a golden
+would change with the hour. The reference is the old web code instead, served
+side by side and compared strictly (run.sh, T-WEB-6).
+"""
 from __future__ import annotations
 
 import json
 import os
-import re
 import subprocess
 import unittest
 import urllib.error
@@ -13,45 +17,25 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 URLS_FILE = ROOT / "tools" / "web_snapshot_urls.txt"
-GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
 
 BASE_TEST = "http://127.0.0.1:8080"
 BASE_NOHOOKS = "http://127.0.0.1:8081"
 BASE_SC_LIKE = "http://127.0.0.1:8082"
+BASE_PROD = "http://127.0.0.1:8083"
 
-ISO_RE = re.compile(r"\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)?")
-ID_RE = re.compile(r'("id"\s*:\s*)\d+')
-TIME_KEYS = {"now", "t0", "t1", "from", "to", "t", "mirror_age"}
-
-
-def normalize_obj(obj):
-    """Replace volatile timestamps and command ids deterministically."""
-    if isinstance(obj, dict):
-        out = {}
-        for k, v in obj.items():
-            if k in TIME_KEYS and isinstance(v, (int, float)):
-                out[k] = "<T>"
-            elif k == "id" and isinstance(v, int):
-                out[k] = "<ID>"
-            elif k == "ages" and isinstance(v, dict):
-                out[k] = {ak: "<T>" for ak in v}
-            elif k == "prices" and isinstance(v, list):
-                out[k] = [["<T>", row[1]] if isinstance(row, list) and len(row) == 2 else row for row in v]
-            else:
-                out[k] = normalize_obj(v)
-        return out
-    if isinstance(obj, list):
-        return [normalize_obj(x) for x in obj]
-    if isinstance(obj, str):
-        return ISO_RE.sub("<T>", obj)
-    return obj
+# `available: false` for one of these reasons means the page is broken, not
+# that the fixtures lack data: no_db = an exception (PHP error, bad SQL).
+BROKEN_REASONS = {"no_db", "unknown_action"}
 
 
-def normalize_raw_text(text: str) -> str:
-    text = ISO_RE.sub("<T>", text)
-    text = ID_RE.sub(r'\1"<ID>"', text)
-    return text
+def is_ocpp(path: str) -> bool:
+    return "action=ocpp_" in path
 
+
+def assert_works(test: unittest.TestCase, path: str, data: dict) -> None:
+    test.assertIsNot(data.get("ok"), False, f"{path}: {data}")
+    if data.get("available") is False:
+        test.assertNotIn(data.get("reason"), BROKEN_REASONS, f"{path}: {data}")
 
 def http_get(url: str) -> tuple[int, str]:
     req = urllib.request.Request(url, method="GET")
@@ -121,7 +105,7 @@ def api_get_urls() -> list[tuple[str, str]]:
         if not line or line.startswith("#"):
             continue
         mode, path = line.split(None, 1)
-        if mode == "status401":
+        if mode in ("status401", "denied"):
             continue
         if path.startswith(("/controlb49/", "/controlb52/", "/api/monitoring.php")) and (
             ".php" in path
@@ -130,34 +114,19 @@ def api_get_urls() -> list[tuple[str, str]]:
     return out
 
 
-def golden_name(path: str) -> str:
-    return re.sub(r"[^A-Za-z0-9_.-]+", "_", path.strip("/")) + ".json"
-
-
 class PhpApiContractTests(unittest.TestCase):
-    def assert_matches_golden(self, name: str, data) -> None:
-        GOLDEN_DIR.mkdir(parents=True, exist_ok=True)
-        path = GOLDEN_DIR / name
-        rendered = json.dumps(data, indent=2, sort_keys=True, ensure_ascii=False) + "\n"
-        if not path.exists():
-            path.write_text(rendered, encoding="utf-8")
-            self.fail(f"Created new golden {path}; inspect and commit it")
-        expected = path.read_text(encoding="utf-8")
-        self.assertEqual(rendered, expected, f"Golden mismatch for {name}")
-
     def test_t_web_1_get_endpoints(self) -> None:
         urls = api_get_urls()
         self.assertGreater(len(urls), 10)
         for _mode, path in urls:
+            if is_ocpp(path):
+                continue            # no monitoring_action hook in this adapter (T-WEB-3, T-WEB-5)
             with self.subTest(path=path):
                 status, body = http_get(BASE_TEST + path)
                 self.assertEqual(status, 200, f"{path}: {body[:200]}")
                 data = json.loads(body)
-                if os.environ.get("EMS_CHECK_GOLDENS", "0") == "1":
-                    self.assert_matches_golden(golden_name(path), normalize_obj(data))
-                else:
-                    # Always assert valid JSON and expected top-level shape
-                    self.assertIsInstance(data, dict)
+                self.assertIsInstance(data, dict)
+                assert_works(self, path, data)
 
     def test_t_web_2_post_endpoints(self) -> None:
         hdr = {"X-Requested-With": "XMLHttpRequest", "Content-Type": "application/json"}
@@ -299,10 +268,44 @@ class PhpApiContractTests(unittest.TestCase):
 
     def test_t_web_4_sc_like_host(self) -> None:
         for _mode, path in api_get_urls():
+            if is_ocpp(path):
+                continue
             with self.subTest(path=path):
                 status, body = http_get(BASE_SC_LIKE + path)
                 self.assertEqual(status, 200, f"{path}: {body[:200]}")
                 self.assertNotIn("Cannot redeclare", body)
+                assert_works(self, path, json.loads(body))
+
+    def test_t_web_5_production_layout(self) -> None:
+        """8083: the smartcampus layout after the split (make_docroots.sh): the
+        core in EMS/core, the symlinks, the example adapter found by its
+        default path, smartcampus's unguarded db.php loaded first."""
+        for _mode, path in api_get_urls():
+            if is_ocpp(path):
+                continue
+            with self.subTest(path=path):
+                status, body = http_get(BASE_PROD + path)
+                self.assertEqual(status, 200, f"{path}: {body[:200]}")
+                assert_works(self, path, json.loads(body))
+
+        # the host hooks are wired: prices, the OCPP block, the OCPP actions
+        status, body = http_get(f"{BASE_PROD}/controlb52/overview-api.php?action=state")
+        data = json.loads(body)
+        self.assertIsNotNone(data["price"], body[:300])
+        self.assertIn("ocpp", data)
+        status, body = http_get(f"{BASE_PROD}/api/monitoring.php?action=ocpp_latest&site=b52")
+        self.assertEqual(json.loads(body), {"available": False, "reason": "ocpp_db_unavailable"})
+
+        # static files through the symlinks
+        for url, rel in (("/controlb49/", "control/index.html"),
+                         ("/controlb52/overview.html", "control/overview.html"),
+                         ("/monitoring/", "monitoring/index.html"),
+                         ("/assets/js/ems-control.js", "assets/js/ems-control.js"),
+                         ("/assets/css/ems-overview.css", "assets/css/ems-overview.css")):
+            with self.subTest(url=url):
+                status, body = http_get(BASE_PROD + url)
+                self.assertEqual(status, 200)
+                self.assertEqual(body, (ROOT / "web" / rel).read_text(encoding="utf-8"))
 
 
 if __name__ == "__main__":

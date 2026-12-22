@@ -25,7 +25,7 @@ jobs:
         with: { php-version: "8.3" }
       - uses: actions/setup-node@v4
         with: { node-version: "22" }
-      - run: find web -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: find web examples tests/web -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: for f in web/assets/js/*.js; do node --check "$f"; done
       - run: bash tests/web/check_host_deps.sh
   public:
@@ -75,17 +75,26 @@ jobs:
           --health-retries=12
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }    # T-WEB-6 serves the old web code from the import commit
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "8.3"
           extensions: pdo_mysql
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - name: Run PHP API contract tests (T-WEB-1..4)
+      - name: Run PHP API contract and parity tests (T-WEB-1..6)
         env:
           MYSQL_HOST: 127.0.0.1
           MYSQL_PORT: "3306"
           MYSQL_USER: root
           MYSQL_PASS: ci-test-password
           MYSQL_DB: smartcampus
+          EMS_PAIR_OUT: ${{ runner.temp }}/ems-pair
         run: bash tests/web/run.sh
+      - name: Keep the bodies that differ (T-WEB-6)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ems-pair
+          path: ${{ runner.temp }}/ems-pair
+          if-no-files-found: ignore

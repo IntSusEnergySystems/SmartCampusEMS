@@ -332,7 +332,10 @@ push makes everything public).
 
 Goal: a tagged release that smartcampus can switch to in one night with **no
 change of behaviour**: same Python code on the Pis, same bridge, same database
-(no DDL), same pages and JSON. About 2 to 3 weeks of work.
+(no DDL), same pages and JSON. About 2 to 3 weeks of work. One declared
+exception: commit `62a1f74` (a fix of the override and setpoint-hold timers
+right after boot, CHANGELOG); it reaches the Pis only when they are deployed
+(D5).
 
 ### B1 — Public hygiene and first push (done 2026-12-21, local commit; push pending)
 
@@ -498,7 +501,13 @@ Changes this repository. One *read-only* command on the server.
    - credentials only through `--defaults-file` (passed to `mysql` as
      `--defaults-extra-file=…`), **never** `-p<password>` on a command line
      (visible in `ps`);
-   - stops at the first error, without stamping the failed file.
+   - stops at the first error, without stamping the failed file;
+   - refuses (exit 1, before any `mysql` call) a missing or unreadable
+     migrations directory and a **missing stamp directory**: it never creates
+     one, so a wrong `--stamps` path cannot make every migration look new
+     (callers create it: `update_server.sh` in `bootstrap_stamps`, the CI
+     scripts with `mkdir -p`); warns on stderr when the directory holds no
+     `*.sql`.
    Test without a database (T-APPLY): `sql/mysql/test_apply.sh` puts a fake
    `mysql` first on `PATH` that records its arguments and standard input, then
    checks the order, the stamps, the output lines, the dry-run exit codes, a
@@ -686,9 +695,33 @@ comparison in B8.
 
 Done when: CI green, T-HOST OK.
 
-### B5 — PHP API contract tests (done 2026-12-21; CI php-api green, goldens pending)
+### B5 — PHP API contract tests (done 2026-12-21; revised 2026-12-22: T-WEB-5/6, CI run pending)
 
-*Status 2026-12-21:* Created `tests/web/fixtures.sql`, `ems_host.test.php`, `ems_host.nohooks.php`, `sc_like_db.php`, `ems_host.sc_like.php`, `router.php`, `run.sh`, and `test_api.py` (T-WEB-1..4). CI `php-api` job (`mysql:8.0`, PHP 8.3 `pdo_mysql`, Python 3.12) **green** on run `50752135452`. Golden JSON files (`tests/web/golden/*.json`) are still pending generation/review (`EMS_CHECK_GOLDENS=1`).
+*Status 2026-12-21:* Created `tests/web/fixtures.sql`, `ems_host.test.php`, `ems_host.nohooks.php`, `sc_like_db.php`, `ems_host.sc_like.php`, `router.php`, `run.sh`, and `test_api.py` (T-WEB-1..4). CI `php-api` job (`mysql:8.0`, PHP 8.3 `pdo_mysql`, Python 3.12) **green** on run `50752135452`.
+
+*Revised 2026-12-22 (review):* the goldens were never written, so T-WEB-1
+only checked "status 200 and a JSON object". Goldens are **dropped**: the
+fixtures are relative to the current time, so a golden would change with the
+hour. Instead:
+- T-WEB-1 and T-WEB-4 also fail on `"ok": false` and on `"available": false`
+  with reason `no_db` (an exception: PHP error, bad SQL) or `unknown_action`;
+- **T-WEB-5** (8083): this checkout in the **production layout**, built by
+  `tests/web/make_docroots.sh`: the core as a real directory in `EMS/core`,
+  the 16 symlinks of smartcampus, `examples/host/ems_host.smartcampus.php` as
+  `EMS/ems_host.php` found by its default path (no `EMS_HOST_CONFIG`), and
+  stubs of the smartcampus files it loads (`tests/web/sc_stub/`, `db.php`
+  without guards). Every GET works, the price and OCPP hooks are wired, and
+  the static files come through the symlinks;
+- **T-WEB-6** (8084 vs 8083): the import's web code (`416ec4a`, byte-identical
+  to production at the base commit) in smartcampus's old layout, on the same
+  stubs, against T-WEB-5's tree: `tools/web_snapshot.py pair` compares every
+  GET of the URL list strictly (bodies identical after masking the clock
+  fields `now` and `ages`; up to 3 rounds against readings that land between
+  two requests). The bodies that differ are kept as a CI artifact (`ems-pair`).
+  `EMS_PARITY_REF` names another reference commit if a web change is ever
+  ported from upstream before the cut-over (none since the import).
+T-WEB-5 and T-WEB-6 run in `tests/web/run.sh` and need a full clone
+(`fetch-depth: 0` in CI).
 
 Changes this repository. Goal: freeze the JSON behaviour of the four endpoints,
 so that later refactorings and the future Python backend (Phase E) can be
@@ -700,8 +733,9 @@ checked against it.
      `INSERT IGNORE`, so that the fixtures never collide with them.
    - Every time is relative to the moment the fixtures are loaded
      (`UTC_TIMESTAMP() - INTERVAL 30 MINUTE`, `UTC_DATE() - INTERVAL 1 DAY`),
-     never a fixed date. The goldens replace times by `<T>` (step 4), so results
-     do not depend on the day the test runs.
+     never a fixed date: the tests check content, not fixed values, and
+     T-WEB-6 compares two servers back to back, so results do not depend on
+     the day or hour the test runs.
    - Content, for **both** reference sites (the URL list covers both):
      - b49: the devices and channels of `config/devices.b49.yaml`; 2 hours of
        readings every 60 s for three channels that exist in the YAML and in
@@ -741,20 +775,19 @@ checked against it.
    on 8080 (test), 8081 (nohooks) and 8082 (sc_like); waits until each answers;
    runs `python3 tests/web/test_api.py`; stops the servers, also on failure
    (`trap`).
-4. `tests/web/test_api.py` (Python `unittest` and `urllib` only). Before any
-   comparison, replace ISO dates and times and Unix times by `<T>`, and command
-   ids by `<ID>` (two regular expressions at the top of the file). Goldens are
-   `tests/web/golden/<name>.json`; a missing golden is written and the test
-   fails, so that every new golden is looked at once.
+4. `tests/web/test_api.py` (Python `unittest` and `urllib` only). No goldens
+   (see the revision note above).
    - **T-WEB-1 (8080):** every GET of `tools/web_snapshot_urls.txt` whose path
-     starts with `/controlb49/`, `/controlb52/` or `/api/monitoring.php` →
-     status 200 and the golden.
+     starts with `/controlb49/`, `/controlb52/` or `/api/monitoring.php`
+     (except the `ocpp_*` actions, which need the host hook) → status 200, a
+     JSON object, no `"ok": false`, no `"available": false` for reason `no_db`
+     or `unknown_action`.
    - **T-WEB-2 (8080):** POST requests to `/controlb49/api.php?action=…` with
      header `X-Requested-With: XMLHttpRequest` and a JSON body. After each,
      read the newest `ems_commands` row (`site`, `device`, `command`, `params`,
      `status`, `execute_at`) and compare with the expectation:
      - `set` with a mode and value valid in `config/devices.b49.yaml` → 200 and
-       a `pending` row with that command and params (golden);
+       a `pending` row with that command and params;
      - `set` with an unknown mode → 400; a value outside the control's bounds
        → 400; no `X-Requested-With` header → 403; a body that is not JSON → 400;
      - `clear` → 200 and a `pending` row with command `none`;
@@ -771,20 +804,33 @@ checked against it.
      → 200, `price` is `null`, no `ocpp` key; `/api/monitoring.php?action=stats&…`
      (same parameters as in the URL list) → 200 with the cost figures `null`;
      `/api/monitoring.php?action=ocpp_latest` → `{"available": false, "reason": "unknown_action"}`.
-   - **T-WEB-4 (8082, smartcampus-like host):** the T-WEB-1 GETs answer 200 and
-     no response contains "Cannot redeclare".
-   Write the goldens once from the B4 code, read them, and compare their shapes
-   with a production snapshot (`tools/web_snapshot.py`).
+   - **T-WEB-4 (8082, smartcampus-like host):** the T-WEB-1 GETs answer 200, pass
+     the T-WEB-1 checks, and no response contains "Cannot redeclare".
+   - **T-WEB-5 (8083)** and **T-WEB-6 (8084 vs 8083):** see the revision note.
 5. Add a CI job `php-api` (service `mysql:8.0`, PHP 8.3 with `pdo_mysql`,
    Python 3.12) running `tests/web/run.sh`.
 
-Tests: T-WEB-1 to T-WEB-4 (§ 10).
+Tests: T-WEB-1 to T-WEB-6 (§ 10).
 
 Done when: the `php-api` job is green.
 
-### B6 — Deployment tooling (Pis and bridge) (done locally 2026-12-21; Pi drift found)
+### B6 — Deployment tooling (Pis and bridge) (done locally 2026-12-21; fixed 2026-12-22; Pi reconciliation B6a pending owner)
 
 *Status 2026-12-21:* Created `deploy/assemble.sh` (excludes `*.egg-info/`), `deploy/push_pi.sh`, `deploy/push_server.sh`, `deploy/check_dry_run.py`, `tests/test_check_dry_run.py`, and `tests/test_assemble.py` (3/3 OK). Read-only `push_server.sh --check` reported **`identical`**. Read-only Pi dry runs against base commit `858a4f4` detected **content drift** vs the base commit (reported to the owner outside this repo, counts only: B49: 3 `src/`, 1 `scripts/`, 2 new `config/` files; B52: 4 `src/` + 1 `.bak` file, 1 `scripts/`, 2 modified + 2 new `config/` files; plus timestamp/permission-only flags and non-empty excluded dirs). Per B6 step 5, **stop before deploying to Pis** until the owner reconciles the drift.
+
+*Revised 2026-12-22 (review):* the drift is the Pis running **older committed
+versions**, not local edits: every differing file equals an earlier commit of
+smartcampus, and four fixes were never deployed (Ambibox wake-ups `7dc1dfb`,
+Sigen DC session start `703cdda`, ARP watchdog `9fb5890`, and on B52 the SMA
+negative set-point fix `24aee10`); likely cause: `deploy.sh --pi-only` deploys
+B49 only. Reconcile in **B6a** below. Also fixed: `check_dry_run.py` could not
+pass on a real push (it parsed the receive-side format `>f…`; rsync prints
+`<f…` on a push) and passed an empty file (an rsync that failed before
+printing anything); `push_pi.sh` deployed without checking anything; and
+`update.sh` copied a file that does not exist (`config/override.sample.yaml`)
+when `data/override.yaml` was absent, which stopped it before the restart (the
+collector creates `override.yaml` itself from `override.sample.<site>.yaml`). Steps 2, 4 and 5 below describe the
+fixed behaviour.
 
 Changes this repository. *Read-only* dry runs against production.
 
@@ -799,40 +845,53 @@ Changes this repository. *Read-only* dry runs against production.
    `config/*.local.yaml`, `data/`, `.requirements.sha256`, `__pycache__/`,
    `*.pyc`), then runs `<pi dir>/EMS/deploy/update.sh` on the Pi (pip if
    `requirements.txt` changed, restart of `smartcampus-ems`). With `--dry-run`:
-   `rsync --dry-run --itemize-changes` only, no `update.sh`.
+   `rsync --dry-run --itemize-changes` only, no `update.sh`; the output ends
+   with the line `# push_pi: dry-run complete`, printed only when rsync
+   succeeded. Without `--dry-run` it first makes that dry run itself and checks
+   it with `check_dry_run.py --mode deploy`; a refusal stops it before anything
+   is copied.
 3. `deploy/push_server.sh <ssh host> <bridge dir> [--check]`: compares the md5 of
    `server/bridge.py` and `server/rollup.py` with the copies in `<bridge dir>`.
    `--check` prints `identical` or the differences and stops. Without it, copies
    the changed files with a timestamped backup (`bridge.py.bak-YYYYMMDD-HHMM`)
    and prints the root command to restart the bridge (the bridge restart needs
    root; never restart it from the script).
-4. `deploy/check_dry_run.py <file>` reads the output of `rsync --dry-run
-   --itemize-changes` and exits 1 on any line it does not allow. Allowed:
-   - deletions (`*deleting …`) of anything **except** under `src/` and
-     `config/`, `scripts/*.py` and `requirements.txt` (the Pis hold files they
-     never run: § 3);
-   - new files `deploy/assemble.sh`, `deploy/push_pi.sh`,
-     `deploy/push_server.sh`, `deploy/check_dry_run.py`;
-   - changed files whose name ends in `.md` (B1 placeholders);
-   - lines about directories only (`cd+++++++++`, `.d..t……`).
-   Everything else fails, in particular any change to a `.py`, `.yaml`,
-   `.csv.gz`, `.service` or `.sh` file that exists on the Pi. Unit test
-   `tests/test_check_dry_run.py` with short sample outputs, one allowed and one
-   refused line of each kind.
+4. `deploy/check_dry_run.py <file> [--mode parity|deploy] [--expect PATH]...`
+   reads the output of `push_pi.sh --dry-run` (push format: `<fcsT…… path`,
+   `cd+++++++++ dir/`, `*deleting path`) and exits 1 on any line it does not
+   allow, on a missing file, and when the line `# push_pi: dry-run complete`
+   is missing or not last (the dry run did not finish). Always allowed:
+   directory lines, attribute-only lines (`.f..t……`), and
+   `cannot delete non-empty directory:` notes. Never allowed: deleting
+   anything under `src/` or `config/`, `scripts/*.py` or `requirements.txt`
+   (§ 3: the Pis hold files they never run; those may go).
+   - `parity` (default; B6 step 5, C0 step 9): a new or changed file is
+     allowed only if it is one of the new deploy scripts
+     (`deploy/assemble.sh`, `push_pi.sh`, `push_server.sh`,
+     `check_dry_run.py`), a `.md` file, or named with `--expect` (repeatable:
+     each intended change, by its path in the tree).
+   - `deploy` (used by `push_pi.sh` itself): every content change is allowed;
+     only the protected deletions are refused.
+   Unit test `tests/test_check_dry_run.py` with real push-format samples.
 5. *Read-only test, from the workstation:*
    ```bash
    git -C <SC> worktree add <tmp>/sc-base 858a4f43b2bfcef87139d0730b41d2e1ec4ad9bd
    deploy/assemble.sh . <tmp>/sc-base/EMS <tmp>/tree
+   E="--expect src/smartcampus_ems/override.py --expect src/smartcampus_ems/setpoint_hold.py --expect deploy/update.sh"
    deploy/push_pi.sh <tmp>/tree <PI_B49> <PI_DIR> --dry-run > <tmp>/b49.txt
-   python3 deploy/check_dry_run.py <tmp>/b49.txt      # → exit 0
+   python3 deploy/check_dry_run.py <tmp>/b49.txt $E   # → exit 0
    deploy/push_pi.sh <tmp>/tree <PI_B52> <PI_DIR> --dry-run > <tmp>/b52.txt
-   python3 deploy/check_dry_run.py <tmp>/b52.txt      # → exit 0
+   python3 deploy/check_dry_run.py <tmp>/b52.txt $E   # → exit 0
    deploy/push_server.sh <SERVER> <BRIDGE_DIR> --check   # → identical
    git -C <SC> worktree remove <tmp>/sc-base
    ```
-   The worktree gives the site files as committed, without local changes. If a
-   file under `src/` or `config/` differs, the Pi does not run the base commit:
-   stop and report the list to the owner. Keep the two outputs outside the
+   After B6a, use the commit the Pis were reconciled to instead of `858a4f4`.
+   The three `--expect` paths are the only runtime files the core changes on
+   the Pis (`62a1f74`, and `update.sh` above); re-derive the list if the core
+   changes again (`diff -rq` of the two assembled trees). The worktree gives
+   the site files as committed, without local changes. If a file under `src/`
+   or `config/` differs, the Pi does not run that commit: stop and report the
+   list to the owner. Keep the two outputs outside the
    repository (they list device files); the B6 commit message gives counts only.
 
 Tests: T-DEP-1 (CI: assemble with `config/` as a fake site and compare the file
@@ -840,6 +899,39 @@ list with an expected list), T-DEP-2 (`check_dry_run.py` unit test in CI, and
 the dry runs above), T-DEP-3 (`push_server.sh --check`).
 
 Done when: both dry runs show no change to runtime files.
+
+### B6a — Reconcile the Pis (owner; before the freeze)
+
+Both Pis run older committed code than smartcampus `main` (B6 revision
+note): the B6 dry run cannot pass, and switching them at C0 would bring four
+behaviour changes at once. Deploy them first with the **old** tooling, in a
+quiet window of their own (decision D10):
+
+1. *Workstation, smartcampus on `main` (pulled, clean):* note the commit
+   (`git rev-parse HEAD`). `sync_pi.sh` has no dry run; this is its rsync with
+   `-n` and `--checksum` (content changes only), per Pi:
+   ```bash
+   rsync -n -az --checksum --itemize-changes --delete \
+     --exclude='config/config.yaml' --exclude='config/*.local.yaml' --exclude='data/' \
+     --exclude='.requirements.sha256' --exclude='__pycache__/' --exclude='*.pyc' \
+     EMS/ <PI_B49>:<PI_DIR>/EMS/
+   ```
+   Read both outputs with the B6 drift list: the changed `src/`, `scripts/`
+   and `config/` files must be the drift files. On B52, `--delete` removes the
+   `.bak-20261215` file: ask who made it first; it may mark a deliberate
+   rollback (B52's `modbus.py` is the version before the SMA fix `24aee10`).
+   If it was deliberate, stop: the owner decides what B52 runs.
+2. Deploy one Pi at a time: `bash EMS/deploy/deploy.sh --pi-only` (B49), then
+   `bash EMS/deploy/deploy.sh --b52-pi-only`. After each, as in C0 step 9:
+   collector journal clean, readings within 2 minutes, `override.yaml` and
+   `pilot.yaml` unchanged. (The old `update.sh` stops before the restart if
+   `data/override.yaml` is missing: then
+   `ssh <host> sudo systemctl restart smartcampus-ems`.)
+3. Watch one day (Ambibox wake-ups, Sigen DC sessions, SMA set-points on B52).
+4. Re-run the B6 step 5 dry runs against the commit of step 1 → exit 0.
+
+Rollback: the same with a worktree at the commit the Pi ran before (B6 drift
+list: per Pi, the newest commit among its files).
 
 ### B7 — Upstream sync and freeze (done locally 2026-12-21; freeze date pending owner)
 
@@ -850,16 +942,23 @@ Done when: both dry runs show no change to runtime files.
    - if it changes only site files (strategies, `devices.*.yaml`, site docs,
      site migrations): nothing to port; note "site-only" in
      `tools/UPSTREAM_LOG.md` (one line per commit);
-   - otherwise port it with `tools/port_upstream.py <SC> <commit>` (write it
-     in B7, before the first port). For each file the commit changes, it:
-     1. looks the path up in `tools/import_manifest.tsv` (column `source`); if
-        absent, prints `NOT IMPORTED: <path>` and goes on (a new EMS file: ask
-        the owner whether it belongs here);
-     2. takes the diff `git -C <SC> diff <commit>^ <commit> -- <source>`,
-        rewrites its `a/<source>` and `b/<source>` paths to the manifest's
-        `dest`, and applies it here with `git apply --reject`;
-     3. prints `ported: <dest>` or `REJECTED: <dest>` (a `.rej` file is left
-        next to it: apply that hunk by hand, then delete the `.rej`).
+   - otherwise first `tools/port_upstream.py --dry-run <SC> <commit>`, then
+     without `--dry-run`. It refuses merge commits (port their commits one by
+     one, oldest first). For each file the commit changes it prints exactly
+     one line:
+     - `ported: <dest>`: the diff (binary included, bytes preserved) was
+       rewritten to the manifest's `dest` and applied;
+     - `REJECTED: <dest>`: some hunks did not apply; they are in `<dest>.rej`
+       (apply them by hand, then delete the `.rej`);
+     - `NOT IMPORTED: <source>`: not in the manifest, a site file; marked
+       `(new file in an imported directory …)` when the file is **new** next to
+       imported files (a new driver, a new migration): copy it here and add it
+       to the manifest, or confirm it is site-only;
+     - `DELETED upstream: <dest>` (the local file is kept: decide),
+       `RENAMED upstream: <old> -> <new>` (nothing ported: do it by hand),
+       `REFUSED migration edit: <dest>` (applied migrations are never edited,
+       § 9: write a new one).
+     Exit code 0 only when every line is `ported` or a plain `NOT IMPORTED`.
      Never re-run the import script with `--force` on files edited here (B1
      placeholders, B4 adapter): it would overwrite those edits. Then run
      `tools/test.sh` and `python3 tools/check_public.py --strict` (ported text
@@ -951,17 +1050,24 @@ the workstation unless a step says otherwise.
    it in `mysql_q` instead of `-p"${pass}"`; replace `apply_migrations` by two
    calls, **core first, then site**:
    `EMS/core/sql/mysql/apply.sh --dir EMS/core/sql/mysql/migrations --stamps "${STAMP_DIR}" --defaults-file "$F" --database smartcampus`
-   then the same with `--dir sql/migrations`. Keep `bootstrap_stamps` and
-   `lint_php` (make it lint `EMS/core/web` too: `find` does not follow the
-   symlinks).
+   then the same with `--dir sql/migrations`. Keep `bootstrap_stamps` (it
+   creates `.migrations`; `apply.sh` never does) and `lint_php` (`find` does
+   not follow the symlinks, but `EMS/core/web` is a real directory under the
+   root: one `find` covers it). The option file quotes the password (`"…"`,
+   or `'…'` if it holds a `"`; `\` doubled) and a `SELECT 1` login check runs
+   before any migration.
 9. `EMS/deploy/deploy.sh`: keep its options and their meaning (`--pi-only` =
    B49 Pi only, `--b52-pi-only`, `--all-pis` = both Pis **and** the server,
    `--pi-only --all-pis` = both Pis only, `--server-only`). Server part: as
    before. Pi part: `EMS/core/deploy/assemble.sh EMS/core EMS <tmp>/tree`, then
    for each selected Pi `EMS/core/deploy/push_pi.sh <tmp>/tree <host> <PI_DIR>`.
    Add `--dry-run`, passed to `push_pi.sh` and followed by
-   `check_dry_run.py` on its output. Host names come from `EMS/deploy/HOSTS.md`
-   values, as today.
+   `check_dry_run.py` (parity mode) on its output, with `--expect PATH`
+   passed through; a dry run never touches the server, prints each Pi's
+   output, and ends non-zero naming the refused Pis. The server part runs
+   `git submodule update --init --recursive` after `git pull`, and the Pi part
+   refuses to start when `EMS/core` is not at the pinned commit. Host names
+   come from `EMS/deploy/HOSTS.md` values, as today.
 10. Push `ems-split` to smartcampus's origin (private), with the owner's approval.
 
 **Staging test on the server** (no root; production untouched):
@@ -976,33 +1082,46 @@ the workstation unless a step says otherwise.
    `install -m 600 <WEBROOT>/includes/config.php ~/staging_html/includes/config.php`.
 3. `cd ~/staging_html && php tests/run.php` → all pass (T-SC-PHP; it reads
    `assets/js/monitoring.js` and `includes/ems_devices.php` through the links).
-4. Start `php -S 127.0.0.1:8099 -t ~/staging_html` in a `tmux` session. PHP's
-   built-in server ignores `.htaccess` (no login, no redirects) and follows
-   symlinks. It reads the production database: send it GET requests only.
-5. *On the workstation, in `<EMS>`:* open a tunnel in another terminal,
-   `ssh -N -L 8099:127.0.0.1:8099 <WEB_SSH>`. The owner sets
-   `EMS_WEB_AUTH=<user>:<password>` in the shell (never in a file). Then:
+4. Also clone the code in production, the same way:
+   `git clone --branch main <smartcampus origin URL> ~/staging_old` and the
+   same `install` of `config.php`; `git -C ~/staging_old rev-parse HEAD` must
+   equal `git -C <WEBROOT> rev-parse HEAD`.
+5. In a `tmux` session, start both: `php -S 127.0.0.1:8098 -t ~/staging_old`
+   and `php -S 127.0.0.1:8099 -t ~/staging_html`. PHP's built-in server
+   ignores `.htaccess` (no login, no redirects) and follows symlinks. Both read
+   the production database: send them GET requests only. (`action=stats`
+   computes up to 3 missing days of `ems_daily_stats`, exactly as opening the
+   monitoring page does.)
+6. *On the workstation, in `<EMS>`:* open a tunnel in another terminal,
+   `ssh -N -L 8098:127.0.0.1:8098 -L 8099:127.0.0.1:8099 <WEB_SSH>`. Then the
+   strict comparison, old code against new code on the same data:
+   ```bash
+   python3 tools/web_snapshot.py pair http://127.0.0.1:8098 http://127.0.0.1:8099 snap/pair
+   ```
+   Expected: `0 differ` and exit 0. A `DIFF` line names the first differing
+   JSON path; both bodies are in `snap/pair/`. Any difference blocks the
+   release until explained. (The `status401` and `denied` lines are skipped:
+   they test Apache, at C0 step 7.)
+7. For C0, list the volatile URLs of production (the owner sets
+   `EMS_WEB_AUTH=<user>:<password>` in the shell, never in a file):
    ```bash
    python3 tools/web_snapshot.py take <SITE_URL> snap/prod1
    python3 tools/web_snapshot.py take <SITE_URL> snap/prod2
-   python3 tools/web_snapshot.py compare snap/prod1 snap/prod2   # lists the volatile URLs
-   python3 tools/web_snapshot.py take http://127.0.0.1:8099 snap/staging
-   python3 tools/web_snapshot.py compare snap/prod2 snap/staging
+   python3 tools/web_snapshot.py compare snap/prod1 snap/prod2
    ```
-   Expected: the staging comparison differs only on the volatile URLs (write
-   their list in `tools/web_snapshot_volatile.txt`, used at C0) and on the
-   `status401` URLs (no login on PHP's server).
-6. Stop the server and the tunnel; `rm -rf ~/staging_html` (it holds a copy of
-   `config.php`).
+   and write the URLs that differ in `tools/web_snapshot_volatile.txt`.
+8. Stop the servers and the tunnel; `rm -rf ~/staging_html ~/staging_old`
+   (they hold copies of `config.php`).
 
-Done when: site tests pass, T-SC-PHP passes, the staging comparison is clean,
-and the owner approves.
+Done when: site tests pass, T-SC-PHP passes, the staging `pair` comparison
+is clean, and the owner approves.
 
 ### B9 — Release 1.0.0
 
 1. In this repository: `version = "1.0.0"` in `pyproject.toml`; CHANGELOG
    section `## 1.0.0 — <date>` with the production-impact block:
-   *DB migrations: none. Edge restart: optional (tree identical). Bridge:
+   *DB migrations: none. Edge: the timer fix `62a1f74` and `update.sh`,
+   applied when the Pis are deployed (D5; restart ~10 s). Bridge:
    identical, no restart. Web: files served from the submodule through
    symlinks, same URLs and responses. Site changes required: smartcampus branch
    `ems-split`.*
@@ -1093,6 +1212,10 @@ the user each step names. `$F` is an option file built as in § 9
    git -C EMS/core describe --tags                     # → v1.0.0
    find . -path ./EMS/core -prune -o -xtype l -print   # → nothing (no broken link)
    ```
+   **At once**, from the workstation (the login moved from `control/.htaccess`
+   to the root `.htaccess`): `curl -s -o /dev/null -w '%{http_code}\n' <SITE_URL>/controlb49/api.php?action=devices`
+   and the same for `/controlb52/` and `/EMS/core/web/control/api.php?action=devices`
+   → `401`, `401`, `404`. Anything else: roll back the web now.
 5. **Migrations: dry run, then the update script** (*as `<WEB_SSH>`*, `$F`
    from `config.php`):
    ```bash
@@ -1109,7 +1232,9 @@ the user each step names. `$F` is an option file built as in § 9
    (`realpath_cache_ttl`); or ask root to reload Apache.
 7. **Snapshot after** (workstation): `take <SITE_URL> snap/after`, then
    `compare snap/before snap/after` → only the URLs of
-   `tools/web_snapshot_volatile.txt` may differ. Open in a browser and log in
+   `tools/web_snapshot_volatile.txt` may differ. A `status401` line saying
+   `authentication is OFF`, or a `denied` line saying `must not be served`,
+   means a page or a source file is open: roll back at once. Open in a browser and log in
    once: `/controlb49/`, `/controlb52/`, both `overview.html`, `script.html`,
    `/monitoring/`.
 8. **Command path, without moving any device:** on `/controlb49/overview.html`
@@ -1122,14 +1247,19 @@ the user each step names. `$F` is an option file built as in § 9
 9. **Pis** (decision D5). Dry run first, on the workstation, in `<SC>` on
    `main` after the merge (`git pull && git submodule update --init`):
    ```bash
-   EMS/core/deploy/assemble.sh EMS/core EMS <tmp>/tree
-   EMS/core/deploy/push_pi.sh <tmp>/tree <PI_B49> <PI_DIR> --dry-run > <tmp>/b49.txt
-   python3 EMS/core/deploy/check_dry_run.py <tmp>/b49.txt     # → exit 0
-   EMS/core/deploy/push_pi.sh <tmp>/tree <PI_B52> <PI_DIR> --dry-run > <tmp>/b52.txt
-   python3 EMS/core/deploy/check_dry_run.py <tmp>/b52.txt     # → exit 0
+   bash EMS/deploy/deploy.sh --pi-only --all-pis --dry-run \
+     --expect src/smartcampus_ems/override.py \
+     --expect src/smartcampus_ems/setpoint_hold.py \
+     --expect deploy/update.sh                                  # → exit 0
    ```
-   If the owner chose to redeploy now: the same `push_pi.sh` commands without
-   `--dry-run`, one Pi at a time (each collector restarts for ~10 s). After
+   (by hand: `EMS/core/deploy/assemble.sh EMS/core EMS <tmp>/tree`, then for
+   each Pi `EMS/core/deploy/push_pi.sh <tmp>/tree <host> <PI_DIR> --dry-run > <tmp>/<pi>.txt`
+   and `python3 EMS/core/deploy/check_dry_run.py <tmp>/<pi>.txt` with the
+   same `--expect` options.) The three expected files are the `62a1f74` fix
+   and `update.sh` (CHANGELOG); B6a must be done, or the dry run is refused.
+   If the owner chose to redeploy now: `bash EMS/deploy/deploy.sh --pi-only`,
+   then `--b52-pi-only`, one Pi at a time (each collector restarts for
+   ~10 s; `push_pi.sh` checks its own dry run before copying). After
    each: `ssh <host> 'journalctl -u smartcampus-ems -n 50 --no-pager'` shows no
    error; new rows in `ems_readings` for that site within 2 minutes;
    `override.yaml` and `pilot.yaml` unchanged (compare with step 0).
@@ -1331,7 +1461,8 @@ The largest step. Sub-steps, each committed with its tests:
   `/api/monitoring.php?action=layout&site=…`. Before changing the JS, save the
   current dashboard objects of `monitoring.js` as golden JSON (run the file in
   node with a stub `document`), and the overview `state` responses for B49 and
-  B52 (B5 goldens): both must be reproduced from the configuration.
+  B52 (saved from the T-WEB-5 server at that commit): both must be reproduced
+  from the configuration.
   Test T-R3-grep: `grep -rnE "b49|b52|sma_b49|sigen_b52|ambibox_b49|eniris_b52|eem_b52" src web`
   finds nothing (only `config/`, `tests/` may contain site names).
 - **R3e A demo site.** `tests/fixtures/sites/demo/`: a meter, a battery, a PV
@@ -1386,7 +1517,7 @@ on B49/B52, each with its tests:
 |---|---|
 | `LocalTransport`: commands from a local SQLite queue instead of MQTT | same command-flow tests as MQTT, run against both transports |
 | SQLite store: readings, rollups, alerts, daily stats, commands, script versions; schema in `sql/sqlite/schema.sql` with the same table and column names as MySQL | T-SQL-SQLITE: every SQLite column exists in the MySQL snapshot with a compatible type; rollups give the same numbers as `server/rollup.py` on the same data |
-| Python web backend serving the same four API files and pages (`ThreadingHTTPServer`, fixed routes) | the B5 contract tests run against both backends with the same goldens |
+| Python web backend serving the same four API files and pages (`ThreadingHTTPServer`, fixed routes) | the B5 contract tests run against both backends, and `web_snapshot.py pair` between them shows 0 differences |
 | S7 bus and LOGO! driver | replay of recorded S7 reads; a fake LOGO! for write tests |
 | Zone thermostats (hysteresis, minimum on/off times, sensor out of range → zone open) | scenario tests with a fake clock |
 | Heartbeat output and systemd watchdog (`sd_notify`) | heartbeat keeps its 60 s period whatever the cycle rate |
@@ -1475,17 +1606,21 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-SQL-1 | migrations on empty MySQL 8.0 reproduce `schema.snapshot.sql`, triggers included | CI | every commit | B3 |
 | T-SQL-2 | second run of `apply.sh` applies nothing | CI | every commit | B3 |
 | T-SQL-3 | with the production stamps, `--dry-run` applies nothing | CI | every commit | B3 |
-| T-WEB-1 | GET endpoints match the golden JSON | CI | every commit | B5 |
+| T-WEB-1 | GET endpoints: 200, JSON, no `ok: false`, no `no_db` / `unknown_action` | CI | every commit | B5 |
 | T-WEB-2 | POST endpoints queue the right commands, reject bad input (400/403) | CI | every commit | B5 |
 | T-WEB-3 | no hooks → `price` null, no `ocpp` key, stats costs null, `unknown_action` | CI | every commit | B5 |
-| T-WEB-4 | host declaring `sc_*` without guards (like smartcampus) → every GET 200 | CI | every commit | B5 |
-| T-HOST | `tests/web/check_host_deps.sh`: require targets inside `web/`, no smartcampus function called | CI | every commit | B4 |
+| T-WEB-4 | host declaring `sc_*` without guards (like smartcampus) → every GET 200 and T-WEB-1 checks | CI | every commit | B5 |
+| T-WEB-5 | production layout (submodule dir, 16 symlinks, example adapter by default path, smartcampus stubs): GETs, hooks, static files | CI | every commit | B5 |
+| T-WEB-6 | parity: import's web code vs this checkout, same stubs and data, `web_snapshot.py pair` strict | CI | every commit | B5 |
+| T-HOST | `tests/web/check_host_deps.sh` (needs PHP): every require/include in an allowed list, only `sc_config/realtime/db/json`, no `SC_*` / `ov_ocpp_*` | CI | every commit | B4 |
+| T-SNAPT | `tests/test_web_snapshot.py`: pair mode, masking, retry, auth and `denied` probes | CI | every commit | B8 |
+| T-PORT | `tests/test_port_upstream.py`: every outcome of the port tool, hostile git config | CI | every commit | B7 |
 | T-DEP-1 | `assemble.sh` produces the expected file list | CI | every commit | B6 |
-| T-DEP-2 | `check_dry_run.py` (unit test in CI) on the dry run to both Pis: no change to runtime files | CI; Pis, read-only | every commit; B6, C0 step 9 | B6 |
+| T-DEP-2 | `check_dry_run.py` (unit test in CI) on the dry run to both Pis: only the expected changes (`--expect`), complete dry run | CI; Pis, read-only | every commit; B6, B6a, C0 step 9 | B6 |
 | T-DEP-3 | bridge files identical (`push_server.sh --check`) | server, read-only | B6, C0 step 10 | B6 |
 | T-SITE | smartcampus strategy tests (116) against the pinned core | local (smartcampus) | every pin change | B8 |
 | T-SC-PHP | smartcampus `php tests/run.php`, in the staging clone | server | every pin change | B8 |
-| T-SNAP | web snapshot before/after: 0 differ | staging, production | B8, C0, every release with web changes | A, B8 |
+| T-SNAP | staging: `pair` old vs new, 0 differ; production: snapshot before/after, only volatile URLs, auth and `denied` probes pass | staging, production | B8, C0, every release with web changes | A, B8 |
 | T-CMD | « Mode rapide » round trip `_ems` pending → done | production | C0, every release | C |
 | T-FLOW | new readings per site within 2 min; no gap around a window | production, read-only | C0, C+1, every release | C |
 | T-REPLAY | driver register replays | CI | every commit | R0 |
@@ -1533,8 +1668,9 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | D2 | Source and licence of the household profile; keep or replace | B1 |
 | D3 | Rotate the control-page password (recommended: it equals the server name and is in smartcampus's history) | B1 |
 | D4 | Cut-over date and freeze date; cut over with 1.0.0 (recommended) or with a later tag | B7 |
-| D5 | Redeploy the Pis at the cut-over (tree identical) or at the next release | C0 step 9 |
+| D5 | Redeploy the Pis at the cut-over (brings the timer fix `62a1f74`; needs B6a first) or at the next release | C0 step 9 |
 | D6 | Keep the package name `smartcampus_ems` (recommended: no churn) | B2 |
 | D7 | Supported Python versions, after B2 step 1 | B2 |
 | D8 | Branch protection on `main`, required CI, who reviews | B2 |
 | D9 | Bridge: refuse stale commands (recommended) and persistent MQTT session | R0 |
+| D10 | Window to bring both Pis to smartcampus `main` with the old tooling (B6a), before the freeze | B6a |

@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
-# B5 runner: apply migrations + fixtures, launch 3 PHP servers, run test_api.py.
+# B5 runner: apply migrations + fixtures, launch 5 PHP servers, run test_api.py,
+# then the parity test: the import's web code (the code in production before
+# the split) against this checkout in the production layout, both on
+# smartcampus stubs (make_docroots.sh), compared strictly by
+# tools/web_snapshot.py pair.
 #
 # Env:
 #   MYSQL_HOST (default 127.0.0.1)
@@ -7,6 +11,10 @@
 #   MYSQL_USER (default root)
 #   MYSQL_PASS (required)
 #   MYSQL_DB   (default smartcampus)
+#   EMS_PARITY_REF  the commit holding the old web code (default 416ec4a, the
+#                   import; needs a full clone)
+#   EMS_PAIR_OUT    where `pair` keeps the bodies that differ (default: a temp
+#                   dir, removed at exit; CI uploads it when the test fails)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,6 +48,7 @@ EOF
 
 # Reset database for a clean deterministic fixture load.
 mysql --defaults-extra-file="$CNF" -e "DROP DATABASE IF EXISTS \`${MYSQL_DB}\`; CREATE DATABASE \`${MYSQL_DB}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
+mkdir -p "$TMP/stamps"     # apply.sh never creates the stamp directory
 bash "$ROOT/sql/mysql/apply.sh" --dir "$ROOT/sql/mysql/migrations" --stamps "$TMP/stamps" \
   --defaults-file "$CNF" --database "$MYSQL_DB"
 mysql --defaults-extra-file="$CNF" "$MYSQL_DB" < "$HERE/fixtures.sql"
@@ -62,6 +71,19 @@ start_server "ems_host.test.php" 8080
 start_server "ems_host.nohooks.php" 8081
 start_server "ems_host.sc_like.php" 8082
 
+# Production layout (8083) and the old code (8084): no router, no adapter in
+# the environment (the default path <site>/EMS/ems_host.php must be found).
+bash "$HERE/make_docroots.sh" "$TMP/docroots" "${EMS_PARITY_REF:-416ec4a}"
+start_docroot() {
+  local docroot="$1"
+  local port="$2"
+  env -u EMS_HOST_CONFIG php -S "127.0.0.1:${port}" -t "$docroot" \
+    > "$TMP/php-${port}.log" 2>&1 &
+  PIDS+=("$!")
+}
+start_docroot "$TMP/docroots/new" 8083
+start_docroot "$TMP/docroots/old" 8084
+
 wait_for() {
   local port="$1"
   for _ in $(seq 1 50); do
@@ -78,5 +100,24 @@ wait_for() {
 wait_for 8080
 wait_for 8081
 wait_for 8082
+wait_for 8083
+wait_for 8084
 
-EMS_MYSQL_CNF="$CNF" EMS_MYSQL_DB="$MYSQL_DB" python3 "$HERE/test_api.py"
+show_logs() {
+  for log in "$TMP"/php-*.log; do
+    if grep -qiE "fatal|warning|notice|deprecated" "$log"; then
+      echo "---- $log" >&2
+      grep -iE "fatal|warning|notice|deprecated" "$log" | head -20 >&2
+    fi
+  done
+}
+
+rc=0
+EMS_MYSQL_CNF="$CNF" EMS_MYSQL_DB="$MYSQL_DB" python3 "$HERE/test_api.py" || rc=1
+
+echo "==> T-WEB-6: old web code (8084) vs this checkout in the production layout (8083)"
+python3 "$ROOT/tools/web_snapshot.py" pair http://127.0.0.1:8084 http://127.0.0.1:8083 \
+  "${EMS_PAIR_OUT:-$TMP/pair}" || rc=1
+
+show_logs
+exit "$rc"

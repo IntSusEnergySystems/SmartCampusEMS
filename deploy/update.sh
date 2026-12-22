@@ -25,12 +25,13 @@ else
   echo "==> requirements unchanged"
 fi
 
-OVERRIDE="${EMS_ROOT}/data/override.yaml"
-SAMPLE="${EMS_ROOT}/config/override.sample.yaml"
+# data/override.yaml: the collector creates it at start from
+# config/override.sample.<site>.yaml when it is missing (override.py). The old
+# copy from config/override.sample.yaml failed (no such file) and stopped this
+# script before the restart.
 mkdir -p "${EMS_ROOT}/data"
-if [[ ! -f "${OVERRIDE}" ]]; then
-  echo "==> Creating override file from template"
-  cp "${SAMPLE}" "${OVERRIDE}"
+if [[ ! -f "${EMS_ROOT}/data/override.yaml" ]]; then
+  echo "==> data/override.yaml absent: the collector creates it from its site template"
 fi
 
 echo "==> Restarting ${SERVICE_NAME}"

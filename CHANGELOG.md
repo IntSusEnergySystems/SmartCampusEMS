@@ -18,10 +18,60 @@ migrations, edge restart, bridge update, web change, site changes required.
   `test.sh`.
 - ROADMAP.md: the plan up to the cut-over and the refactoring releases,
   corrected after an independent review against both repositories.
+- `tools/web_snapshot.py pair <A> <B> <out>`: strict side-by-side comparison
+  of two servers on the same data (staging, B8): identical bodies after
+  masking the clock fields, 3 rounds against readings that land between two
+  requests, the differing bodies kept. New probes in the URL list: login
+  variants (`status401`), source and host files that must never be served
+  (`denied`: 403 or 404), `action=stats` and `action=ocpp_series`.
+- CI parity test (T-WEB-6): the import's web code against this checkout in
+  smartcampus's production layout (T-WEB-5: `EMS/core`, the symlinks, the
+  example host adapter found by its default path), both on stubs of the
+  smartcampus files (`tests/web/make_docroots.sh`, `tests/web/sc_stub/`).
+- Tests for the snapshot tool and the port tool.
 
 ### Changed
 - `.gitignore`: test files in sub-folders of `tests/` are no longer ignored;
   `snap/` (web snapshots) is ignored.
+- **Collector (edge):** `override.py` and `setpoint_hold.py` no longer use
+  `0.0` as "never read" for their monotonic timers (`62a1f74`). On a Pi booted
+  less than 30 s before the collector started, `override.yaml` was not read and
+  newly activated set-point holds were not refreshed until 30 s of uptime;
+  they now apply at once. No other behaviour change.
+- `deploy/update.sh` (Pi): no longer copies `config/override.sample.yaml`,
+  which does not exist, when `data/override.yaml` is absent (the script
+  stopped before the restart); the collector creates that file itself.
+- `deploy/check_dry_run.py`: reads the push format of rsync (`<f…`; it parsed
+  the receive format and refused every real change), requires the end line of
+  `push_pi.sh --dry-run` (an empty or cut output passed before), and has two
+  modes: `parity` (only `--expect` paths, the new deploy scripts and `.md`
+  files may change) and `deploy` (only protected deletions are refused).
+- `deploy/push_pi.sh`: a real push first checks its own dry run (`deploy`
+  mode) and copies nothing if it is refused; a dry run that fails says so.
+- `sql/mysql/apply.sh`: refuses a missing stamp directory instead of treating
+  every migration as new, and a missing or unreadable migrations directory;
+  warns when there is no `*.sql` file.
+- `tools/port_upstream.py`: handles binary files, deletions, renames, merge
+  commits, non-UTF-8 content and hostile git settings; refuses edits of
+  applied migrations; flags new upstream files next to imported ones; one
+  line per file with a fixed prefix, a summary, `--dry-run`.
+- PHP tests: T-HOST fails without PHP and checks every require/include, every
+  `sc_*` call and smartcampus constant; T-WEB-1 checks content (no
+  `ok: false`, no `no_db`); the planned goldens are dropped (time-relative
+  fixtures); CI lints `examples/` and `tests/web/` too.
+
+### Fixed
+- `tools/web_snapshot.py compare` dropped the login check of a URL listed
+  twice (`status401` and `exact`): records are now keyed by mode and path.
 
 ### Production impact
-None: nothing is deployed from this repository yet.
+None yet: nothing is deployed from this repository. At the cut-over (1.0.0):
+- DB migrations: none.
+- Edge: three runtime files differ from smartcampus `main`
+  (`src/smartcampus_ems/override.py`, `src/smartcampus_ems/setpoint_hold.py`,
+  `deploy/update.sh`): the timer fix above reaches a Pi when it is deployed
+  (restart of `smartcampus-ems`, ~10 s).
+- Bridge: identical, no restart.
+- Web: files served from the submodule through symlinks, same URLs and
+  responses (T-WEB-6, staging `pair`).
+- Site changes required: smartcampus branch `ems-split`.

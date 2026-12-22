@@ -82,4 +82,45 @@ if grep -qE '(^| )-p' "$FAKE_MYSQL_LOG"; then
   exit 1
 fi
 
+# 6. A missing stamp directory is an error (a typo must not re-apply everything)
+: > "$FAKE_MYSQL_LOG"
+for mode in --dry-run ""; do
+  set +e
+  "$APPLY" --dir "$TMP/mig" --stamps "$TMP/no-such-stamps" --defaults-file "$TMP/my.cnf" --database testdb $mode >/dev/null 2>&1
+  rc=$?
+  set -e
+  [ "$rc" -eq 1 ] || { echo "FAIL: missing stamp dir ($mode) gave exit $rc"; exit 1; }
+  [ ! -e "$TMP/no-such-stamps" ] || { echo "FAIL: stamp dir was created"; exit 1; }
+done
+[ ! -s "$FAKE_MYSQL_LOG" ] || { echo "FAIL: mysql called with a missing stamp dir"; exit 1; }
+
+# 7. A missing or unreadable migrations directory is an error
+set +e
+"$APPLY" --dir "$TMP/no-such-mig" --stamps "$TMP/stamps" --defaults-file "$TMP/my.cnf" --database testdb >/dev/null 2>&1
+rc=$?
+set -e
+[ "$rc" -eq 1 ] || { echo "FAIL: missing migrations dir gave exit $rc"; exit 1; }
+if [ "$(id -u)" -ne 0 ]; then
+  mkdir -p "$TMP/locked"; chmod 000 "$TMP/locked"
+  set +e
+  "$APPLY" --dir "$TMP/locked" --stamps "$TMP/stamps" --defaults-file "$TMP/my.cnf" --database testdb >/dev/null 2>&1
+  rc=$?
+  set -e
+  chmod 700 "$TMP/locked"
+  [ "$rc" -eq 1 ] || { echo "FAIL: unreadable migrations dir gave exit $rc"; exit 1; }
+fi
+
+# 8. An empty migrations directory: no output, a warning, exit 0
+mkdir -p "$TMP/empty"
+out="$("$APPLY" --dir "$TMP/empty" --stamps "$TMP/stamps" --defaults-file "$TMP/my.cnf" --database testdb 2>"$TMP/err")"
+[ -z "$out" ] || { echo "FAIL: output for an empty dir: $out"; exit 1; }
+grep -q "warning: no \*.sql file" "$TMP/err" || { echo "FAIL: no warning for an empty dir"; exit 1; }
+
+# 9. A symlinked migration is applied like a file
+mkdir -p "$TMP/linked" "$TMP/stamps2"
+printf 'SELECT 9;\n' > "$TMP/real_009.sql"
+ln -s "$TMP/real_009.sql" "$TMP/linked/009_link.sql"
+out="$("$APPLY" --dir "$TMP/linked" --stamps "$TMP/stamps2" --defaults-file "$TMP/my.cnf" --database testdb)"
+[ "$out" = $'applying: 009_link.sql\napplied: 009_link.sql' ] || { echo "FAIL: symlinked migration: $out"; exit 1; }
+
 echo "T-APPLY OK"

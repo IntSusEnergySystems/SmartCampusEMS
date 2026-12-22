@@ -44,11 +44,25 @@ if [ -z "$mig_dir" ] || [ -z "$stamp_dir" ] || [ -z "$defaults_file" ] || [ -z "
   exit 1
 fi
 
-[ -d "$mig_dir" ] || { echo "migrations directory not found: $mig_dir" >&2; exit 1; }
+[ -d "$mig_dir" ] && [ -r "$mig_dir" ] && [ -x "$mig_dir" ] \
+  || { echo "migrations directory not found or not readable: $mig_dir" >&2; exit 1; }
 [ -f "$defaults_file" ] || { echo "defaults file not found: $defaults_file" >&2; exit 1; }
+# The stamp directory must exist: a mistyped path would otherwise make every
+# migration look new (dry run) or be applied again (real run). Create it by
+# hand for a new installation.
+[ -d "$stamp_dir" ] || { echo "stamp directory not found: $stamp_dir (create it for a new installation)" >&2; exit 1; }
+if [ "$dry_run" -eq 0 ] && [ ! -w "$stamp_dir" ]; then
+  echo "stamp directory not writable: $stamp_dir" >&2
+  exit 1
+fi
 
-if [ "$dry_run" -eq 0 ]; then
-  mkdir -p "$stamp_dir"
+# List the migrations first, so that a failing find stops the script
+# (inside a process substitution its failure would go unnoticed).
+listing="$(find "$mig_dir" -maxdepth 1 \( -type f -o -type l \) -name '*.sql' -printf '%f\n')" \
+  || { echo "cannot list $mig_dir" >&2; exit 1; }
+listing="$(printf '%s\n' "$listing" | LC_ALL=C sort)"
+if [ -z "$listing" ]; then
+  echo "warning: no *.sql file in $mig_dir" >&2
 fi
 
 would_apply=0
@@ -73,7 +87,7 @@ while IFS= read -r base; do
     : > "$stamp_file"
     echo "applied: ${base}"
   fi
-done < <(find "$mig_dir" -maxdepth 1 -type f -name '*.sql' -printf '%f\n' | LC_ALL=C sort)
+done <<< "$listing"
 
 if [ "$dry_run" -eq 1 ] && [ "$would_apply" -eq 1 ]; then
   exit 2

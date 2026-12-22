@@ -5,6 +5,31 @@
 # mode       path
 status401    /controlb49/api.php?action=devices
 status401    /controlb52/api.php?action=devices
+# Login variants: the auth rule of the root .htaccess matches the request path
+# (<If "%{REQUEST_URI} =~ m#^/control(b49|b52)?/#">); Apache normalises the
+# path first, so all of these must still ask for a login.
+status401    /controlb49/
+status401    /controlb52/overview.html
+status401    /controlb49/overview-api.php?action=state
+status401    /controlb52/script-api.php?action=state
+status401    /control/api.php?action=devices
+status401    //controlb49/api.php?action=devices
+status401    /controlb49//api.php?action=devices
+status401    /controlb49/./api.php?action=devices
+status401    /%63ontrolb49/api.php?action=devices
+status401    /controlb%35%32/api.php?action=devices
+# Never served (403 or 404): the submodule and the host adapter live inside
+# the docroot. The control code must not be reachable through its real path,
+# which the auth rule above does not cover.
+denied       /EMS/core/web/control/api.php?action=devices
+denied       /EMS/core/web/control/overview-api.php?action=state
+denied       /EMS/core/web/api/monitoring.php?action=devices&site=b49
+denied       /EMS/core/web/includes/db.php
+denied       /EMS/core/web/includes/host.php
+denied       /EMS/core/README.md
+denied       /EMS/ems_host.php
+denied       /EMS/ems_host_ocpp.php
+denied       /includes/ems_devices.php
 
 # static pages and assets
 exact        /controlb49/
@@ -51,3 +76,7 @@ shape        /api/monitoring.php?action=latest&site=b49
 shape        /api/monitoring.php?action=latest&site=b52
 shape        /api/monitoring.php?action=series&device=sma_b49&channels=ac_power&range=day
 shape        /api/monitoring.php?action=ocpp_latest&site=b52
+shape        /api/monitoring.php?action=ocpp_series&device=autel_b52_01&channels=power_active&range=day&maxpoints=500
+# `stats` computes up to 3 missing days into ems_daily_stats, exactly as the
+# monitoring page does when someone opens it.
+shape        /api/monitoring.php?action=stats&device=sigen_b52_stack&days=30

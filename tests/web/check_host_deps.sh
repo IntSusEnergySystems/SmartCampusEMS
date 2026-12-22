@@ -1,15 +1,50 @@
 #!/usr/bin/env bash
+# T-HOST: the EMS pages reach the host only through web/includes/host.php.
+#   1. every require/include in web/ is one of ALLOWED below (file: statement)
+#   2. the only sc_* functions called are the four of web/includes/db.php
+#   3. no smartcampus name: SC_* constants, ov_ocpp_* helpers
+# Comments are stripped with `php -w` first, so PHP is required.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-# 1. every require/include of web/ targets one of these files, inside web/
-got=$(grep -rhoE "(require|include)(_once)?[ (]+(__DIR__|dirname\(__DIR__\))[^;]*" web --include='*.php' \
-      | grep -oE "'[^']+'" | LC_ALL=C sort -u | tr '\n' ' ')
-want="'/../includes/db.php' '/../includes/ems_devices.php' '/../includes/ems_stats.php' '/db.php' '/host.php' '/includes/ems_stats.php' "
-[ "$got" = "$want" ] || { echo "T-HOST: unexpected require targets: $got"; exit 1; }
-# 2. no call to a smartcampus function; php -w strips comments first
-for f in $(find web -name '*.php'); do
-  if php -w "$f" | grep -qE "\b(sc_billing_config|sc_uliege_cost_ct|sc_dayahead_slots|sc_ocpp_[a-z_]+|ov_ocpp_[a-z0-9_]+)\s*\("; then
-    echo "T-HOST: smartcampus function called in $f"; exit 1
-  fi
+command -v php >/dev/null || { echo "T-HOST: php not found" >&2; exit 1; }
+
+ALLOWED="web/api/monitoring.php: require_once __DIR__ . '/../includes/db.php';
+web/api/monitoring.php: require_once __DIR__ . '/../includes/ems_stats.php';
+web/bin/ems_stats.php: require_once dirname(__DIR__) . '/includes/ems_stats.php';
+web/control/api.php: require_once __DIR__ . '/../includes/ems_devices.php';
+web/control/overview-api.php: require_once __DIR__ . '/../includes/ems_devices.php';
+web/control/script-api.php: require_once __DIR__ . '/../includes/ems_devices.php';
+web/includes/db.php: require_once __DIR__ . '/host.php';
+web/includes/ems_devices.php: require_once __DIR__ . '/db.php';
+web/includes/ems_stats.php: require_once __DIR__ . '/db.php';
+web/includes/host.php: require \$file;"
+
+mapfile -t files < <(find web -name '*.php' | LC_ALL=C sort)
+[ "${#files[@]}" -gt 0 ] || { echo "T-HOST: no PHP file under web/"; exit 1; }
+
+fail=0
+got=""
+for f in "${files[@]}"; do
+  src="$(php -w "$f")"          # a file php cannot read stops the test (set -e)
+  while IFS= read -r stmt; do
+    [ -z "$stmt" ] || got+="${f}: $(printf '%s' "$stmt" | tr -s ' ')"$'\n'
+  done < <(printf '%s' "$src" | grep -oE "\b(require|include)(_once)?\b[^;]*;" || true)
+
+  bad="$(printf '%s' "$src" | grep -oE "\bsc_[a-z0-9_]+\s*\(" | sed -E 's/\s*\($//' \
+         | grep -vxE "sc_(config|realtime|db|json)" | LC_ALL=C sort -u | tr '\n' ' ' || true)"
+  [ -z "$bad" ] || { echo "T-HOST: ${f} calls smartcampus function(s): ${bad}"; fail=1; }
+
+  bad="$(printf '%s' "$src" | grep -oE "\bSC_[A-Z0-9_]+\b|\bov_ocpp_[a-z0-9_]+\b" | LC_ALL=C sort -u | tr '\n' ' ' || true)"
+  [ -z "$bad" ] || { echo "T-HOST: ${f} uses smartcampus name(s): ${bad}"; fail=1; }
 done
-echo "T-HOST OK"
+
+got="$(printf '%s' "$got" | LC_ALL=C sort)"
+want="$(printf '%s\n' "$ALLOWED" | LC_ALL=C sort)"
+if [ "$got" != "$want" ]; then
+  echo "T-HOST: require/include statements differ from the allowed list:"
+  diff <(printf '%s\n' "$want") <(printf '%s\n' "$got") | sed 's/^/  /' || true
+  fail=1
+fi
+
+[ "$fail" -eq 0 ] || exit 1
+echo "T-HOST OK (${#files[@]} files)"
