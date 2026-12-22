@@ -76,6 +76,7 @@ class EmsBridge:
         self._poll_interval = float(cfg.get("bridge", {}).get("poll_interval_sec", 3))
         self._batch_size = int(cfg.get("bridge", {}).get("batch_size", 100))
         self._batch_flush_sec = float(cfg.get("bridge", {}).get("batch_flush_sec", 2))
+        self._command_max_age_s = float(cfg.get("bridge", {}).get("command_max_age_s", 600))
         self._alerts_table_missing = False
         self._setpoint_table_missing = False
         self._manual_prefix = "manual:"
@@ -392,8 +393,13 @@ class EmsBridge:
             LOG.error("Failed to update command %s: %s", cmd_id, exc)
 
     def _publish_pending_commands(self) -> None:
+        # The age counts from the due time of a scheduled command, and never
+        # from before the command was queued.
         sql_select = """
-            SELECT id, site, device, command, params
+            SELECT id, site, device, command, params,
+                   TIMESTAMPDIFF(SECOND,
+                                 GREATEST(created_at, COALESCE(execute_at, created_at)),
+                                 UTC_TIMESTAMP()) AS overdue_s
             FROM ems_commands
             WHERE status = 'pending'
               AND (execute_at IS NULL OR execute_at <= UTC_TIMESTAMP())
@@ -422,6 +428,14 @@ class EmsBridge:
         for row in pending:
             cmd_id = row["id"]
             site = row["site"]
+            if row["overdue_s"] > self._command_max_age_s:
+                self._refuse_stale(conn, row)
+                continue
+            if not self.client.is_connected():
+                # Leave it pending: paho keeps a publish made while disconnected
+                # and would send it at the next connection, however late, once
+                # per poll.
+                continue
             params = row["params"]
             if isinstance(params, str):
                 try:
@@ -459,6 +473,23 @@ class EmsBridge:
                 LOG.info("Published command %s to %s", cmd_id, topic)
             except pymysql.Error as exc:
                 LOG.error("Failed to mark command %s as sent: %s", cmd_id, exc)
+
+    def _refuse_stale(self, conn, row) -> None:
+        """Close a command the bridge could not send in time (it, the broker or
+        MySQL was down): nobody expects it to act any more."""
+        sql = """
+            UPDATE ems_commands
+            SET status = 'failed', result = %s, done_at = %s
+            WHERE id = %s AND status = 'pending'
+        """
+        try:
+            with conn.cursor() as cur:
+                cur.execute(sql, ("stale", datetime.utcnow(), row["id"]))
+            conn.commit()
+            LOG.warning("Command %s (%s/%s %s) refused: stale, %d s overdue", row["id"],
+                        row["site"], row["device"], row["command"], row["overdue_s"])
+        except pymysql.Error as exc:
+            LOG.error("Failed to refuse stale command %s: %s", row["id"], exc)
 
     def _poll_loop(self) -> None:
         while not self._stop.is_set():

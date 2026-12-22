@@ -1,10 +1,8 @@
 # Allowlist for tools/check_public.py --strict (ROADMAP.md, step B1).
 # Format: <path>:<text-fragment>
 # Lines matching a path and containing the fragment are allowed as WARN.
-# Only reference copies of site files (config/) belong here, plus server/rollup.py
-# until the next bridge release (its deployed copy is compared by checksum).
+# Only reference copies of site files (config/) belong here.
 
 config/devices.b49.yaml:# B49 domestic lab — direct Modbus on 10.0.0.0/24 (Rlabo Pi).
 config/devices.b52.yaml:# here. Was a hand edit on Luhan until 2026-10-20 (docs/realtime.md §6).
 config/override.sample.b52.yaml:SC_PI=luhan-root python3 EMS/scripts/sc.py
-server/rollup.py:checkout at /home/sylvain/scripts/smartcampus-ems):

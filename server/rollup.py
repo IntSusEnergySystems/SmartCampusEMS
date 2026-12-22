@@ -9,8 +9,7 @@ The website reads these tiers for medium/long ranges so charts stay fast and
 constant-time as the raw table grows (see docs/monitoring_data_strategy.md).
 Raw `ems_readings` is never modified or purged by this tool.
 
-Usage (run from the same directory as config.yaml, i.e. the bridge's manual
-checkout at /home/sylvain/scripts/smartcampus-ems):
+Usage (run from the bridge directory, the one that holds config.yaml):
 
   rollup.py --backfill              # one-time, over all existing raw history
   rollup.py --incremental           # cron: re-aggregate the last ~2 h (idempotent)

@@ -26,3 +26,5 @@ bridge:
   poll_interval_sec: 3
   batch_size: 100
   batch_flush_sec: 2
+  # A command more overdue than this is refused (failed, result "stale"), not sent.
+  command_max_age_s: 600

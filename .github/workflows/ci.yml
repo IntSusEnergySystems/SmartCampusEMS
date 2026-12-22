@@ -58,6 +58,16 @@ jobs:
           MYSQL_PASS: ci-test-password
           MYSQL_DB: smartcampus
         run: bash sql/mysql/ci_schema_check.sh
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r server/requirements.txt
+      - name: Bridge pending-command query on MySQL (T-STALE)
+        env:
+          EMS_TEST_MYSQL_HOST: 127.0.0.1
+          EMS_TEST_MYSQL_USER: root
+          EMS_TEST_MYSQL_PASS: ci-test-password
+          EMS_TEST_MYSQL_DB: smartcampus
+        run: python -m unittest tests.test_bridge_sql -v
   php-api:
     runs-on: ubuntu-24.04
     services:

@@ -242,6 +242,7 @@ PY'
 | Bridge not starting | `config.yaml` credentials, `journalctl -u smartcampus-ems-bridge` |
 | No readings | Pi publishing to `smartcampus/b49/telemetry`? Bridge subscribed? |
 | Command stuck `pending` | Bridge running? MQTT connected? |
+| Command `failed` with result `stale` | Not sent within `bridge.command_max_age_s` (default 600 s) of its due time, after an outage; queue it again if still wanted |
 | Command stuck `sent` | Pi received command? Check Pi logs / feedback topic |
 
 Local MQTT test (on server, bridge user):

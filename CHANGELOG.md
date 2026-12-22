@@ -13,6 +13,10 @@ migrations, edge restart, bridge update, web change, site changes required.
   driver contract for every registered type (T-DRV).
 
 ### Changed
+- **Bridge, behaviour change (D9):** a pending command more than
+  `bridge.command_max_age_s` (default 600 s) overdue is no longer sent; it is
+  closed as `failed` with result `stale`. A scheduled command counts from its
+  due time. This includes scheduled stops.
 - Drivers register themselves with `@register("<type>")`; same 7 types.
 - `scripts/sc.py` and `deploy/sync_pi.sh` no longer default to the B49 Pi: they
   stop with a message when `SC_PI` is not set.
@@ -21,14 +25,19 @@ migrations, edge restart, bridge update, web change, site changes required.
   to run the bridge as root.
 
 ### Fixed
+- Bridge: during a broker outage a pending command was queued again at every
+  poll (3 s) and all copies were sent at reconnection; it now stays pending and
+  is sent once.
 - `server/install_bridge.sh` stopped at step 3 on a new installation: it
   compiled `ems_command.py`, which is not in this repository.
 - `scripts/sc.py`: a bad `%` in a help text crashed every command on Python
   3.14, and `sc.py limit --help` on older versions.
 
 ### Production impact
-- DB migrations: none. Bridge: `bridge.py` and `rollup.py` unchanged, no
-  restart. Web: none.
+- DB migrations: none. Web: none.
+- Bridge: `bridge.py` changed, restart as root needed; `rollup.py`: comment
+  only. Until both are deployed, `push_server.sh --check` reports a difference.
+  `config.yaml` needs no change (default 600 s).
 - Edge: no behaviour change; restart only when the Pis are next deployed.
 - Site changes required: none. Operators must set `SC_PI` to use `sc.py`.
 

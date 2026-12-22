@@ -447,8 +447,9 @@ if the callback is reverted. `ems_commands` rows stay as audit history.
 | Scheduled command never dispatched | check `ems_commands.execute_at` is stored UTC (the web API converts from Brussels local); bridge clock (`timedatectl`) |
 | «Annuler» refuses (409) | the row already left the queue (`sent`) or was executed/cancelled |
 | `target_soc` never clears | device telemetry has no value for the `soc.channel` of that **control's** item (check *Mesures en direct*); the stop condition needs a live SoC reading |
+| `failed`, result `stale` | the bridge could not send it within `command_max_age_s` (default 10 min) of its due time: bridge, broker or MySQL was down. Never sent; queue it again if still wanted. **This includes scheduled stops**: after an outage, check the active setpoint |
 | Command stuck `sent` | Pi offline / collector not running (commands are **not** queued across Pi downtime — deliberate: a stale control command applying hours later would be unsafe). Check Pi: `systemctl status smartcampus-ems`, `journalctl -u smartcampus-ems -n 50` |
-| `failed` | rejected by the Pi: unknown device / unknown or ambiguous control / unsupported mode / invalid value — `result` column says which |
+| `failed`, other result | rejected by the Pi: unknown device / unknown or ambiguous control / unsupported mode / invalid value — `result` column says which |
 | Applied but power doesn't follow | Eniris still controls the device, or (Ambibox) manual charge in sid-os; (Sigen `ev`) firmware < V2.9 ignores the 41002/41004 limits — see `docs/B49_sigen_modbus.md`; see `EMS/server/README.md` |
 | «Override actif» shows stale data | `ems_setpoint` mirror — check bridge restarted with the new `bridge.py` (root finalize script), migration 016 applied |
 | SMA battery consigne vanished when a PV limit was applied | expected — the two controls are hardware-exclusive (shared WMod register); the pill shows *« relâché »* |

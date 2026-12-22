@@ -1706,8 +1706,8 @@ production-impact block, deployed by moving the pin (§ 11).
 
 ### R0 — the rest of the safety net (PATCH; no production impact)
 
-*Status 2026-12-22:* steps 1–4 and 6 done on `main`, not released. 242 tests
-pass; CI green on Python 3.11–3.14, web, public, mysql and php-api (`bc68b5d`).
+*Status 2026-12-22:* steps 1–6 done on `main`, not released. Steps 1–4 and 6:
+242 tests pass; CI green on Python 3.11–3.14, web, public, mysql and php-api (`bc68b5d`).
 The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
 `scripts/sc.py`, older than R0 and found by the new `--help` test; fixed.
 - **1–2:** 9 fixtures for the 6 drivers in use, captured read-only on both Pis.
@@ -1716,11 +1716,17 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
   charging and, if possible, discharging. `eniris_api` (cloud, not in use) has
   no fixture.
 - **3–4:** contract test first, then the `@register` decorator; same 7 types.
-- **6:** no server or Pi name left in code, except one comment in
-  `server/rollup.py`: its deployed copy is compared by checksum (T-DEP-3), so
-  it changes with the next bridge release (step 5). Three comments in the
-  reference copies under `config/` also stay allowlisted.
-- **5:** not started, waits for decision D9.
+- **6:** no server or Pi name left in code (the last one, a comment in
+  `server/rollup.py`, went with step 5). Three comments in the reference copies
+  under `config/` stay allowlisted.
+- **5:** done on `main` 2026-12-22, not released or deployed (decision D9).
+  The bridge also stops publishing while the broker is disconnected: paho kept
+  each attempt queued (one per 3 s poll) and sent them all at reconnection, so
+  the age check alone would not have been enough. Tests written first (5 failed
+  before the change); 248 tests pass, plus `tests/test_bridge_sql.py` on a real
+  MySQL (CI: mysql job). Limits: a scheduled *stop* is refused like any other
+  command; a connection lost but not yet noticed can still delay a command
+  already marked `sent`. The optional persistent MQTT session is not done.
 
 1. **Register capture tool** `tools/capture_registers.py`: wraps the driver's
    Modbus calls (`smartcampus_ems.modbus.read_holding`, `read_input`, and the
@@ -2070,5 +2076,5 @@ Status as of 2026-12-22. "Open" decisions are asked, never guessed (rule 8).
 | D6 | Keep the package name `smartcampus_ems` (recommended: no churn). **Decided:** keep (B2) | B2 |
 | D7 | Supported Python versions, after B2 step 1. **Decided:** 3.11–3.14 (B2) | B2 |
 | D8 | Branch protection on `main`, required CI, who reviews. **Open** (GitHub settings, owner) | B2 |
-| D9 | Bridge: refuse stale commands (recommended) and persistent MQTT session. **Open** | R0 |
+| D9 | Bridge: refuse stale commands (recommended) and persistent MQTT session. **Decided 2026-12-22:** refuse commands more than 10 minutes overdue. Persistent session (optional): **open** | R0 |
 | D10 | Bring both Pis to smartcampus `main` with the old tooling (B6a), before the freeze. **Decided 2026-12-22:** yes; the `*.bak-20261215` file on B52 may be deleted; the executor picks a quiet window and asks the owner's "go" that day | B6a |
