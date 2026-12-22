@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.1.0 — 2026-12-22
+
 ### Added
 - Characterisation tests of the collector (T-CHAR): 15 scenarios on a fake
   clock, compared with golden files recorded before the split.
@@ -21,7 +23,14 @@ migrations, edge restart, bridge update, web change, site changes required.
 - Edge: restart both collectors, in a quiet period. Log lines carry the new
   module names (`[smartcampus_ems.scheduler]`…): adapt any journal filter on
   `smartcampus_ems.collector`.
+- Pis still on 1.0.0 also get the 1.0.1 change to the drivers (`@register`, no
+  behaviour change).
 - Site changes required: none.
+- To deploy: pin `v1.1.0` in the site repository and run its strategy tests; dry
+  run; then one Pi at a time with `deploy/push_pi.sh` (restarts the collector).
+  After each: service active, no new error in the journal, fresh readings with
+  the usual number of channels, `override.yaml` unchanged.
+- Rollback: assemble and push the previous version the same way.
 
 ## 1.0.1 — 2026-12-22
 

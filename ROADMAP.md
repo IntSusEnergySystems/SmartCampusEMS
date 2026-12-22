@@ -1795,7 +1795,13 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
   path of the recording computer. Tracebacks are now masked; the corrected
   goldens match the collector before and after the split; CI green on all jobs
   (`849cabd`).
-- **To do:** release (MINOR, 1.1.0), then restart both collectors (owner's "go").
+- **Release 1.1.0:** prepared 2026-12-22, **not tagged or deployed**; each needs
+  the owner's "go"; steps in the CHANGELOG. Checks: 250 tests, MySQL test,
+  package install, T-SITE (116); both sites' real device files with the network
+  blocked, 1.0.0 against 1.1.0: identical output (B49 18 commands, B52 60).
+  Dry run on both Pis (read-only): the same 18 files on each, all expected (14
+  changed, 4 new), nothing under `config/`; both collectors active, 0 errors
+  since the cut-over.
 
 1. **Characterisation tests first**, `tests/test_collector_characterisation.py`:
    a fake site (a meter, a battery with controls, a `burst: true` device), a

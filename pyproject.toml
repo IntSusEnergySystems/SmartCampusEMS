@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "smartcampus-ems"
-version = "1.0.1"
+version = "1.1.0"
 description = "Energy management system of the Smart Campus V2G project"
 readme = "README.md"
 license = { text = "MIT" }
