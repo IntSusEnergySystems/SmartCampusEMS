@@ -1,0 +1,71 @@
+[0.0, "connect", "mqtt"]
+[0.0, "read", "bat"]
+[0.25, "read", "inv"]
+[0.5, "read", "duo"]
+[0.75, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:00Z", "setpoints": {}}]
+[0.75, "telemetry", {"site": "test", "ts": "2026-01-15T12:00:00Z", "readings": ["bat.power = 100.0 W", "bat.soc = 51.0 %", "inv.power = 100.0 W", "duo.power = 100.0 W"], "alerts": []}]
+[5, "command", {"id": 1, "device": "inv", "command": "charge", "params": {"value": 1000}}]
+[5, "feedback", {"id": 1, "ts": "2026-01-15T12:00:05Z", "status": "done", "result": "override patched: inv/battery charge 1000"}]
+[5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:05Z", "setpoints": {"inv": {"battery": {"command": "battery_charge", "params": {"power_w": 1000}, "control": "battery", "expires_at": "", "note": "charge 1000", "mode": "charge"}}}}]
+[5, "execute", "inv", "battery_charge", {"power_w": 1000}]
+[10, "command", {"id": 2, "device": "inv", "command": "limit", "params": {"value": 60}}]
+[10, "feedback", {"id": 2, "ts": "2026-01-15T12:00:10Z", "status": "done", "result": "override patched: inv/pv limit 60"}]
+[10, "execute", "inv", "restore", {"control": "battery"}]
+[10, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:10Z", "setpoints": {"inv": {"pv": {"command": "pv_limit", "params": {"percent": 60}, "control": "pv", "expires_at": "", "note": "limit 60", "mode": "limit"}}}}]
+[10, "execute", "inv", "pv_limit", {"percent": 60}]
+[15, "command", {"id": 3, "device": "duo", "command": "charge", "params": {"control": "ESS", "value": "2000"}}]
+[15, "feedback", {"id": 3, "ts": "2026-01-15T12:00:15Z", "status": "done", "result": "override patched: duo/ess charge 2000"}]
+[15, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:15Z", "setpoints": {"inv": {"pv": {"command": "pv_limit", "params": {"percent": 60}, "control": "pv", "expires_at": "", "note": "limit 60", "mode": "limit"}}, "duo": {"ess": {"command": "ess_charge", "params": {"power_w": 2000}, "control": "ess", "expires_at": "", "note": "charge 2000", "mode": "charge"}}}}]
+[15, "execute", "duo", "ess_charge", {"power_w": 2000}]
+[20, "command", {"id": 4, "device": "duo", "command": "charge", "params": {"control": "ev", "value": 0, "duration_s": 0}}]
+[20, "feedback", {"id": 4, "ts": "2026-01-15T12:00:20Z", "status": "done", "result": "override patched: duo/ev charge 0"}]
+[20, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:20Z", "setpoints": {"inv": {"pv": {"command": "pv_limit", "params": {"percent": 60}, "control": "pv", "expires_at": "", "note": "limit 60", "mode": "limit"}}, "duo": {"ess": {"command": "ess_charge", "params": {"power_w": 2000}, "control": "ess", "expires_at": "", "note": "charge 2000", "mode": "charge"}, "ev": {"command": "ev_charge", "params": {"power_w": 0}, "control": "ev", "expires_at": "", "note": "charge 0", "mode": "charge"}}}}]
+[20, "execute", "duo", "ev_charge", {"power_w": 0}]
+[25, "command", {"id": 5, "device": "duo", "command": "remote_ems", "params": {"note": "a \"quoted\": note xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"}}]
+[25, "feedback", {"id": 5, "ts": "2026-01-15T12:00:25Z", "status": "done", "result": "override patched: duo/ess remote_ems"}]
+[25, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:25Z", "setpoints": {"inv": {"pv": {"command": "pv_limit", "params": {"percent": 60}, "control": "pv", "expires_at": "", "note": "limit 60", "mode": "limit"}}, "duo": {"ess": {"command": "remote", "params": {}, "control": "ess", "expires_at": "", "note": "a 'quoted': note xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "mode": "remote_ems"}, "ev": {"command": "ev_charge", "params": {"power_w": 0}, "control": "ev", "expires_at": "", "note": "charge 0", "mode": "charge"}}}}]
+[25, "execute", "duo", "remote", {}]
+[30, "command", {"id": 6, "device": "inv", "command": " LIMIT ", "params": {"value": 50.9, "target_soc": ""}}]
+[30, "feedback", {"id": 6, "ts": "2026-01-15T12:00:30Z", "status": "done", "result": "override patched: inv/pv limit 50"}]
+[30, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:30Z", "setpoints": {"inv": {"pv": {"command": "pv_limit", "params": {"percent": 50}, "control": "pv", "expires_at": "", "note": "limit 50", "mode": "limit"}}, "duo": {"ess": {"command": "remote", "params": {}, "control": "ess", "expires_at": "", "note": "a 'quoted': note xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "mode": "remote_ems"}, "ev": {"command": "ev_charge", "params": {"power_w": 0}, "control": "ev", "expires_at": "", "note": "charge 0", "mode": "charge"}}}}]
+[30, "execute", "inv", "pv_limit", {"percent": 50}]
+[35, "command", {"id": 7, "device": "duo", "command": "none", "params": {"control": "ev"}}]
+[35, "feedback", {"id": 7, "ts": "2026-01-15T12:00:35Z", "status": "done", "result": "override patched: duo/ev none"}]
+[35, "execute", "duo", "restore", {"control": "ev"}]
+[35, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:35Z", "setpoints": {"inv": {"pv": {"command": "pv_limit", "params": {"percent": 50}, "control": "pv", "expires_at": "", "note": "limit 50", "mode": "limit"}}, "duo": {"ess": {"command": "remote", "params": {}, "control": "ess", "expires_at": "", "note": "a 'quoted': note xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "mode": "remote_ems"}}}}]
+[40, "command", {"id": 8, "device": "bat", "command": "none", "params": {}}]
+[40, "feedback", {"id": 8, "ts": "2026-01-15T12:00:40Z", "status": "done", "result": "override patched: bat/battery none"}]
+[55.0, "execute", "duo", "remote", {}]
+[60.0, "read", "bat"]
+[60.25, "read", "inv"]
+[60.5, "read", "duo"]
+[60.75, "execute", "inv", "pv_limit", {"percent": 50}]
+[60.75, "telemetry", {"site": "test", "ts": "2026-01-15T12:01:00Z", "readings": ["bat.power = 200.0 W", "bat.soc = 52.0 %", "inv.power = 200.0 W", "duo.power = 200.0 W"], "alerts": []}]
+[85.0, "execute", "duo", "remote", {}]
+[90.75, "execute", "inv", "pv_limit", {"percent": 50}]
+[110, "disconnect", "mqtt"]
+--- override.yaml
+bat:
+  battery:
+    mode: none
+    expires_at:
+    note: "none"
+inv:
+  battery:
+    mode: none
+    expires_at:
+    note: "relâché (contrôles exclusifs)"
+  pv:
+    mode: limit
+    value: 50
+    expires_at:
+    note: "limit 50"
+duo:
+  ess:
+    mode: remote_ems
+    expires_at:
+    note: "a 'quoted': note xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+  ev:
+    mode: none
+    expires_at:
+    note: "none"

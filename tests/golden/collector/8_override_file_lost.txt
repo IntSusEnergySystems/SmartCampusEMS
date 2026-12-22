@@ -1,0 +1,10 @@
+[0.0, "connect", "mqtt"]
+[0.0, "read", "bat"]
+[0.25, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:00Z", "setpoints": {}}]
+[0.25, "telemetry", {"site": "test", "ts": "2026-01-15T12:00:00Z", "readings": ["bat.power = 100.0 W", "bat.soc = 51.0 %"], "alerts": []}]
+[10, "command", {"id": 1, "device": "bat", "command": "charge", "params": {"value": 1000}}]
+[10, "error", "Override patch failed on bat"]
+[10, "feedback", {"id": 1, "ts": "2026-01-15T12:00:10Z", "status": "failed", "result": "override patch failed: override template not found (<root>/config/override.sample.test.yaml)"}]
+[55, "disconnect", "mqtt"]
+--- override.yaml
+(no file)

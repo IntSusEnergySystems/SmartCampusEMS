@@ -1,0 +1,31 @@
+[0.0, "connect", "mqtt"]
+[0.0, "read", "meter"]
+[0.25, "read", "bat"]
+[0.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:00Z", "setpoints": {}}]
+[0.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:00:00Z", "readings": ["meter.power = 100.0 W", "bat.power = 100.0 W", "bat.soc = 51.0 %"], "alerts": [{"id": "reach", "status": "ok", "severity": "warning", "message": "0/2: ", "detail": {"check": "reachability", "total": 2, "ok": 2, "unreachable": []}}]}]
+[30, "plan", "broken", ["meter"]]
+[60.0, "read", "meter"]
+[60.25, "error", "Unexpected error reading meter"]
+[60.25, "read", "bat"]
+[60.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:01:00Z", "readings": ["bat.power = 200.0 W", "bat.soc = 52.0 %"], "alerts": [{"id": "reach", "status": "active", "severity": "warning", "message": "1/2: METER", "detail": {"check": "reachability", "total": 2, "ok": 1, "unreachable": ["meter"]}}]}]
+[120.0, "read", "meter"]
+[120.25, "error", "Unexpected error reading meter"]
+[120.25, "read", "bat"]
+[120.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:02:00Z", "readings": ["bat.power = 300.0 W", "bat.soc = 53.0 %"], "alerts": [{"id": "reach", "status": "active", "severity": "warning", "message": "1/2: METER", "detail": {"check": "reachability", "total": 2, "ok": 1, "unreachable": ["meter"]}}]}]
+[150, "plan", "broken", []]
+[180.0, "read", "meter"]
+[180.25, "read", "bat"]
+[180.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:03:00Z", "readings": ["meter.power = 400.0 W", "bat.power = 400.0 W", "bat.soc = 54.0 %"], "alerts": [{"id": "reach", "status": "ok", "severity": "warning", "message": "0/2: ", "detail": {"check": "reachability", "total": 2, "ok": 2, "unreachable": []}}]}]
+[240.0, "read", "meter"]
+[240.25, "read", "bat"]
+[240.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:04:00Z", "readings": ["meter.power = 500.0 W", "bat.power = 500.0 W", "bat.soc = 55.0 %"], "alerts": [{"id": "reach", "status": "ok", "severity": "warning", "message": "0/2: ", "detail": {"check": "reachability", "total": 2, "ok": 2, "unreachable": []}}]}]
+[290, "disconnect", "mqtt"]
+--- override.yaml
+meter:
+  mode: none
+  expires_at:
+  note: ""
+bat:
+  mode: none
+  expires_at:
+  note: ""

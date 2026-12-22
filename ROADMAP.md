@@ -1777,6 +1777,14 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
 
 ### R1 — split the collector (MINOR; edge restart; no DB)
 
+*Status 2026-12-22:*
+- **1:** done. `tests/test_collector_characterisation.py` plays 15 scenarios
+  through the real `run()` loop on a fake clock (the 7 below, plus refused and
+  accepted commands, `_ems` verbs, a lost override file, SSH fallback, silent
+  devices with a MAC); 15 golden files recorded from the unsplit collector
+  (90 % of `collector.py` covered; 12 of 12 deliberate faults caught; same
+  output in 3 time zones).
+
 1. **Characterisation tests first**, `tests/test_collector_characterisation.py`:
    a fake site (a meter, a battery with controls, a `burst: true` device), a
    fake transport recording every publish (telemetry, feedback, setpoint

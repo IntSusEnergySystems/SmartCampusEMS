@@ -1,0 +1,25 @@
+[0.0, "connect", "mqtt"]
+[0.0, "connect", "ssh"]
+[0.0, "read", "meter"]
+[0.25, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:00Z", "setpoints": {}}]
+[0.25, "telemetry", {"site": "test", "ts": "2026-01-15T12:00:00Z", "readings": ["meter.power = 100.0 W"], "alerts": []}]
+[30, "plan", "online", false]
+[60.0, "read", "meter"]
+[60.25, "telemetry REFUSED", {"site": "test", "ts": "2026-01-15T12:01:00Z", "readings": ["meter.power = 200.0 W"], "alerts": []}]
+[60.25, "warning", "Telemetry spooled (1 pending)"]
+[90, "plan", "ssh_online", true]
+[120.0, "read", "meter"]
+[120.25, "telemetry REFUSED", {"site": "test", "ts": "2026-01-15T12:02:00Z", "readings": ["meter.power = 300.0 W"], "alerts": []}]
+[120.25, "telemetry by ssh", {"site": "test", "ts": "2026-01-15T12:02:00Z", "readings": ["meter.power = 300.0 W"], "alerts": []}]
+[120.25, "telemetry REFUSED", {"site": "test", "ts": "2026-01-15T12:01:00Z", "readings": ["meter.power = 200.0 W"], "alerts": []}]
+[120.25, "telemetry by ssh", {"site": "test", "ts": "2026-01-15T12:01:00Z", "readings": ["meter.power = 200.0 W"], "alerts": []}]
+[180.0, "read", "meter"]
+[180.25, "telemetry REFUSED", {"site": "test", "ts": "2026-01-15T12:03:00Z", "readings": ["meter.power = 400.0 W"], "alerts": []}]
+[180.25, "telemetry by ssh", {"site": "test", "ts": "2026-01-15T12:03:00Z", "readings": ["meter.power = 400.0 W"], "alerts": []}]
+[200, "disconnect", "mqtt"]
+[200, "disconnect", "ssh"]
+--- override.yaml
+meter:
+  mode: none
+  expires_at:
+  note: ""

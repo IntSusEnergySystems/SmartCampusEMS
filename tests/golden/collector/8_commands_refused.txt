@@ -1,0 +1,64 @@
+[0.0, "connect", "mqtt"]
+[0.0, "read", "meter"]
+[0.25, "read", "bat"]
+[0.5, "read", "inv"]
+[0.75, "read", "duo"]
+[1.0, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:01Z", "setpoints": {}}]
+[1.0, "telemetry", {"site": "test", "ts": "2026-01-15T12:00:01Z", "readings": ["meter.power = 100.0 W", "bat.power = 100.0 W", "bat.soc = 51.0 %", "inv.power = 100.0 W", "duo.power = 100.0 W"], "alerts": []}]
+[5.0, "command", {"id": 1, "device": "nobody", "command": "charge", "params": {}}]
+[5.0, "warning", "Command rejected: unknown device 'nobody'"]
+[5.0, "feedback", {"id": 1, "ts": "2026-01-15T12:00:05Z", "status": "failed", "result": "unknown device 'nobody'"}]
+[8.0, "command", {"id": 2, "device": "meter", "command": "charge", "params": {}}]
+[8.0, "feedback", {"id": 2, "ts": "2026-01-15T12:00:08Z", "status": "failed", "result": "device 'meter' is read-only"}]
+[11.0, "command", {"id": 3, "device": "bat", "command": "fly", "params": {}}]
+[11.0, "warning", "Command rejected on bat/battery: unsupported mode 'fly'"]
+[11.0, "feedback", {"id": 3, "ts": "2026-01-15T12:00:11Z", "status": "failed", "result": "control 'battery' of 'bat' does not support mode 'fly'"}]
+[14.0, "command", {"id": 4, "device": "bat", "command": "charge", "params": {"control": "pv", "value": 1}}]
+[14.0, "feedback", {"id": 4, "ts": "2026-01-15T12:00:14Z", "status": "failed", "result": "device 'bat' has no control 'pv' (known: ['battery'])"}]
+[17.0, "command", {"id": 5, "device": "bat", "command": "charge", "params": {}}]
+[17.0, "feedback", {"id": 5, "ts": "2026-01-15T12:00:17Z", "status": "failed", "result": "mode 'charge' requires an integer value"}]
+[20.0, "command", {"id": 6, "device": "bat", "command": "charge", "params": {"value": "many"}}]
+[20.0, "feedback", {"id": 6, "ts": "2026-01-15T12:00:20Z", "status": "failed", "result": "mode 'charge' requires an integer value"}]
+[23.0, "command", {"id": 7, "device": "bat", "command": "charge", "params": {"value": -1}}]
+[23.0, "feedback", {"id": 7, "ts": "2026-01-15T12:00:23Z", "status": "failed", "result": "value must be >= 0"}]
+[26.0, "command", {"id": 8, "device": "bat", "command": "charge", "params": {"value": 1, "target_soc": "x"}}]
+[26.0, "feedback", {"id": 8, "ts": "2026-01-15T12:00:26Z", "status": "failed", "result": "target_soc must be an integer (%)"}]
+[29.0, "command", {"id": 9, "device": "bat", "command": "charge", "params": {"value": 1, "target_soc": 101}}]
+[29.0, "feedback", {"id": 9, "ts": "2026-01-15T12:00:29Z", "status": "failed", "result": "target_soc must be 0..100 %"}]
+[32.0, "command", {"id": 10, "device": "bat", "command": "charge", "params": {"value": 1, "duration_s": "x"}}]
+[32.0, "feedback", {"id": 10, "ts": "2026-01-15T12:00:32Z", "status": "failed", "result": "duration_s must be an integer (seconds)"}]
+[35.0, "command", {"id": 11, "device": "duo", "command": "charge", "params": {"value": 1}}]
+[35.0, "feedback", {"id": 11, "ts": "2026-01-15T12:00:35Z", "status": "failed", "result": "mode 'charge' is ambiguous on 'duo' (controls: ['ess', 'ev']) — specify one via params.control"}]
+[38.0, "command", {"id": 12, "device": "duo", "command": "fly", "params": {}}]
+[38.0, "feedback", {"id": 12, "ts": "2026-01-15T12:00:38Z", "status": "failed", "result": "device 'duo' does not support mode 'fly'"}]
+[41.0, "command", {"id": 13, "device": "duo", "command": "none", "params": {}}]
+[41.0, "feedback", {"id": 13, "ts": "2026-01-15T12:00:41Z", "status": "failed", "result": "device 'duo' has several controls — specify one of ['ess', 'ev'] via params.control to clear"}]
+[44.0, "command", {"id": 14, "device": "bat", "command": "pilot", "params": {"pilot": "auto"}}]
+[44.0, "feedback", {"id": 14, "ts": "2026-01-15T12:00:44Z", "status": "failed", "result": "la stratégie du site est désactivée (strategy.enabled)"}]
+[47.0, "command", {"id": 15, "device": "_ems", "command": "script_get", "params": {}}]
+[47.0, "feedback", {"id": 15, "ts": "2026-01-15T12:00:47Z", "status": "failed", "result": "la stratégie du site est désactivée (strategy.enabled)"}]
+[50.0, "command", {"id": 16, "device": "_ems", "command": "burst", "params": {"seconds": 60}}]
+[50.0, "feedback", {"id": 16, "ts": "2026-01-15T12:00:50Z", "status": "failed", "result": "la stratégie du site est désactivée (strategy.enabled)"}]
+[53.0, "command", {"id": 17, "device": "", "command": "", "params": {}}]
+[53.0, "warning", "Command rejected: unknown device ''"]
+[53.0, "feedback", {"id": 17, "ts": "2026-01-15T12:00:53Z", "status": "failed", "result": "unknown device ''"}]
+[56, "warning", "Command rejected on bat/battery: unsupported mode ''"]
+[56, "feedback", {"id": 0, "ts": "2026-01-15T12:00:56Z", "status": "failed", "result": "control 'battery' of 'bat' does not support mode ''"}]
+[58, "disconnect", "mqtt"]
+--- override.yaml
+meter:
+  mode: none
+  expires_at:
+  note: ""
+bat:
+  mode: none
+  expires_at:
+  note: ""
+inv:
+  mode: none
+  expires_at:
+  note: ""
+duo:
+  mode: none
+  expires_at:
+  note: ""

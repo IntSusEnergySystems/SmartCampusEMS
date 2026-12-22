@@ -1,0 +1,53 @@
+[0.0, "arp", ["02:00:00:00:00:00", "02:00:00:00:00:01"], {"hint_ip": "192.0.2.1"}]
+[0.0, "endpoint", "meter", "192.0.2.10"]
+[0.0, "endpoint", "bat", "192.0.2.11"]
+[0.0, "connect", "mqtt"]
+[0.0, "read", "meter"]
+[0.25, "read", "bat"]
+[0.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:00Z", "setpoints": {}}]
+[0.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:00:00Z", "readings": ["meter.power = 100.0 W", "bat.power = 100.0 W", "bat.soc = 51.0 %"], "alerts": []}]
+[30, "plan", "dead", ["meter"]]
+[60.0, "read", "meter"]
+[60.25, "read", "bat"]
+[60.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:01:00Z", "readings": ["meter.power = None W", "bat.power = 200.0 W", "bat.soc = 52.0 %"], "alerts": []}]
+[120.0, "read", "meter"]
+[120.25, "read", "bat"]
+[120.5, "arp", ["02:00:00:00:00:00", "02:00:00:00:00:01"], {"hint_ip": "192.0.2.1"}]
+[120.5, "endpoint", "meter", "192.0.2.10"]
+[120.5, "endpoint", "bat", "192.0.2.11"]
+[120.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:02:00Z", "readings": ["meter.power = None W", "bat.power = 300.0 W", "bat.soc = 53.0 %"], "alerts": []}]
+[180.0, "read", "meter"]
+[180.25, "read", "bat"]
+[180.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:03:00Z", "readings": ["meter.power = None W", "bat.power = 400.0 W", "bat.soc = 54.0 %"], "alerts": []}]
+[200, "plan", "dead", []]
+[240.0, "read", "meter"]
+[240.25, "read", "bat"]
+[240.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:04:00Z", "readings": ["meter.power = 500.0 W", "bat.power = 500.0 W", "bat.soc = 55.0 %"], "alerts": []}]
+[300.0, "read", "meter"]
+[300.25, "read", "bat"]
+[300.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:05:00Z", "readings": ["meter.power = 600.0 W", "bat.power = 600.0 W", "bat.soc = 56.0 %"], "alerts": []}]
+[360.0, "read", "meter"]
+[360.25, "read", "bat"]
+[360.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:06:00Z", "readings": ["meter.power = 700.0 W", "bat.power = 700.0 W", "bat.soc = 57.0 %"], "alerts": []}]
+[420.0, "read", "meter"]
+[420.25, "read", "bat"]
+[420.5, "arp", ["02:00:00:00:00:00", "02:00:00:00:00:01"], {"hint_ip": "192.0.2.1"}]
+[420.5, "endpoint", "meter", "192.0.2.10"]
+[420.5, "endpoint", "bat", "192.0.2.11"]
+[420.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:07:00Z", "readings": ["meter.power = 800.0 W", "bat.power = 800.0 W", "bat.soc = 58.0 %"], "alerts": []}]
+[480.0, "read", "meter"]
+[480.25, "read", "bat"]
+[480.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:08:00Z", "readings": ["meter.power = 900.0 W", "bat.power = 900.0 W", "bat.soc = 59.0 %"], "alerts": []}]
+[540.0, "read", "meter"]
+[540.25, "read", "bat"]
+[540.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:09:00Z", "readings": ["meter.power = 1000.0 W", "bat.power = 1000.0 W", "bat.soc = 60.0 %"], "alerts": []}]
+[590, "disconnect", "mqtt"]
+--- override.yaml
+meter:
+  mode: none
+  expires_at:
+  note: ""
+bat:
+  mode: none
+  expires_at:
+  note: ""

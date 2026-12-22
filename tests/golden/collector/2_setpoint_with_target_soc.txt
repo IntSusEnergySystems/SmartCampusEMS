@@ -1,0 +1,45 @@
+[0.0, "connect", "mqtt"]
+[0.0, "read", "meter"]
+[0.25, "read", "bat"]
+[0.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:00Z", "setpoints": {}}]
+[0.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:00:00Z", "readings": ["meter.power = 100.0 W", "bat.power = 100.0 W", "bat.soc = 51.0 %"], "alerts": []}]
+[20, "command", {"id": 1, "device": "bat", "command": "charge", "params": {"value": 2000, "target_soc": 53}}]
+[20, "feedback", {"id": 1, "ts": "2026-01-15T12:00:20Z", "status": "done", "result": "override patched: bat/battery charge 2000"}]
+[20, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:20Z", "setpoints": {"bat": {"battery": {"command": "battery_charge", "params": {"power_w": 2000}, "control": "battery", "expires_at": "", "note": "charge 2000", "mode": "charge", "target_soc": 53}}}}]
+[20, "execute", "bat", "battery_charge", {"power_w": 2000}]
+[50.0, "execute", "bat", "battery_charge", {"power_w": 2000}]
+[60.0, "read", "meter"]
+[60.25, "read", "bat"]
+[60.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:01:00Z", "readings": ["meter.power = 200.0 W", "bat.power = 200.0 W", "bat.soc = 52.0 %"], "alerts": []}]
+[80.0, "execute", "bat", "battery_charge", {"power_w": 2000}]
+[110.0, "execute", "bat", "battery_charge", {"power_w": 2000}]
+[120.0, "read", "meter"]
+[120.25, "read", "bat"]
+[120.5, "execute", "bat", "restore", {"control": "battery"}]
+[120.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:02:00Z", "setpoints": {}}]
+[120.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:02:00Z", "readings": ["meter.power = 300.0 W", "bat.power = 300.0 W", "bat.soc = 53.0 %"], "alerts": []}]
+[180.0, "read", "meter"]
+[180.25, "read", "bat"]
+[180.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:03:00Z", "readings": ["meter.power = 400.0 W", "bat.power = 400.0 W", "bat.soc = 54.0 %"], "alerts": []}]
+[200, "command", {"id": 2, "device": "bat", "command": "discharge", "params": {"value": 500, "control": "battery"}}]
+[200, "feedback", {"id": 2, "ts": "2026-01-15T12:03:20Z", "status": "done", "result": "override patched: bat/battery discharge 500"}]
+[200, "setpoint", {"site": "test", "ts": "2026-01-15T12:03:20Z", "setpoints": {"bat": {"battery": {"command": "battery_discharge", "params": {"power_w": 500}, "control": "battery", "expires_at": "", "note": "discharge 500", "mode": "discharge"}}}}]
+[200, "execute", "bat", "battery_discharge", {"power_w": 500}]
+[215, "command", {"id": 3, "device": "bat", "command": "none", "params": {}}]
+[215, "feedback", {"id": 3, "ts": "2026-01-15T12:03:35Z", "status": "done", "result": "override patched: bat/battery none"}]
+[215, "execute", "bat", "restore", {"control": "battery"}]
+[215, "setpoint", {"site": "test", "ts": "2026-01-15T12:03:35Z", "setpoints": {}}]
+[240.0, "read", "meter"]
+[240.25, "read", "bat"]
+[240.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:04:00Z", "readings": ["meter.power = 500.0 W", "bat.power = 500.0 W", "bat.soc = 55.0 %"], "alerts": []}]
+[260, "disconnect", "mqtt"]
+--- override.yaml
+meter:
+  mode: none
+  expires_at:
+  note: ""
+bat:
+  battery:
+    mode: none
+    expires_at:
+    note: "none"

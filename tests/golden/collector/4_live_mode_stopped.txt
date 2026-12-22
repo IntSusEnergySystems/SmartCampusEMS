@@ -1,0 +1,44 @@
+[0.0, "connect", "mqtt"]
+[0.0, "read", "meter"]
+[0.25, "read", "dc"]
+[0.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:00Z", "setpoints": {}}]
+[0.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:00:00Z", "readings": ["meter.power = 100.0 W", "dc.power = 100.0 W", "dc.soc = 51.0 %"], "alerts": []}]
+[20, "command", {"id": 1, "device": "_ems", "command": "burst", "params": {"full": true, "seconds": "x", "interval_s": 1}}]
+[20, "feedback", {"id": 1, "ts": "2026-01-15T12:00:20Z", "status": "done", "result": "mode rapide : tout le site toutes les 3 s pendant 300 s"}]
+[20, "read", "meter"]
+[20.25, "read", "dc"]
+[20.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:20Z", "setpoints": {"_live": {"ts": "2026-01-15T12:00:20Z", "until": "2026-01-15T12:05:20Z", "interval_s": 3.0, "values": {"meter": {"power": 200.0}, "dc": {"power": 200.0, "soc": 52.0}}}}}]
+[23.0, "read", "meter"]
+[23.25, "read", "dc"]
+[23.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:23Z", "setpoints": {"_live": {"ts": "2026-01-15T12:00:23Z", "until": "2026-01-15T12:05:20Z", "interval_s": 3.0, "values": {"meter": {"power": 300.0}, "dc": {"power": 300.0, "soc": 53.0}}}}}]
+[26.0, "read", "meter"]
+[26.25, "read", "dc"]
+[26.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:26Z", "setpoints": {"_live": {"ts": "2026-01-15T12:00:26Z", "until": "2026-01-15T12:05:20Z", "interval_s": 3.0, "values": {"meter": {"power": 400.0}, "dc": {"power": 400.0, "soc": 54.0}}}}}]
+[29.0, "read", "meter"]
+[29.25, "read", "dc"]
+[29.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:29Z", "setpoints": {"_live": {"ts": "2026-01-15T12:00:29Z", "until": "2026-01-15T12:05:20Z", "interval_s": 3.0, "values": {"meter": {"power": 500.0}, "dc": {"power": 500.0, "soc": 55.0}}}}}]
+[32.0, "read", "meter"]
+[32.25, "read", "dc"]
+[32.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:32Z", "setpoints": {"_live": {"ts": "2026-01-15T12:00:32Z", "until": "2026-01-15T12:05:20Z", "interval_s": 3.0, "values": {"meter": {"power": 600.0}, "dc": {"power": 600.0, "soc": 56.0}}}}}]
+[35.0, "read", "meter"]
+[35.25, "read", "dc"]
+[35.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:35Z", "setpoints": {"_live": {"ts": "2026-01-15T12:00:35Z", "until": "2026-01-15T12:05:20Z", "interval_s": 3.0, "values": {"meter": {"power": 700.0}, "dc": {"power": 700.0, "soc": 57.0}}}}}]
+[38.0, "read", "meter"]
+[38.25, "read", "dc"]
+[38.5, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:38Z", "setpoints": {"_live": {"ts": "2026-01-15T12:00:38Z", "until": "2026-01-15T12:05:20Z", "interval_s": 3.0, "values": {"meter": {"power": 800.0}, "dc": {"power": 800.0, "soc": 58.0}}}}}]
+[41, "command", {"id": 2, "device": "_ems", "command": "burst", "params": {"full": true, "stop": true}}]
+[41, "feedback", {"id": 2, "ts": "2026-01-15T12:00:41Z", "status": "done", "result": "mode rapide arrêté"}]
+[41, "setpoint", {"site": "test", "ts": "2026-01-15T12:00:41Z", "setpoints": {}}]
+[98.0, "read", "meter"]
+[98.25, "read", "dc"]
+[98.5, "telemetry", {"site": "test", "ts": "2026-01-15T12:01:38Z", "readings": ["meter.power = 900.0 W", "dc.power = 900.0 W", "dc.soc = 59.0 %"], "alerts": []}]
+[100, "disconnect", "mqtt"]
+--- override.yaml
+meter:
+  mode: none
+  expires_at:
+  note: ""
+dc:
+  mode: none
+  expires_at:
+  note: ""
