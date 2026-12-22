@@ -68,8 +68,17 @@ Contents:
     unchanged on both).
   - Bridge: `push_server.sh --check` → `identical`, service `active`, rollup
     at `09:00:01` OK.
-  - Remaining: C0 steps 7–8 (owner `snap/after`, browser check, « Mode rapide »
-    toggle) and step 11 (30-min watch / next rollup), then C+1 / C+7 checks.
+  - **Step 11 (watch), 2026-12-22:** checks every 15 min until 11:09: rollups on
+    time, fresh readings for both sites, 0 `ERROR`/`Traceback` on both Pis, no
+    active alert. At 18:15, on the server only: rollup on time, no error line in
+    `rollup.log`, no error or warning in the bridge journal since 09:00. From
+    07:55 to 08:40 UTC each site has readings in 45 of 46 minutes. AC and DC
+    charging seen on B52 (10.8 kW and 21.2 kW); no charging seen on B49. Not
+    checked: the Apache error log (root only).
+  - Command path: two `_ems`/`burst` commands on B52 went to `done` within 1 s.
+    None was queued on B49 since the cut-over.
+  - Remaining, by the owner: step 7 (`snap/after`, browser check) and step 8
+    (« Mode rapide » toggle). Then the C+1 / C+7 checks.
 
 **Next steps, in this order.** Follow the linked section for the details of
 each step.
@@ -92,8 +101,8 @@ each step.
 | N9 | ✅ Release `1.0.0` (`1f9acc3`, tag `v1.0.0`, CI `51005981866` 8/8 green); `ems-split` re-pinned (`bb4b533`) | `<EMS>`, `<SC>` | B9 |
 | N10 | ✅ ⛔ C-1/C0 backups verified (`db-without-raw.sql.gz` 30 MB, `ems_readings.sql.gz` 185 MB) | server | § 6 |
 | N11 | ✅ Review checkpoint: go for cut-over (owner approved 2026-12-22) | — | — |
-| N12 | 🟡 ⛔ Cut-over C0 live (web `89287c2` / `v1.0.0`, 32/32 migrations, B49 + B52 healthy, bridge `identical`); steps 7–8 & 11 remain | workstation, server, Pis | § 6 C0 |
-| N13 | 🔍 **Current:** Finalize C0 steps 7–8 (owner checks) & 11 (30-min watch), then C+1 / C+7 | — | § 6 "After the cut-over" |
+| N12 | 🟡 ⛔ Cut-over C0 live (web `89287c2` / `v1.0.0`, 32/32 migrations, B49 + B52 healthy, bridge `identical`); steps 7–8 (owner) remain | workstation, server, Pis | § 6 C0 |
+| N13 | 🔍 **Current:** Finalize C0 steps 7–8 (owner checks), then C+1 / C+7 | — | § 6 "After the cut-over" |
 
 **Before N1, ask the owner for two things:**
 1. **SSH connection reuse.** The server blocks bursts of SSH connections, and
