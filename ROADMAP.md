@@ -1723,8 +1723,8 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
   behaviour that changes): tagged `v1.0.1` 2026-12-22 (`741a744`, CI green on
   all jobs), pinned in smartcampus (`632e82e`, T-SITE 116 OK) and deployed the
   same day: bridge restarted 20:43:54 CET, `--check` → `identical`, service
-  active, 0 errors, both sites' data complete. **To do:** see one real command
-  reach `done`. The Pis and the web server's copy stay on `v1.0.0` (no change
+  active, 0 errors, both sites' data complete. One real command
+  (`script_get`, B52) sent once and `done` within 3 s. The Pis and the web server's copy stay on `v1.0.0` (no change
   for them in this release). Read-only check the same day:
   the server's bridge files are those of `v1.0.0`, session clock UTC, 0 pending
   commands. Local checks: 248 tests, MySQL test, package install, T-HOST,
