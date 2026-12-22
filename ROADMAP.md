@@ -24,7 +24,7 @@ Contents:
 
 ## Status and next steps — read this first
 
-*Updated 2026-12-22, after completing B8 staging test (N6; checkpoint N7).*
+*Updated 2026-12-22, after releasing `v1.0.0` (N9), backups (N10), and cut-over deploy (N12 steps 0, 2–6, 9–10).*
 
 **Done.**
 - **Phase A and B1–B5:** on `main` of this repository. CI is green on every
@@ -49,6 +49,27 @@ Contents:
   (35/35 via `pair` + 3/3 parallel for `ocpp_latest`, `ocpp_series`, `stats`;
   sequential `pair` timed out on `ocpp_latest` due to ~27–31 s DB query + live
   `$.ts`). Staging step 7 (`prod1` vs `prod2`): `compare: 59 URLs, 0 differ`.
+- **B9 (N9):** `v1.0.0` released on `1f9acc3` (`pyproject.toml`, `CHANGELOG.md`,
+  parallel `web_snapshot.py pair` with 90 s timeout; CI run `51005768536` on
+  `main` and run `51005981866` on `v1.0.0` both 8/8 green). smartcampus
+  `ems-split` re-pinned to `v1.0.0` (`bb4b533`, pushed; 116/116 site tests,
+  216/216 core tests, 0 broken symlinks).
+- **C0 cut-over (N10, N12 steps 0, 2–6, 9–10):**
+  - Backups verified (`gzip -t` + `-- Dump completed`): `db-without-raw.sql.gz`
+    (30 MB) and `ems_readings.sql.gz` (185 MB).
+  - Pre-cutover rollback commit: `19a3470` (32 migrations, 0 broken links).
+  - Merged `ems-split` into smartcampus `main` (`89287c2`, `--no-ff`, 0
+    conflicts), pulled on webroot, initialized `EMS/core` at `v1.0.0` (0 new
+    broken links), immediate auth/deny checks `401` / `401` / `404`.
+  - Migrations dry runs + `update_server.sh`: `PHP syntax OK`, 11 core + 21
+    site migrations all `already applied:` (32 stamps).
+  - Pis (B49 first, then B52): parity dry run OK for both; deployed `v1.0.0`
+    (`active`, 0 `ERROR`/`Traceback`, fresh telemetry, operator files SHA-256
+    unchanged on both).
+  - Bridge: `push_server.sh --check` → `identical`, service `active`, rollup
+    at `09:00:01` OK.
+  - Remaining: C0 steps 7–8 (owner `snap/after`, browser check, « Mode rapide »
+    toggle) and step 11 (30-min watch / next rollup), then C+1 / C+7 checks.
 
 **Next steps, in this order.** Follow the linked section for the details of
 each step.
@@ -66,13 +87,13 @@ each step.
 | N4 | ✅ Tag `v1.0.0-rc1` on `main` (`bcee87a`) and push; CI run `51003145561` 8/8 green | `<EMS>` | B8 step 0 |
 | N5 | ✅ Re-pin `ems-split` to `v1.0.0-rc1` (`2b461bc`); 116/116 site + 216/216 core tests; pushed | `<SC>` | B8 step 11 |
 | N6 | ✅ ⛔ Staging test on the server done (T-SC-PHP 397/397, parity 38/38, `prod1` vs `prod2` 59/59 0 differ) | server, as `<WEB_SSH>`; workstation | B8, "Staging test" |
-| N7 | 🔍 **Current:** Review checkpoint: release candidate staged | — | — |
-| N8 | Ask the owner for D4 (freeze date and cut-over night); announce the freeze | — | B7 step 2, § 6 C-7 |
-| N9 | Release `1.0.0`: version, CHANGELOG, tag; re-pin `ems-split` to `v1.0.0` | `<EMS>`, `<SC>` | B9 |
-| N10 | C-7: staging test again with `v1.0.0`. C-1: ⛔ backup of the raw readings | server | § 6 |
-| N11 | 🔍 Review checkpoint: go/no-go for the night | — | — |
-| N12 | ⛔ Cut-over night C0, steps 0–12, including the Pi deploy (step 9, D5) | workstation, server, Pis | § 6 C0 |
-| N13 | 🔍 Review checkpoint, then C+1 and C+7 checks | — | § 6 "After the cut-over" |
+| N7 | ✅ Review checkpoint: release candidate staged (2026-12-22) | — | — |
+| N8 | ✅ Owner approved immediate release `1.0.0` and cut-over (2026-12-22; no unported commits since `33fe76c`) | — | B7 step 2, § 6 C-7 |
+| N9 | ✅ Release `1.0.0` (`1f9acc3`, tag `v1.0.0`, CI `51005981866` 8/8 green); `ems-split` re-pinned (`bb4b533`) | `<EMS>`, `<SC>` | B9 |
+| N10 | ✅ ⛔ C-1/C0 backups verified (`db-without-raw.sql.gz` 30 MB, `ems_readings.sql.gz` 185 MB) | server | § 6 |
+| N11 | ✅ Review checkpoint: go for cut-over (owner approved 2026-12-22) | — | — |
+| N12 | 🟡 ⛔ Cut-over C0 live (web `89287c2` / `v1.0.0`, 32/32 migrations, B49 + B52 healthy, bridge `identical`); steps 7–8 & 11 remain | workstation, server, Pis | § 6 C0 |
+| N13 | 🔍 **Current:** Finalize C0 steps 7–8 (owner checks) & 11 (30-min watch), then C+1 / C+7 | — | § 6 "After the cut-over" |
 
 **Before N1, ask the owner for two things:**
 1. **SSH connection reuse.** The server blocks bursts of SSH connections, and
