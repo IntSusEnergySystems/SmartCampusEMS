@@ -1720,8 +1720,8 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
   `server/rollup.py`, went with step 5). Three comments in the reference copies
   under `config/` stay allowlisted.
 - **Release 1.0.1** (steps 1–6 together: the bridge is the only production
-  behaviour that changes): prepared 2026-12-22, **not tagged or deployed**. Each
-  needs the owner's "go"; steps in the CHANGELOG. Read-only check the same day:
+  behaviour that changes): tagged `v1.0.1` 2026-12-22 (`741a744`, CI green on
+  all jobs), **not deployed**: needs the owner's "go"; steps in the CHANGELOG. Read-only check the same day:
   the server's bridge files are those of `v1.0.0`, session clock UTC, 0 pending
   commands. Local checks: 248 tests, MySQL test, package install, T-HOST,
   T-SITE (116) against this version, all OK.
