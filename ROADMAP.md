@@ -1707,11 +1707,9 @@ production-impact block, deployed by moving the pin (§ 11).
 ### R0 — the rest of the safety net (PATCH; no production impact)
 
 *Status 2026-12-22:* steps 1–4 and 6 done on `main`, not released. 242 tests
-pass locally (Python 3.12). First CI run (`d21e05d`): the Python 3.14 job
-failed and stopped 3.11 and 3.13 after their tests; 3.12, web, public, mysql
-and php-api passed. Likely cause: a bad `%` in a help text of `scripts/sc.py`,
-older than R0 and found by the new `--help` test (fixed; 3.14 itself still to
-be confirmed by CI).
+pass; CI green on Python 3.11–3.14, web, public, mysql and php-api (`bc68b5d`).
+The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
+`scripts/sc.py`, older than R0 and found by the new `--help` test; fixed.
 - **1–2:** 9 fixtures for the 6 drivers in use, captured read-only on both Pis.
   They were taken in the evening: most powers are 0, so signs and scales of
   power are little covered. **To do:** capture again by day, with sun and a car
