@@ -1795,8 +1795,10 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
   path of the recording computer. Tracebacks are now masked; the corrected
   goldens match the collector before and after the split; CI green on all jobs
   (`849cabd`).
-- **Release 1.1.0:** tagged 2026-12-22 (CI green), **not deployed**: needs the
-  owner's "go"; steps in the CHANGELOG. Checks: 250 tests, MySQL test,
+- **Release 1.1.0:** tagged 2026-12-22 (CI green) and deployed to both Pis the
+  same evening (B49 21:41, B52 21:44 CET), no car charging. After: 0 errors, the
+  same number of readings per minute (75 and 100), strategies resumed, operator
+  files unchanged. Checks: 250 tests, MySQL test,
   package install, T-SITE (116); both sites' real device files with the network
   blocked, 1.0.0 against 1.1.0: identical output (B49 18 commands, B52 60).
   Dry run on both Pis (read-only): the same 18 files on each, all expected (14
@@ -1843,8 +1845,8 @@ Production: restart both edge collectors (quiet time).
   bytes as 1.1.0. The R1 goldens are identical, timing included: that test reads
   one device after the other, because threads would share its fake clock.
 - Both sites' real device files, network blocked, against 1.1.0: same events.
-- **To do:** release (MINOR, 1.2.0), after 1.1.0 has run on both Pis; then
-  restart both collectors (owner's "go") and compare the cycle times for a day.
+- **To do:** release (MINOR, 1.2.0), after 1.1.0 has run a day on both Pis
+  (deployed 2026-12-22 evening); then restart both collectors (owner's "go") and compare the cycle times for a day.
 
 1. `src/smartcampus_ems/buses.py`: `ModbusTcpBus(host, port)`,
    `ModbusRtuGatewayBus(host, port)` (one transaction at a time on the RS485
