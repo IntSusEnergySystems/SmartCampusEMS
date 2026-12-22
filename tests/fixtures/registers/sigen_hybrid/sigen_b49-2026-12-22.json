@@ -1,0 +1,31 @@
+{
+  "driver": "sigen_hybrid",
+  "dkey": "sigen_b49",
+  "date": "2026-12-22",
+  "device": {"port": 502, "unit_id": 1, "connector": 1, "channels": "all", "timeout_s": null, "options": {}, "realtime": true},
+  "calls": [
+    {"fn": "read_ro", "unit": 1, "addr": 31500, "count": 9, "regs": [21, 0, 0, 0, 0, 0, 1099, 0, 4197]},
+    {"fn": "read_ro", "unit": 1, "addr": 30578, "count": 11, "regs": [1, 0, 10000, 0, 10000, 0, 6000, 0, 6000, 65535, 65426]},
+    {"fn": "read_ro", "unit": 1, "addr": 30599, "count": 4, "regs": [0, 0, 1000, 1000]},
+    {"fn": "read_ro", "unit": 1, "addr": 31523, "count": 4, "regs": [0, 12500, 0, 12500]},
+    {"fn": "read_ro", "unit": 1, "addr": 30548, "count": 2, "regs": [0, 904]},
+    {"fn": "read_ro", "unit": 247, "addr": 30037, "count": 2, "regs": [0, 0]}
+  ],
+  "readings": [
+    ["dc_output_power", 0.0, "W"],
+    ["dc_current", 0.0, "A"],
+    ["vehicle_voltage", 2.1, "V"],
+    ["vehicle_soc", 0.0, "%"],
+    ["session_energy_wh", 10990.0, "Wh"],
+    ["session_duration_s", 4197, "s"],
+    ["dc_rated_charge_w", 12500.0, "W"],
+    ["dc_rated_discharge_w", 12500.0, "W"],
+    ["ess_power", 0.0, "W"],
+    ["ess_soc", 100.0, "%"],
+    ["ess_soh", 100.0, "%"],
+    ["ess_capacity_kwh", 9.04, "kWh"],
+    ["ac_power", -110.0, "W"],
+    ["running_state", 1, "code"],
+    ["plant_ess_power", 0.0, "W"]
+  ]
+}

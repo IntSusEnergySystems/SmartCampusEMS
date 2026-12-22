@@ -1,0 +1,21 @@
+{
+  "driver": "sigen_hybrid",
+  "dkey": "sigen_b52_stack",
+  "date": "2026-12-22",
+  "device": {"port": 502, "unit_id": 1, "connector": 1, "channels": ["ac_power", "ess_power", "ess_soc", "ess_soh", "ess_capacity_kwh", "running_state", "plant_ess_power"], "timeout_s": null, "options": {"ess_setpoint": "limit", "ess_discharge_mode": 5}, "realtime": true},
+  "calls": [
+    {"fn": "read_ro", "unit": 1, "addr": 30578, "count": 11, "regs": [1, 1, 44464, 1, 44464, 1, 464, 1, 464, 0, 0]},
+    {"fn": "read_ro", "unit": 1, "addr": 30599, "count": 4, "regs": [65535, 64700, 364, 1000]},
+    {"fn": "read_ro", "unit": 1, "addr": 30548, "count": 2, "regs": [0, 19296]},
+    {"fn": "read_ro", "unit": 247, "addr": 30037, "count": 2, "regs": [65535, 64700]}
+  ],
+  "readings": [
+    ["ess_power", -836.0, "W"],
+    ["ess_soc", 36.4, "%"],
+    ["ess_soh", 100.0, "%"],
+    ["ess_capacity_kwh", 192.96, "kWh"],
+    ["ac_power", 0.0, "W"],
+    ["running_state", 1, "code"],
+    ["plant_ess_power", -836.0, "W"]
+  ]
+}

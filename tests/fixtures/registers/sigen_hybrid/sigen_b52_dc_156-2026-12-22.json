@@ -1,0 +1,23 @@
+{
+  "driver": "sigen_hybrid",
+  "dkey": "sigen_b52_dc_156",
+  "date": "2026-12-22",
+  "device": {"port": 502, "unit_id": 2, "connector": 1, "channels": ["dc_output_power", "dc_current", "vehicle_voltage", "vehicle_soc", "session_energy_wh", "session_duration_s", "ac_power", "running_state", "dc_rated_charge_w", "dc_rated_discharge_w"], "timeout_s": null, "options": {"ess_discharge_mode": 5}, "realtime": true},
+  "calls": [
+    {"fn": "read_ro", "unit": 2, "addr": 31500, "count": 9, "regs": [3, 0, 0, 0, 1000, 0, 5854, 0, 10276]},
+    {"fn": "read_ro", "unit": 2, "addr": 30578, "count": 11, "regs": [1, 0, 22000, 0, 22000, 0, 13200, 0, 13200, 65535, 65473]},
+    {"fn": "read_ro", "unit": 2, "addr": 31523, "count": 4, "regs": [0, 25000, 0, 25000]}
+  ],
+  "readings": [
+    ["dc_output_power", 0.0, "W"],
+    ["dc_current", 0.0, "A"],
+    ["vehicle_voltage", 0.3, "V"],
+    ["vehicle_soc", 100.0, "%"],
+    ["session_energy_wh", 58540.0, "Wh"],
+    ["session_duration_s", 10276, "s"],
+    ["dc_rated_charge_w", 25000.0, "W"],
+    ["dc_rated_discharge_w", 25000.0, "W"],
+    ["ac_power", -63.0, "W"],
+    ["running_state", 1, "code"]
+  ]
+}

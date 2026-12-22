@@ -1,0 +1,34 @@
+{
+  "driver": "ambibox",
+  "dkey": "ambibox_b49",
+  "date": "2026-12-22",
+  "device": {"port": 502, "unit_id": 1, "connector": 1, "channels": "all", "timeout_s": null, "options": {}, "realtime": true},
+  "calls": [
+    {"fn": "read_input", "unit": 1, "addr": 4000, "count": 104, "regs": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17257, 13107, 17258, 45875, 17257, 0, 0, 0, 0, 63963, 16967, 0, 0, 63440, 18757, 17024, 18427, 0, 0, 55050, 48291, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 17076, 0, 0, 0, 0, 0, 0, 0, 0, 10200, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 8, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]},
+    {"fn": "read_holding", "unit": 1, "addr": 3000, "count": 4, "regs": [0, 0, 1, 0]}
+  ],
+  "readings": [
+    ["ac_power", 0, "W"],
+    ["current_l1", 0.0, "A"],
+    ["current_l2", 0.0, "A"],
+    ["current_l3", 0.0, "A"],
+    ["voltage_l1", 233.0, "V"],
+    ["voltage_l2", 234.1999969482422, "V"],
+    ["voltage_l3", 233.6999969482422, "V"],
+    ["frequency", 49.99399948120117, "Hz"],
+    ["energy_import_wh", 810877.0, "Wh"],
+    ["energy_export_wh", 128645.0, "Wh"],
+    ["dc_voltage", 0.0, "V"],
+    ["dc_current", -0.019999999552965164, "A"],
+    ["vehicle_soc", 90.0, "%"],
+    ["session_state", 8, "code"],
+    ["ev_connected", 1, ""],
+    ["session_energy_wh", 0.0, "Wh"],
+    ["replug_required", 0, ""],
+    ["target_power", 0, "W"],
+    ["max_charge_w", 10200, "W"],
+    ["max_discharge_w", 0, "W"],
+    ["ev_max_charge_w", 0, "W"],
+    ["ev_max_discharge_w", 0, "W"]
+  ]
+}

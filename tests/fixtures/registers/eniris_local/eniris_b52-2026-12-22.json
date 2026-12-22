@@ -1,0 +1,12 @@
+{
+  "driver": "eniris_local",
+  "dkey": "eniris_b52",
+  "date": "2026-12-22",
+  "device": {"port": 502, "unit_id": 1, "connector": 1, "channels": "all", "timeout_s": null, "options": {}, "realtime": true, "fields": {"charger_ac": "ev"}},
+  "calls": [
+    {"fn": "http_get", "path": "/dataAnalysis/live", "status": 200, "json": {"values": {"ev": {"retentionPolicy": "rp_one_s", "time_ms": 1797960444406, "value": 0.0}}}}
+  ],
+  "readings": [
+    ["charger_ac", 0.0, "W"]
+  ]
+}
