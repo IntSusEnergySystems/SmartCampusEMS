@@ -23,6 +23,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 ### Fixed
 - `server/install_bridge.sh` stopped at step 3 on a new installation: it
   compiled `ems_command.py`, which is not in this repository.
+- `scripts/sc.py`: a bad `%` in a help text crashed every command on Python
+  3.14, and `sc.py limit --help` on older versions.
 
 ### Production impact
 - DB migrations: none. Bridge: `bridge.py` and `rollup.py` unchanged, no

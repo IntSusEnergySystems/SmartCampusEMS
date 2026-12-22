@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import getpass
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -64,6 +65,17 @@ class RequiredSettings(Sandbox):
         r = self.run_script(sys.executable, EMS_ROOT / "scripts/sc.py", "--help")
         self.assertEqual((r.returncode, self.calls()), (0, ""), r.stderr)
         self.assertIn("SC_PI=<ssh host>", r.stdout)
+
+    def test_sc_help_of_every_command(self):
+        """Python 3.14 formats every help text at start: one bad "%" breaks all commands."""
+        sc = EMS_ROOT / "scripts/sc.py"
+        listed = self.run_script(sys.executable, sc, "--help", COLUMNS="500", NO_COLOR="1").stdout
+        commands = re.search(r"\{([a-z0-9_,-]+)\}", listed).group(1).split(",")
+        self.assertIn("limit", commands)
+        for command in commands:
+            with self.subTest(command=command):
+                r = self.run_script(sys.executable, sc, command, "--help")
+                self.assertEqual((r.returncode, self.calls()), (0, ""), r.stderr)
 
     def test_sc_uses_the_given_pi(self):
         self.run_script(sys.executable, EMS_ROOT / "scripts/sc.py", "show", SC_PI="some-pi")

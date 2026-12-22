@@ -350,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
 
     def add_set(name, mode, unit, help_):
         s = sub.add_parser(name, parents=[dev_parent], help=help_)
-        s.add_argument("value", type=int, help=f"value in {unit}")
+        s.add_argument("value", type=int, help="value in " + unit.replace("%", "%%"))
         s.add_argument("--for", dest="for_", metavar="DUR", help="auto-clear after DUR (e.g. 5m, 30s, 2h)")
         s.add_argument("--soc", type=int, metavar="PCT", help="auto-clear when the device SoC reaches PCT %% (charge: >=, discharge: <=)")
         s.add_argument("--control", "-c", default=None, metavar="CTL",
