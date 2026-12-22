@@ -16,7 +16,8 @@ state (no POST, no `burst`, no script `command`).
 
     # STRICT: two servers side by side (staging, ROADMAP B8), e.g. the code in
     # production and the candidate, both reading the same database. Every URL
-    # is fetched from A then B; bodies must be identical (JSON: after masking
+    # is fetched from A and B in parallel (so slow endpoints with live `ts`
+    # fields do not drift apart); bodies must be identical (JSON: after masking
     # the clock fields of MASK_KEYS). A difference is fetched again (up to 3
     # rounds) so that a reading inserted between two requests does not count.
     python3 tools/web_snapshot.py pair http://127.0.0.1:8098 http://127.0.0.1:8099 snap/pair
@@ -38,6 +39,7 @@ Take the "before" snapshot twice, a few minutes apart, and compare the two: an
 from __future__ import annotations
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 import os
@@ -63,12 +65,12 @@ def read_urls() -> list[tuple[str, str]]:
     return items
 
 
-def fetch(url: str, auth: str | None) -> tuple[int, bytes]:
+def fetch(url: str, auth: str | None, timeout: int = 90) -> tuple[int, bytes]:
     req = urllib.request.Request(url, headers={"X-Requested-With": "XMLHttpRequest"})
     if auth:
         req.add_header("Authorization", "Basic " + base64.b64encode(auth.encode()).decode())
     try:
-        with urllib.request.urlopen(req, timeout=30) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()
@@ -222,27 +224,30 @@ def pair(base_a: str, base_b: str, out: Path, rounds: int = 3) -> int:
     # The auth and `denied` probes test the Apache rules, which `php -S` does
     # not have; `compare` checks them on the real server.
     urls = [(m, p) for m, p in read_urls() if m not in NO_AUTH]
-    for mode, path in urls:
-        for attempt in range(1, rounds + 1):
-            sa, ba = fetch(base_a.rstrip("/") + path, auth)
-            sb, bb = fetch(base_b.rstrip("/") + path, auth)
-            if sa == sb and canonical(ba) == canonical(bb):
-                break
-            time.sleep(1)
-        else:
-            bad += 1
-            (out / f"{key(mode, path)}.a").write_bytes(ba)
-            (out / f"{key(mode, path)}.b").write_bytes(bb)
-            if sa != sb:
-                why = f"status {sa} vs {sb}"
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        for mode, path in urls:
+            for attempt in range(1, rounds + 1):
+                fa = pool.submit(fetch, base_a.rstrip("/") + path, auth)
+                fb = pool.submit(fetch, base_b.rstrip("/") + path, auth)
+                sa, ba = fa.result()
+                sb, bb = fb.result()
+                if sa == sb and canonical(ba) == canonical(bb):
+                    break
+                time.sleep(1)
             else:
-                try:
-                    why = first_difference(json.loads(canonical(ba)), json.loads(canonical(bb)))
-                except ValueError:
-                    why = f"body differs ({len(ba)} vs {len(bb)} bytes)"
-            print(f"DIFF {path}: {why}  (bodies: {out}/{key(mode, path)}.a/.b)")
-            continue
-        print(f"same {sa}  {path}" + (f"  (after {attempt} rounds)" if attempt > 1 else ""))
+                bad += 1
+                (out / f"{key(mode, path)}.a").write_bytes(ba)
+                (out / f"{key(mode, path)}.b").write_bytes(bb)
+                if sa != sb:
+                    why = f"status {sa} vs {sb}"
+                else:
+                    try:
+                        why = first_difference(json.loads(canonical(ba)), json.loads(canonical(bb)))
+                    except ValueError:
+                        why = f"body differs ({len(ba)} vs {len(bb)} bytes)"
+                print(f"DIFF {path}: {why}  (bodies: {out}/{key(mode, path)}.a/.b)")
+                continue
+            print(f"same {sa}  {path}" + (f"  (after {attempt} rounds)" if attempt > 1 else ""))
     print(f"pair: {len(urls)} URLs, {bad} differ")
     return 1 if bad else 0
 

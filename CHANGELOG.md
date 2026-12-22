@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.0.0 — 2026-12-22
+
 ### Added
 - Import of the generic EMS from the private smartcampus repository at commit
   `858a4f43b2bf` (2026-12-20): collector, drivers, strategy runtime, bridge,
@@ -68,15 +70,17 @@ migrations, edge restart, bridge update, web change, site changes required.
 ### Fixed
 - `tools/web_snapshot.py compare` dropped the login check of a URL listed
   twice (`status401` and `exact`): records are now keyed by mode and path.
+- `tools/web_snapshot.py pair` fetches A and B in parallel with a 90 s timeout
+  so slow endpoints with live `ts` fields (e.g. `ocpp_latest`) do not drift
+  apart or time out.
 
 ### Production impact
-None yet: nothing is deployed from this repository. At the cut-over (1.0.0):
 - DB migrations: none.
-- Edge: three runtime files differ from smartcampus `main`
-  (`src/smartcampus_ems/override.py`, `src/smartcampus_ems/setpoint_hold.py`,
-  `deploy/update.sh`): the timer fix above reaches a Pi when it is deployed
-  (restart of `smartcampus-ems`, ~10 s).
+- Edge: the timer fix `62a1f74` and `update.sh`, applied when the Pis are
+  deployed (D5; restart ~10 s). Three runtime files differ from smartcampus
+  `main` (`src/smartcampus_ems/override.py`,
+  `src/smartcampus_ems/setpoint_hold.py`, `deploy/update.sh`).
 - Bridge: identical, no restart.
 - Web: files served from the submodule through symlinks, same URLs and
-  responses (T-WEB-6, staging `pair`).
+  responses (T-WEB-6, staging `pair`: 38/38 identical).
 - Site changes required: smartcampus branch `ems-split`.
