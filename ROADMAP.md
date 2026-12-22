@@ -695,7 +695,7 @@ comparison in B8.
 
 Done when: CI green, T-HOST OK.
 
-### B5 — PHP API contract tests (done 2026-12-21; revised 2026-12-22: T-WEB-5/6, CI run pending)
+### B5 — PHP API contract tests (done 2026-12-21; revised 2026-12-22: T-WEB-5/6 green on CI run 50995871377, parity 38 URLs, 0 differ)
 
 *Status 2026-12-21:* Created `tests/web/fixtures.sql`, `ems_host.test.php`, `ems_host.nohooks.php`, `sc_like_db.php`, `ems_host.sc_like.php`, `router.php`, `run.sh`, and `test_api.py` (T-WEB-1..4). CI `php-api` job (`mysql:8.0`, PHP 8.3 `pdo_mysql`, Python 3.12) **green** on run `50752135452`.
 
