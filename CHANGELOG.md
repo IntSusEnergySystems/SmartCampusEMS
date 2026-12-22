@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.0.1 — 2026-12-22
+
 ### Added
 - `tools/capture_registers.py`: records what one `driver.read()` exchanges with
   a real device (read-only: Modbus writes and HTTP methods other than GET are
@@ -38,6 +40,12 @@ migrations, edge restart, bridge update, web change, site changes required.
 - Bridge: `bridge.py` changed, restart as root needed; `rollup.py`: comment
   only. Until both are deployed, `push_server.sh --check` reports a difference.
   `config.yaml` needs no change (default 600 s).
+- To deploy: pin `v1.0.1` in the site repository and run its strategy tests;
+  `deploy/push_server.sh <SERVER> <BRIDGE_DIR>` (keeps a dated `.bak`); restart
+  the bridge as root; `--check` → `identical`, service active, fresh telemetry,
+  one command `done`. Pending commands already more than 10 minutes overdue are
+  refused at the restart: look at the queue first.
+- Rollback: copy the `.bak` files back, restart the bridge.
 - Edge: no behaviour change; restart only when the Pis are next deployed.
 - Site changes required: none. Operators must set `SC_PI` to use `sc.py`.
 

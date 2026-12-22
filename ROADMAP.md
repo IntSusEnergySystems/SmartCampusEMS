@@ -1706,7 +1706,7 @@ production-impact block, deployed by moving the pin (§ 11).
 
 ### R0 — the rest of the safety net (PATCH; no production impact)
 
-*Status 2026-12-22:* steps 1–6 done on `main`, not released. Steps 1–4 and 6:
+*Status 2026-12-22:* steps 1–6 done on `main`. Steps 1–4 and 6:
 242 tests pass; CI green on Python 3.11–3.14, web, public, mysql and php-api (`bc68b5d`).
 The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
 `scripts/sc.py`, older than R0 and found by the new `--help` test; fixed.
@@ -1719,7 +1719,13 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
 - **6:** no server or Pi name left in code (the last one, a comment in
   `server/rollup.py`, went with step 5). Three comments in the reference copies
   under `config/` stay allowlisted.
-- **5:** done on `main` 2026-12-22, not released or deployed (decision D9).
+- **Release 1.0.1** (steps 1–6 together: the bridge is the only production
+  behaviour that changes): prepared 2026-12-22, **not tagged or deployed**. Each
+  needs the owner's "go"; steps in the CHANGELOG. Read-only check the same day:
+  the server's bridge files are those of `v1.0.0`, session clock UTC, 0 pending
+  commands. Local checks: 248 tests, MySQL test, package install, T-HOST,
+  T-SITE (116) against this version, all OK.
+- **5:** done on `main` 2026-12-22 (decision D9).
   The bridge also stops publishing while the broker is disconnected: paho kept
   each attempt queued (one per 3 s poll) and sent them all at reconnection, so
   the age check alone would not have been enough. Tests written first (5 failed
