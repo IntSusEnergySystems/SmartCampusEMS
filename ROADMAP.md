@@ -24,7 +24,7 @@ Contents:
 
 ## Status and next steps — read this first
 
-*Updated 2026-12-22, after tagging `v1.0.0-rc1` (N4), re-pinning `ems-split` (N5), and staging parity test (N6 steps 1–6, 8).*
+*Updated 2026-12-22, after completing B8 staging test (N6; checkpoint N7).*
 
 **Done.**
 - **Phase A and B1–B5:** on `main` of this repository. CI is green on every
@@ -48,7 +48,7 @@ Contents:
   `19a3470`: T-SC-PHP `397 passed, 0 failed`; parity `38/38` URLs identical
   (35/35 via `pair` + 3/3 parallel for `ocpp_latest`, `ocpp_series`, `stats`;
   sequential `pair` timed out on `ocpp_latest` due to ~27–31 s DB query + live
-  `$.ts`). Remaining: staging step 7 (owner snapshots with `EMS_WEB_AUTH`).
+  `$.ts`). Staging step 7 (`prod1` vs `prod2`): `compare: 59 URLs, 0 differ`.
 
 **Next steps, in this order.** Follow the linked section for the details of
 each step.
@@ -65,7 +65,7 @@ each step.
 | N3 | ✅ Review checkpoint: Pis reconciled (1-day watch waived by owner, 2026-12-22) | — | — |
 | N4 | ✅ Tag `v1.0.0-rc1` on `main` (`bcee87a`) and push; CI run `51003145561` 8/8 green | `<EMS>` | B8 step 0 |
 | N5 | ✅ Re-pin `ems-split` to `v1.0.0-rc1` (`2b461bc`); 116/116 site + 216/216 core tests; pushed | `<SC>` | B8 step 11 |
-| N6 | 🟡 Staging test steps 1–6, 8 done (T-SC-PHP 397/397, parity 38/38); step 7 awaits owner `EMS_WEB_AUTH` snapshots | server, as `<WEB_SSH>`; workstation | B8, "Staging test" |
+| N6 | ✅ ⛔ Staging test on the server done (T-SC-PHP 397/397, parity 38/38, `prod1` vs `prod2` 59/59 0 differ) | server, as `<WEB_SSH>`; workstation | B8, "Staging test" |
 | N7 | 🔍 **Current:** Review checkpoint: release candidate staged | — | — |
 | N8 | Ask the owner for D4 (freeze date and cut-over night); announce the freeze | — | B7 step 2, § 6 C-7 |
 | N9 | Release `1.0.0`: version, CHANGELOG, tag; re-pin `ems-split` to `v1.0.0` | `<EMS>`, `<SC>` | B9 |
@@ -1198,7 +1198,7 @@ both parity dry runs exit 0.
    co-developer has commits in `EMS/`).
 3. At the freeze, `tools/check_upstream.sh` must print `up to date`.
 
-### B8 — smartcampus branch `ems-split`, and staging test (N4–N5 and staging steps 1–6, 8 done; step 7 owner snapshots next)
+### B8 — smartcampus branch `ems-split`, and staging test (done 2026-12-22; N7 review next)
 
 *Status 2026-12-21:* Created local branch `ems-split` in `smartcampus` (`main` untouched) with the `EMS/core` submodule; moved files deleted per the manifest; 14 new symlinks (16 with `controlb49`/`controlb52`; 0 broken); Basic Auth moved into the root `.htaccess`; `EMS/ems_host.php` and `EMS/ems_host_ocpp.php` added; 7 site strategy tests updated (116/116 OK); `update_server.sh` and `deploy.sh` updated.
 
@@ -1209,8 +1209,8 @@ both parity dry runs exit 0.
 - Steps 2–4: cloned `ems-split` (`2b461bc` / `v1.0.0-rc1`) and `19a3470`; T-SC-PHP `397 passed, 0 failed` (PHP 8.3.37).
 - Steps 5–6: `web_snapshot.py pair` matched 35/35 URLs before timing out at 30 s on `ocpp_latest` (slow ~27–31 s DB query + live `$.ts`); parallel fetch of the remaining 3 URLs (`ocpp_latest`, `ocpp_series`, `stats`) matched 3/3 byte-for-byte (**38/38 identical, 0 differ**).
 - Step 8: staging servers stopped and `~/staging_html`, `~/staging_old`, and `/tmp/sc_stg_*.log` removed.
+- Step 7: owner took `prod1` and `prod2` against production; `compare: 59 URLs, 0 differ` (exit 0; taken back-to-back).
 - Logs saved privately in `~/ems-logs/2026-12-22-b8-*.txt`.
-- **Remaining:** staging step 7 (owner runs `web_snapshot.py take` twice with `EMS_WEB_AUTH` in their own terminal).
 
 Changes **smartcampus**, on a new branch `ems-split` (never on `main`). Run on
 the workstation unless a step says otherwise.
