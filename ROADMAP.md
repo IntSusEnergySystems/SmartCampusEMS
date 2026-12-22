@@ -1724,7 +1724,7 @@ The first run (`d21e05d`) had failed on 3.14: a bad `%` in a help text of
   each attempt queued (one per 3 s poll) and sent them all at reconnection, so
   the age check alone would not have been enough. Tests written first (5 failed
   before the change); 248 tests pass, plus `tests/test_bridge_sql.py` on a real
-  MySQL (CI: mysql job). Limits: a scheduled *stop* is refused like any other
+  MySQL (mysql job); CI green on all jobs (`fb77b08`). Limits: a scheduled *stop* is refused like any other
   command; a connection lost but not yet noticed can still delay a command
   already marked `sent`. The optional persistent MQTT session is not done.
 
