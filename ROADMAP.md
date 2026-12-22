@@ -24,7 +24,7 @@ Contents:
 
 ## Status and next steps — read this first
 
-*Updated 2026-12-22, after an independent review of Phase B and its fixes.*
+*Updated 2026-12-22, after B6a Pi reconciliation (N1–N2; checkpoint N3).*
 
 **Done.**
 - **Phase A and B1–B5:** on `main` of this repository. CI is green on every
@@ -32,7 +32,13 @@ Contents:
   T-WEB-6: the web code in production and this repository's web code give
   identical answers on 38 URLs.
 - **B6:** Pi tooling (`assemble.sh`, `push_pi.sh`, `check_dry_run.py`) is
-  done and tested. The Pis are **not** yet reconciled (B6a).
+  done and tested.
+- **B6a (N1–N2):** both Pis reconciled to smartcampus `main` commit `33fe76c`
+  with the old tooling (B49 first, then B52; 0 errors after restart, fresh
+  telemetry, operator files unchanged). Both parity dry runs of the new
+  tooling exited 0 (8 uploads each: 4 deploy scripts, `scripts/README.md`, and
+  the 3 `--expect` files; B49: 49 deletions, B52: 48 deletions of unused
+  non-runtime files). One-day watch pending before moving past N3.
 - **B7:** port tooling is done; `tools/UPSTREAM` is `synced=33fe76c`, i.e. up
   to date. The freeze date is not set yet (D4).
 - **B8 steps 1–10:** smartcampus branch `ems-split` is pushed to smartcampus's
@@ -50,9 +56,9 @@ each step.
 
 | # | Step | Where | Section |
 |---|---|---|---|
-| N1 | ⛔ Bring both Pis to smartcampus `main` with the **old** tooling, from a separate worktree; then watch for one day | workstation → Pis; read-only SQL on the server | B6a |
-| N2 | Parity dry run of the new tooling against both Pis → exit 0 | workstation → Pis, read-only | B6a step 6 |
-| N3 | 🔍 Review checkpoint: Pis reconciled | — | — |
+| N1 | ✅ ⛔ Both Pis brought to smartcampus `main` (`33fe76c`) with the **old** tooling (2026-12-22); one-day watch in progress | workstation → Pis; read-only SQL on the server | B6a |
+| N2 | ✅ Parity dry run of the new tooling against both Pis → exit 0 (2026-12-22) | workstation → Pis, read-only | B6a step 6 |
+| N3 | 🔍 **Current:** Review checkpoint: Pis reconciled (plus 1-day watch) | — | — |
 | N4 | Tag `v1.0.0-rc1` on `main` here and push the tag; CI green on the tag | `<EMS>` | B8 step 0 |
 | N5 | Re-pin `ems-split` to `v1.0.0-rc1`; site tests; push `ems-split` | `<SC>` | B8 step 11 |
 | N6 | ⛔ Staging test on the server (`pair` old vs new → 0 differ; T-SC-PHP) | server, as `<WEB_SSH>`; workstation | B8, "Staging test" |
@@ -1002,11 +1008,26 @@ the dry runs above), T-DEP-3 (`push_server.sh --check`).
 
 Done when: both dry runs show no change to runtime files.
 
-### B6a — Reconcile the Pis (next step N1–N2; ⛔ production)
+### B6a — Reconcile the Pis (N1–N2 done 2026-12-22; 1-day watch & N3 review next; ⛔ production)
 
-*Status 2026-12-22:* not started. The owner approved it on 2026-12-22. The
-date is the executor's choice, in a quiet window, with the owner's "go" on
-that day.
+*Status 2026-12-22:* **deployed and parity-verified** on reconciliation commit
+`<R> = 33fe76c` (SSH multiplexing enabled by owner authorization). Both Pis
+backed up (`ems-before-b6a-2026-12-22.tgz`, excluded `EMS/data`) and deployed
+with the old tooling from a temporary worktree:
+- **B49:** dry run 13 additions/updates, 0 deletions; deployed and restarted
+  cleanly (`active`, 0 `ERROR`/`Traceback` after restart vs 0 baseline, fresh
+  readings 5 s old, operator files SHA-256 identical). Precondition note:
+  `ev_connected=1` at 0 W (idle, 0 open sessions), owner approved proceeding.
+- **B52:** dry run 20 additions/updates + 2 pre-approved `*.bak-20261215`
+  deletions; deployed and restarted cleanly (`active`, 0 `ERROR`/`Traceback`
+  after restart vs 0 baseline, fresh readings 30 s old, operator files SHA-256
+  identical).
+- **N2 parity dry runs** (new tooling vs `<R> = 33fe76c`, `--expect` on
+  `override.py`, `setpoint_hold.py`, `update.sh`): both exited 0
+  (`check_dry_run: OK`; 8 uploads each, B49: 49 non-runtime deletions, B52: 48
+  non-runtime deletions, 0 protected deletions).
+- Full logs kept privately outside both repos (`~/ems-logs/2026-12-22-b6a-*.txt`).
+- **Remaining:** one-day watch on both Pis (step 5) and owner review (N3).
 
 **Why.** Both Pis run older committed code than smartcampus `main` (§ 3,
 "Pi drift"). As long as they do, the parity dry run of B6 step 5 cannot pass,
