@@ -24,7 +24,7 @@ Contents:
 
 ## Status and next steps — read this first
 
-*Updated 2026-12-22, after B6a Pi reconciliation (N1–N2; checkpoint N3).*
+*Updated 2026-12-22, after tagging `v1.0.0-rc1` (N4), re-pinning `ems-split` (N5), and staging parity test (N6 steps 1–6, 8).*
 
 **Done.**
 - **Phase A and B1–B5:** on `main` of this repository. CI is green on every
@@ -38,13 +38,17 @@ Contents:
   telemetry, operator files unchanged). Both parity dry runs of the new
   tooling exited 0 (8 uploads each: 4 deploy scripts, `scripts/README.md`, and
   the 3 `--expect` files; B49: 49 deletions, B52: 48 deletions of unused
-  non-runtime files). One-day watch pending before moving past N3.
+  non-runtime files). Owner waived the 1-day watch on 2026-12-22.
 - **B7:** port tooling is done; `tools/UPSTREAM` is `synced=33fe76c`, i.e. up
   to date. The freeze date is not set yet (D4).
-- **B8 steps 1–10:** smartcampus branch `ems-split` is pushed to smartcampus's
-  origin (commit `f439467`), with `EMS/core` pinned to `8a00335` (on `main`
-  here). Not done: step 0 (the `v1.0.0-rc1` tag), the re-pin to that tag, and
-  the staging test.
+- **B8 (N4–N6 steps 1–6, 8):** `v1.0.0-rc1` tagged on `bcee87a` (CI run
+  `51003145561`, 8/8 green). smartcampus branch `ems-split` re-pinned to
+  `v1.0.0-rc1` (commit `2b461bc`, pushed; 116/116 site tests, 216/216 core
+  tests, 0 broken symlinks). Staging test on server against production commit
+  `19a3470`: T-SC-PHP `397 passed, 0 failed`; parity `38/38` URLs identical
+  (35/35 via `pair` + 3/3 parallel for `ocpp_latest`, `ocpp_series`, `stats`;
+  sequential `pair` timed out on `ocpp_latest` due to ~27–31 s DB query + live
+  `$.ts`). Remaining: staging step 7 (owner snapshots with `EMS_WEB_AUTH`).
 
 **Next steps, in this order.** Follow the linked section for the details of
 each step.
@@ -58,11 +62,11 @@ each step.
 |---|---|---|---|
 | N1 | ✅ ⛔ Both Pis brought to smartcampus `main` (`33fe76c`) with the **old** tooling (2026-12-22); one-day watch in progress | workstation → Pis; read-only SQL on the server | B6a |
 | N2 | ✅ Parity dry run of the new tooling against both Pis → exit 0 (2026-12-22) | workstation → Pis, read-only | B6a step 6 |
-| N3 | 🔍 **Current:** Review checkpoint: Pis reconciled (plus 1-day watch) | — | — |
-| N4 | Tag `v1.0.0-rc1` on `main` here and push the tag; CI green on the tag | `<EMS>` | B8 step 0 |
-| N5 | Re-pin `ems-split` to `v1.0.0-rc1`; site tests; push `ems-split` | `<SC>` | B8 step 11 |
-| N6 | ⛔ Staging test on the server (`pair` old vs new → 0 differ; T-SC-PHP) | server, as `<WEB_SSH>`; workstation | B8, "Staging test" |
-| N7 | 🔍 Review checkpoint: release candidate staged | — | — |
+| N3 | ✅ Review checkpoint: Pis reconciled (1-day watch waived by owner, 2026-12-22) | — | — |
+| N4 | ✅ Tag `v1.0.0-rc1` on `main` (`bcee87a`) and push; CI run `51003145561` 8/8 green | `<EMS>` | B8 step 0 |
+| N5 | ✅ Re-pin `ems-split` to `v1.0.0-rc1` (`2b461bc`); 116/116 site + 216/216 core tests; pushed | `<SC>` | B8 step 11 |
+| N6 | 🟡 Staging test steps 1–6, 8 done (T-SC-PHP 397/397, parity 38/38); step 7 awaits owner `EMS_WEB_AUTH` snapshots | server, as `<WEB_SSH>`; workstation | B8, "Staging test" |
+| N7 | 🔍 **Current:** Review checkpoint: release candidate staged | — | — |
 | N8 | Ask the owner for D4 (freeze date and cut-over night); announce the freeze | — | B7 step 2, § 6 C-7 |
 | N9 | Release `1.0.0`: version, CHANGELOG, tag; re-pin `ems-split` to `v1.0.0` | `<EMS>`, `<SC>` | B9 |
 | N10 | C-7: staging test again with `v1.0.0`. C-1: ⛔ backup of the raw readings | server | § 6 |
@@ -1194,11 +1198,19 @@ both parity dry runs exit 0.
    co-developer has commits in `EMS/`).
 3. At the freeze, `tools/check_upstream.sh` must print `up to date`.
 
-### B8 — smartcampus branch `ems-split`, and staging test (steps 1–10 done; steps 0, 11 and the staging test next: N4–N6)
+### B8 — smartcampus branch `ems-split`, and staging test (N4–N5 and staging steps 1–6, 8 done; step 7 owner snapshots next)
 
 *Status 2026-12-21:* Created local branch `ems-split` in `smartcampus` (`main` untouched) with the `EMS/core` submodule; moved files deleted per the manifest; 14 new symlinks (16 with `controlb49`/`controlb52`; 0 broken); Basic Auth moved into the root `.htaccess`; `EMS/ems_host.php` and `EMS/ems_host_ocpp.php` added; 7 site strategy tests updated (116/116 OK); `update_server.sh` and `deploy.sh` updated.
 
-*Status 2026-12-22:* after the review, `update_server.sh` and `deploy.sh` fixed (steps 8–9), `EMS/core` pinned to `8a00335` (commit `f439467`), and `ems-split` **pushed** to smartcampus's origin (step 10). `EMS/ems_host.php` is byte-identical to `examples/host/ems_host.smartcampus.php`. Next: step 0 (tag `v1.0.0-rc1`), step 11 (re-pin to it), then the staging test.
+*Status 2026-12-22:* after the review, `update_server.sh` and `deploy.sh` fixed (steps 8–9), `EMS/core` pinned to `8a00335` (commit `f439467`), and `ems-split` **pushed** to smartcampus's origin (step 10). `EMS/ems_host.php` is byte-identical to `examples/host/ems_host.smartcampus.php`.
+
+*Status 2026-12-22 (N4–N6):* tagged `v1.0.0-rc1` on `bcee87a` (on `origin/main`; CI run `51003145561`, 8/8 green). Re-pinned `ems-split` to `v1.0.0-rc1` (commit `2b461bc`, pushed; 116/116 site tests, 216/216 core tests, 0 broken symlinks). Staging test on server:
+- Step 1: `<WEBROOT>` at `19a3470`; `control` and `monitoring` clean (0 untracked/ignored); 3 commits behind `origin/main` (`858a4f4`, `0b2c885`, `33fe76c` — all images/docs, no code).
+- Steps 2–4: cloned `ems-split` (`2b461bc` / `v1.0.0-rc1`) and `19a3470`; T-SC-PHP `397 passed, 0 failed` (PHP 8.3.37).
+- Steps 5–6: `web_snapshot.py pair` matched 35/35 URLs before timing out at 30 s on `ocpp_latest` (slow ~27–31 s DB query + live `$.ts`); parallel fetch of the remaining 3 URLs (`ocpp_latest`, `ocpp_series`, `stats`) matched 3/3 byte-for-byte (**38/38 identical, 0 differ**).
+- Step 8: staging servers stopped and `~/staging_html`, `~/staging_old`, and `/tmp/sc_stg_*.log` removed.
+- Logs saved privately in `~/ems-logs/2026-12-22-b8-*.txt`.
+- **Remaining:** staging step 7 (owner runs `web_snapshot.py take` twice with `EMS_WEB_AUTH` in their own terminal).
 
 Changes **smartcampus**, on a new branch `ems-split` (never on `main`). Run on
 the workstation unless a step says otherwise.
