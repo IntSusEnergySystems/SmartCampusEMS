@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # install_bridge.sh — Python venv + systemd unit for smartcampus-ems-bridge
 #
-# Run as user smartcampus (non-root), from the repo checkout:
-#   cd /home/smartcampus/public_html/EMS/server
+# Run as the user the bridge will run as (non-root), in the directory it will
+# run from (this directory, copied there):
 #   bash install_bridge.sh
 #
 # Root is only needed for the final systemctl enable/start step (marked below).
+# If the whole script runs as root, name the service user: BRIDGE_USER=<user>.
 
 set -euo pipefail
 
@@ -14,10 +15,17 @@ cd "${SCRIPT_DIR}"
 
 VENV_DIR="${SCRIPT_DIR}/.venv"
 SERVICE_NAME="smartcampus-ems-bridge.service"
-SERVICE_SRC="${SCRIPT_DIR}/${SERVICE_NAME}"
+SERVICE_TEMPLATE="${SCRIPT_DIR}/${SERVICE_NAME}"
+SERVICE_SRC="${SCRIPT_DIR}/${SERVICE_NAME}.local"      # generated below
 SERVICE_DST="/etc/systemd/system/${SERVICE_NAME}"
 CONFIG_FILE="${SCRIPT_DIR}/config.yaml"
 SAMPLE_FILE="${SCRIPT_DIR}/config.sample.yaml"
+BRIDGE_USER="${BRIDGE_USER:-$(id -un)}"
+
+if [[ "${BRIDGE_USER}" == "root" ]]; then
+  echo "ERROR: the bridge must not run as root; set BRIDGE_USER=<user>" >&2
+  exit 1
+fi
 
 echo "=== Smart Campus EMS — bridge install ==="
 echo "Directory: ${SCRIPT_DIR}"
@@ -45,9 +53,11 @@ fi
 "${VENV_DIR}/bin/pip" install -r requirements.txt
 
 echo "[3/5] Verifying Python modules..."
-"${VENV_DIR}/bin/python" -m py_compile bridge.py ems_command.py
+"${VENV_DIR}/bin/python" -m py_compile bridge.py rollup.py
 
-echo "[4/5] Installing systemd unit..."
+echo "[4/5] Installing systemd unit (user ${BRIDGE_USER}, ${SCRIPT_DIR})..."
+sed -e "s|@BRIDGE_USER@|${BRIDGE_USER}|g" -e "s|@BRIDGE_DIR@|${SCRIPT_DIR}|g" \
+  "${SERVICE_TEMPLATE}" > "${SERVICE_SRC}"
 if [[ "${EUID:-$(id -u)}" -eq 0 ]]; then
   cp "${SERVICE_SRC}" "${SERVICE_DST}"
   systemctl daemon-reload
@@ -70,11 +80,6 @@ fi
 
 echo
 echo "=== Bridge install complete ==="
-echo
-echo "CLI examples (as smartcampus, from ${SCRIPT_DIR}):"
-echo "  ${VENV_DIR}/bin/python ems_command.py --site b49 --device sma_b49 --command power_limit --percent 40"
-echo "  ${VENV_DIR}/bin/python ems_command.py --site b49 --device sma_b49 --command battery_discharge --power-w 2000"
-echo "  ${VENV_DIR}/bin/python ems_command.py --site b49 --device sma_b49 --command restore"
 echo
 echo "Logs: journalctl -u ${SERVICE_NAME} -f"
 echo

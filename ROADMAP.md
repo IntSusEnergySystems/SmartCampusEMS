@@ -1706,6 +1706,20 @@ production-impact block, deployed by moving the pin (§ 11).
 
 ### R0 — the rest of the safety net (PATCH; no production impact)
 
+*Status 2026-12-22:* steps 1–4 and 6 done on `main`, not released. 241 tests
+pass locally with the packages of `requirements.txt`; CI not run yet.
+- **1–2:** 9 fixtures for the 6 drivers in use, captured read-only on both Pis.
+  They were taken in the evening: most powers are 0, so signs and scales of
+  power are little covered. **To do:** capture again by day, with sun and a car
+  charging and, if possible, discharging. `eniris_api` (cloud, not in use) has
+  no fixture.
+- **3–4:** contract test first, then the `@register` decorator; same 7 types.
+- **6:** no server or Pi name left in code, except one comment in
+  `server/rollup.py`: its deployed copy is compared by checksum (T-DEP-3), so
+  it changes with the next bridge release (step 5). Three comments in the
+  reference copies under `config/` also stay allowlisted.
+- **5:** not started, waits for decision D9.
+
 1. **Register capture tool** `tools/capture_registers.py`: wraps the driver's
    Modbus calls (`smartcampus_ems.modbus.read_holding`, `read_input`, and the
    Sigen read helpers) with a recorder, calls `driver.read()` once, and writes

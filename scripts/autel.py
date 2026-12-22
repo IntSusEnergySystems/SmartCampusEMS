@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Autel AC chargers (B52) — read-only Modbus status. Run on the Pi (Luhan) over SSH.
+"""Autel AC chargers (B52) — read-only Modbus status. Run on the B52 Pi over SSH.
 
 Never writes. The chargers ran in Autel *EMS mode* with Eniris SmartgridOne as
 their Modbus master (docs/B52_autel_modbus.md); an Autel in EMS mode that no

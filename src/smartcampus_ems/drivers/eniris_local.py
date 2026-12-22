@@ -3,7 +3,7 @@ on the LAN, bypassing the Eniris cloud REST API.
 
 Used on B52 for battery / Autel AC / grid / building demand (the SolarEdge PV
 sum is preferred from direct Modbus — see ``docs/B52_solaredge_modbus.md``).
-The lab Pi ``Luhan`` has **no internet**, so the cloud REST driver
+The B52 Pi has **no internet**, so the cloud REST driver
 (:mod:`eniris_api`) cannot run there. The controller exposes
 ``/dataAnalysis/live`` with the same site-level aggregate (and battery SoC,
 which the cloud ``rp_one_s`` retention leaves ``null``).

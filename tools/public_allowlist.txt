@@ -1,27 +1,10 @@
 # Allowlist for tools/check_public.py --strict (ROADMAP.md, step B1).
 # Format: <path>:<text-fragment>
 # Lines matching a path and containing the fragment are allowed as WARN.
-# Only production/reference files that must stay byte-identical for 1.0.0 parity
-# belong here; R0 step 6 removes the infrastructure defaults from code.
+# Only reference copies of site files (config/) belong here, plus server/rollup.py
+# until the next bridge release (its deployed copy is compared by checksum).
 
 config/devices.b49.yaml:# B49 domestic lab — direct Modbus on 10.0.0.0/24 (Rlabo Pi).
 config/devices.b52.yaml:# here. Was a hand edit on Luhan until 2026-10-20 (docs/realtime.md §6).
 config/override.sample.b52.yaml:SC_PI=luhan-root python3 EMS/scripts/sc.py
-deploy/sync_pi.sh:#   SC_PI=rlabo-root              SSH host alias
-deploy/sync_pi.sh:SC_PI="${SC_PI:-rlabo-root}"
-scripts/autel.py:Autel AC chargers (B52) — read-only Modbus status. Run on the Pi (Luhan) over SSH.
-scripts/sc.py:``SC_PI`` selects the Pi — rlabo-root = B49, luhan-root = B52).
-scripts/sc.py:SC_PI=luhan-root sc.py charge 10000 --soc 90
-scripts/sc.py:SC_PI=luhan-root sc.py charge 11000 --device sigen_b52_dc_152 --control ev
-scripts/sc.py:SC_PI=rlabo-root   SSH host (default rlabo-root = B49; luhan-root = B52)
-scripts/sc.py:PI = os.environ.get("SC_PI", "rlabo-root")
-scripts/sc.py:# ---- B52 (Pi luhan) ----
-server/install_bridge.sh:#   cd /home/smartcampus/public_html/EMS/server
-server/install_mosquitto.sh:#   sudo bash /home/smartcampus/public_html/EMS/server/install_mosquitto.sh
-server/install_mosquitto.sh:# or after copying to /home/sylvain/scripts/:
-server/install_mosquitto.sh:#   sudo bash /home/sylvain/scripts/install_mosquitto.sh
 server/rollup.py:checkout at /home/sylvain/scripts/smartcampus-ems):
-server/smartcampus-ems-bridge.service:WorkingDirectory=/home/smartcampus/public_html/EMS/server
-server/smartcampus-ems-bridge.service:ExecStart=/home/smartcampus/public_html/EMS/server/.venv/bin/python bridge.py
-src/smartcampus_ems/drivers/eniris_local.py:The lab Pi ``Luhan`` has **no internet**, so the cloud REST driver
-tests/test_command_flow.py:# The B52 registry pins 5 on the Sigenstack (the hand edit Luhan ran).

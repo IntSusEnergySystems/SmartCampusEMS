@@ -5,6 +5,31 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- `tools/capture_registers.py`: records what one `driver.read()` exchanges with
+  a real device (read-only: Modbus writes and HTTP methods other than GET are
+  refused) as a scrubbed test fixture.
+- Fixtures of the 6 drivers in use, and tests: register replay (T-REPLAY),
+  driver contract for every registered type (T-DRV).
+
+### Changed
+- Drivers register themselves with `@register("<type>")`; same 7 types.
+- `scripts/sc.py` and `deploy/sync_pi.sh` no longer default to the B49 Pi: they
+  stop with a message when `SC_PI` is not set.
+- `server/smartcampus-ems-bridge.service` is a template;
+  `server/install_bridge.sh` fills in the user and the directory, and refuses
+  to run the bridge as root.
+
+### Fixed
+- `server/install_bridge.sh` stopped at step 3 on a new installation: it
+  compiled `ems_command.py`, which is not in this repository.
+
+### Production impact
+- DB migrations: none. Bridge: `bridge.py` and `rollup.py` unchanged, no
+  restart. Web: none.
+- Edge: no behaviour change; restart only when the Pis are next deployed.
+- Site changes required: none. Operators must set `SC_PI` to use `sc.py`.
+
 ## 1.0.0 — 2026-12-22
 
 ### Added

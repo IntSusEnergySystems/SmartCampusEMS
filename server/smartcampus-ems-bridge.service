@@ -1,3 +1,4 @@
+# Template: install_bridge.sh replaces @BRIDGE_USER@ and @BRIDGE_DIR@.
 [Unit]
 Description=Smart Campus EMS MQTT bridge (telemetry + commands)
 After=network-online.target mosquitto.service mysql.service
@@ -5,11 +6,11 @@ Wants=network-online.target
 
 [Service]
 Type=simple
-User=smartcampus
-Group=smartcampus
-WorkingDirectory=/home/smartcampus/public_html/EMS/server
+User=@BRIDGE_USER@
+Group=@BRIDGE_USER@
+WorkingDirectory=@BRIDGE_DIR@
 Environment=PYTHONUNBUFFERED=1
-ExecStart=/home/smartcampus/public_html/EMS/server/.venv/bin/python bridge.py
+ExecStart=@BRIDGE_DIR@/.venv/bin/python bridge.py
 Restart=always
 RestartSec=5
 

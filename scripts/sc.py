@@ -6,7 +6,7 @@ re-reads and applies. No venv, no server, no MQTT — just SSH + the file.
 
 Site-aware: the site (and thus the override template and the device catalogue)
 is read from the target Pi's ``EMS/config/config.yaml`` (``SC_SITE`` overrides;
-``SC_PI`` selects the Pi — rlabo-root = B49, luhan-root = B52).
+``SC_PI`` selects the Pi and has no default).
 
 Usage:
     sc.py status                 # live SMA + Ambibox state (read-only, B49)
@@ -21,8 +21,8 @@ Usage:
     sc.py charge 5000 --device ambibox_b49 --for 5m
     sc.py charge 2000 --device sigen_b49 --control ess --soc 90
     sc.py charge 5000 --device sigen_b49 --control ev
-    SC_PI=luhan-root sc.py charge 10000 --soc 90   # B52 Sigenstack ESS
-    SC_PI=luhan-root sc.py charge 11000 --device sigen_b52_dc_152 --control ev
+    SC_PI=<PI_B52> sc.py charge 10000 --soc 90   # B52 Sigenstack ESS
+    SC_PI=<PI_B52> sc.py charge 11000 --device sigen_b52_dc_152 --control ev
     sc.py wake                   # Ambibox: wake the charger
     sc.py clear                  # restore default template (all mode: none)
 
@@ -33,7 +33,7 @@ Options:
                        (SMA: battery|pv — hardware-exclusive; Sigen: ess|ev —
                        independent). Optional when the mode word is unambiguous.
     --note "…"         free-text note written into the file
-    SC_PI=rlabo-root   SSH host (default rlabo-root = B49; luhan-root = B52)
+    SC_PI=<ssh host>   SSH host or alias of the target Pi (required)
     SC_PI_DIR=~/smartcampus   EMS install root on the Pi
     SC_SITE=b52        force the site (default: read from the Pi's config.yaml)
 
@@ -51,7 +51,7 @@ import sys
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-PI = os.environ.get("SC_PI", "rlabo-root")
+PI = os.environ.get("SC_PI", "")
 PI_DIR = os.environ.get("SC_PI_DIR", "/home/pi/smartcampus")
 OVERRIDE_REL = "EMS/data/override.yaml"
 CONFIG_REL = "EMS/config/config.yaml"
@@ -90,7 +90,7 @@ DEVICE_CONTROLS: dict[str, dict[str, tuple[str, ...]]] = {
     "ambibox_b49": {
         "": ("charge", "discharge", "wake"),
     },
-    # ---- B52 (Pi luhan) ----
+    # ---- B52 ----
     "sigen_b52_stack": {
         "ess": ("charge", "discharge", "remote_ems"),  # W via 40032/40034 limits
     },
@@ -320,7 +320,14 @@ def cmd_template(args) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     global SITE
-    SITE = detect_site()
+    args_in = sys.argv[1:] if argv is None else argv
+    if PI:
+        SITE = detect_site()
+    elif not {"-h", "--help"} & set(args_in):
+        raise SystemExit(
+            "SC_PI is not set: give the SSH host of the Pi to control, "
+            "for example: SC_PI=<ssh host> sc.py status"
+        )
 
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     dev_parent = argparse.ArgumentParser(add_help=False)

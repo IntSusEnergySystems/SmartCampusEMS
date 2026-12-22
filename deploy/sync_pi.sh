@@ -5,14 +5,14 @@
 #   EMS/deploy/sync_pi.sh
 #
 # Environment:
-#   SC_PI=rlabo-root              SSH host alias
+#   SC_PI=<ssh host>              SSH host or alias of the Pi (required)
 #   SC_PI_DIR=/home/pi/smartcampus  install root on the Pi
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/../.." && pwd)"
 
-SC_PI="${SC_PI:-rlabo-root}"
+SC_PI="${SC_PI:?set SC_PI to the SSH host of the Pi}"
 SC_PI_DIR="${SC_PI_DIR:-/home/pi/smartcampus}"
 
 require_cmd() {

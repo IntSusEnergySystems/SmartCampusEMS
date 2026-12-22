@@ -378,7 +378,7 @@ class B52CommandFlowTest(unittest.TestCase):
         self.assertIn(("s", 247, 40031, 6), self.writes)
         self.assertIn(("s32", 247, 40001, -3000), self.writes)
         self.assertTrue(msg.startswith("ESS discharge mode (40031=6, ESS first) target 3.000 kW via 40001 — ⚠"))
-        # The B52 registry pins 5 on the Sigenstack (the hand edit Luhan ran).
+        # The B52 registry pins 5 on the Sigenstack (a former hand edit on the Pi).
         import yaml
         reg = yaml.safe_load((EMS_ROOT / "config" / "devices.b52.yaml").read_text(encoding="utf-8"))
         stack = next(d for d in reg["devices"] if d["dkey"] == "sigen_b52_stack")

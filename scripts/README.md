@@ -54,8 +54,8 @@ Controls per device: SMA `battery` (charge/discharge W) + `pv` (limit %) —
 (charge/discharge W, remote_ems) + `ev` (charge/discharge W max limits,
 charger_on/charger_off); Ambibox single control (charge/discharge W, wake).
 
-`SC_PI` (default: `<PI_B49>`) and `SC_PI_DIR` (default: `<PI_DIR>`)
-select the target. Off-LAN, jump through the server:
+`SC_PI` (SSH host of the Pi, required) and `SC_PI_DIR` (default: `<PI_DIR>`)
+select the target; the examples assume `export SC_PI=<PI_B49>`. Off-LAN, jump through the server:
 `ssh -J <BRIDGE_USER>@<SERVER> <PI_B49> …` (or set `SC_PI` accordingly).
 
 ## The override file (edit by hand with `nano` on the Pi)
@@ -147,5 +147,5 @@ silently drops. Register map and quirks: [`docs/B52_autel_modbus.md`](../../docs
 ## Deploying script changes
 
 ```bash
-EMS/deploy/sync_pi.sh          # rsync EMS/ to the Pi + restart the collector
+EMS/deploy/deploy.sh --pi-only      # site repository: B49 Pi (--b52-pi-only: B52)
 ```

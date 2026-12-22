@@ -66,7 +66,8 @@ behaviour.
    # Edit config.yaml: mqtt + db credentials (never commit this file)
    bash install_bridge.sh
    # Then as root:
-   sudo cp smartcampus-ems-bridge.service /etc/systemd/system/
+   sudo cp smartcampus-ems-bridge.service.local \
+     /etc/systemd/system/smartcampus-ems-bridge.service
    sudo systemctl daemon-reload
    sudo systemctl enable --now smartcampus-ems-bridge
    ```

@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
 # install_mosquitto.sh — Smart Campus EMS MQTT broker (TLS :8883, password auth)
 #
-# RUN AS ROOT on negawatt / labothap:
-#   sudo bash /home/smartcampus/public_html/EMS/server/install_mosquitto.sh
-# or after copying to /home/sylvain/scripts/:
-#   sudo bash /home/sylvain/scripts/install_mosquitto.sh
+# RUN AS ROOT on the server, from this directory:
+#   sudo bash install_mosquitto.sh
 #
 # Credentials: set env vars before running, or leave unset to auto-generate and print.
 #   MQTT_PI_USER      (default: smartcampus_pi)
