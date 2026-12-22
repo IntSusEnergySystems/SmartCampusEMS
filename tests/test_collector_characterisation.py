@@ -20,6 +20,7 @@ import contextlib
 import difflib
 import json
 import logging
+import re
 import sys
 import tempfile
 import types
@@ -60,6 +61,8 @@ from smartcampus_ems.drivers.base import Driver  # noqa: E402
 
 GOLDEN = EMS_ROOT / "tests" / "golden" / "collector"
 START = real_datetime(2026, 1, 15, 12, 0, 0, tzinfo=timezone.utc)
+# Inside a JSON string: holds the checkout's path and depends on the Python version.
+TRACEBACK = re.compile(r'Traceback \(most recent call last\):(?:[^"\\]|\\.)*')
 READ_S = 0.25            # what one device read costs on the fake clock
 
 
@@ -469,7 +472,8 @@ def play(sc: Scenario) -> str:
         override = Path(tmp) / "data/override.yaml"
         lines += ["--- override.yaml",
                   override.read_text(encoding="utf-8") if override.exists() else "(no file)\n"]
-        return "\n".join(lines).replace(tmp, "<root>")
+        text = "\n".join(lines).replace(tmp, "<root>")
+        return TRACEBACK.sub("<traceback>", text)
 
 
 class CharacterisationTest(unittest.TestCase):
