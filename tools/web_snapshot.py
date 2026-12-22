@@ -6,7 +6,8 @@ test B8 and cut-over C). It only sends GET requests to the URLs listed in
 tools/web_snapshot_urls.txt; that list must never contain a URL that changes
 state (no POST, no `burst`, no script `command`).
 
-    # take a snapshot (credentials from the environment, never on the command line)
+    # take a snapshot (credentials from the environment, never on the command line;
+    # without them, or with wrong ones, `take` refuses: exit 2 or 1)
     export EMS_WEB_AUTH='user:password'
     python3 tools/web_snapshot.py take https://smartcampus.fsa.uliege.be snap/before
 
@@ -114,8 +115,13 @@ def key(mode: str, path: str) -> str:
 
 def take(base: str, out: Path) -> int:
     auth = os.environ.get("EMS_WEB_AUTH")
-    if not auth:
-        print("warning: EMS_WEB_AUTH not set; protected pages will answer 401", file=sys.stderr)
+    if not auth and not os.environ.get("EMS_WEB_NO_AUTH"):
+        # Without credentials every protected page answers 401, in the "before"
+        # and the "after" snapshot alike, and `compare` would find nothing.
+        print("ERROR: EMS_WEB_AUTH is not set (user:password); no snapshot taken.\n"
+              "       (EMS_WEB_NO_AUTH=1 takes one anyway, for a server without login.)",
+              file=sys.stderr)
+        return 2
     out.mkdir(parents=True, exist_ok=True)
     index = []
     for mode, path in read_urls():
@@ -132,6 +138,12 @@ def take(base: str, out: Path) -> int:
         index.append(rec)
         print(f"{status}  {mode:9s} {path}")
     (out / "index.json").write_text(json.dumps(index, indent=1, sort_keys=True), encoding="utf-8")
+    refused = [r["path"] for r in index if r["mode"] not in NO_AUTH and r["status"] == 401]
+    if refused:
+        print(f"ERROR: {len(refused)} page(s) answered 401 with the credentials of "
+              f"EMS_WEB_AUTH (wrong user or password?), e.g. {refused[0]}; "
+              f"this snapshot is not valid", file=sys.stderr)
+        return 1
     return 0
 
 

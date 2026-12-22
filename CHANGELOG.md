@@ -33,6 +33,11 @@ migrations, edge restart, bridge update, web change, site changes required.
 ### Changed
 - `.gitignore`: test files in sub-folders of `tests/` are no longer ignored;
   `snap/` (web snapshots) is ignored.
+- `tools/web_snapshot.py take` refuses to run without `EMS_WEB_AUTH` (exit 2;
+  `EMS_WEB_NO_AUTH=1` for a server without login), and fails (exit 1) when a
+  protected page answers 401 with the given credentials. Before, it only
+  warned: a before/after pair taken without credentials recorded 401
+  everywhere and compared as identical.
 - **Collector (edge):** `override.py` and `setpoint_hold.py` no longer use
   `0.0` as "never read" for their monotonic timers (`62a1f74`). On a Pi booted
   less than 30 s before the collector started, `override.yaml` was not read and

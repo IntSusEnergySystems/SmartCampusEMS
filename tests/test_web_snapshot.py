@@ -110,6 +110,39 @@ class PairTests(unittest.TestCase):
         self.assertIn("after 2 rounds", log)
 
 
+class TakeTests(unittest.TestCase):
+    def take(self, status, env):
+        srv, base = serve(lambda path, n: (status, b"{}"))
+        self.addCleanup(srv.shutdown)
+        out = Path(tempfile.mkdtemp()) / "snap"
+        with mock.patch.dict(ws.os.environ, env, clear=True), \
+                mock.patch.object(ws, "read_urls", return_value=[("status401", "/a"), ("exact", "/b")]), \
+                contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = ws.take(base, out)
+        return rc, err.getvalue(), out
+
+    def test_refuses_without_credentials(self):
+        rc, err, out = self.take(200, {})
+        self.assertEqual(rc, 2)
+        self.assertIn("EMS_WEB_AUTH is not set", err)
+        self.assertFalse(out.exists())
+
+    def test_refuses_when_the_credentials_are_rejected(self):
+        rc, err, _ = self.take(401, {"EMS_WEB_AUTH": "u:wrong"})
+        self.assertEqual(rc, 1)
+        self.assertIn("answered 401", err)
+
+    def test_works_with_credentials(self):
+        rc, _, out = self.take(200, {"EMS_WEB_AUTH": "u:p"})
+        self.assertEqual(rc, 0)
+        self.assertTrue((out / "index.json").exists())
+
+    def test_no_auth_override_for_a_server_without_login(self):
+        rc, _, _ = self.take(200, {"EMS_WEB_NO_AUTH": "1"})
+        self.assertEqual(rc, 0)
+
+
 class CompareProbeTests(unittest.TestCase):
     def snapshot(self, records) -> Path:
         d = Path(tempfile.mkdtemp())

@@ -5,6 +5,7 @@
 followed step by step without guessing.
 
 Contents:
+- [Status and next steps — read this first](#status-and-next-steps--read-this-first)
 0. [Rules for whoever executes this plan](#0-rules-for-whoever-executes-this-plan)
 1. [Goal and end state](#1-goal-and-end-state)
 2. [What lives where](#2-what-lives-where)
@@ -18,6 +19,79 @@ Contents:
 10. [Test catalogue](#10-test-catalogue)
 11. [Releases, versions, upstream sync](#11-releases-versions-upstream-sync)
 12. [Open decisions for the owner](#12-open-decisions-for-the-owner)
+
+---
+
+## Status and next steps — read this first
+
+*Updated 2026-12-22, after an independent review of Phase B and its fixes.*
+
+**Done.**
+- **Phase A and B1–B5:** on `main` of this repository. CI is green on every
+  job (run `50996268342`, commit `cc4c0b3`), including the parity test
+  T-WEB-6: the web code in production and this repository's web code give
+  identical answers on 38 URLs.
+- **B6:** Pi tooling (`assemble.sh`, `push_pi.sh`, `check_dry_run.py`) is
+  done and tested. The Pis are **not** yet reconciled (B6a).
+- **B7:** port tooling is done; `tools/UPSTREAM` is `synced=33fe76c`, i.e. up
+  to date. The freeze date is not set yet (D4).
+- **B8 steps 1–10:** smartcampus branch `ems-split` is pushed to smartcampus's
+  origin (commit `f439467`), with `EMS/core` pinned to `8a00335` (on `main`
+  here). Not done: step 0 (the `v1.0.0-rc1` tag), the re-pin to that tag, and
+  the staging test.
+
+**Next steps, in this order.** Follow the linked section for the details of
+each step.
+- ⛔ marks a step that touches production. Do it only after the owner has
+  said "go" for it in the conversation (rule 4).
+- 🔍 marks a review checkpoint. Stop there, report to the owner (what you
+  ran, the outputs as counts, the commits), and wait until the owner says to
+  go on: the owner has the work reviewed at these points.
+
+| # | Step | Where | Section |
+|---|---|---|---|
+| N1 | ⛔ Bring both Pis to smartcampus `main` with the **old** tooling, from a separate worktree; then watch for one day | workstation → Pis; read-only SQL on the server | B6a |
+| N2 | Parity dry run of the new tooling against both Pis → exit 0 | workstation → Pis, read-only | B6a step 6 |
+| N3 | 🔍 Review checkpoint: Pis reconciled | — | — |
+| N4 | Tag `v1.0.0-rc1` on `main` here and push the tag; CI green on the tag | `<EMS>` | B8 step 0 |
+| N5 | Re-pin `ems-split` to `v1.0.0-rc1`; site tests; push `ems-split` | `<SC>` | B8 step 11 |
+| N6 | ⛔ Staging test on the server (`pair` old vs new → 0 differ; T-SC-PHP) | server, as `<WEB_SSH>`; workstation | B8, "Staging test" |
+| N7 | 🔍 Review checkpoint: release candidate staged | — | — |
+| N8 | Ask the owner for D4 (freeze date and cut-over night); announce the freeze | — | B7 step 2, § 6 C-7 |
+| N9 | Release `1.0.0`: version, CHANGELOG, tag; re-pin `ems-split` to `v1.0.0` | `<EMS>`, `<SC>` | B9 |
+| N10 | C-7: staging test again with `v1.0.0`. C-1: ⛔ backup of the raw readings | server | § 6 |
+| N11 | 🔍 Review checkpoint: go/no-go for the night | — | — |
+| N12 | ⛔ Cut-over night C0, steps 0–12, including the Pi deploy (step 9, D5) | workstation, server, Pis | § 6 C0 |
+| N13 | 🔍 Review checkpoint, then C+1 and C+7 checks | — | § 6 "After the cut-over" |
+
+**Before N1, ask the owner for two things:**
+1. **SSH connection reuse.** The server blocks bursts of SSH connections, and
+   both Pis are reached through it (rule 12). The owner adds
+   `ControlMaster auto`, `ControlPath ~/.ssh/cm-%r@%h:%p` and
+   `ControlPersist 10m` to the `<SERVER>` entry of `~/.ssh/config`. Do not
+   edit that file yourself.
+2. **Snapshots and browser checks.** The web password never goes into your
+   shell or a file. So the owner runs every `web_snapshot.py take` in their
+   own terminal, with `EMS_WEB_AUTH` set there (§ 6 steps 1 and 7, B8 staging
+   step 7). The owner also does the browser checks of C0 steps 7–8. You run
+   `compare` and the SQL checks.
+
+**If smartcampus `main` gets new EMS commits after N1:**
+- Port them here (B7), as before.
+- Before N12, either repeat N1–N2 with the new `main`, or add their Pi files
+  to the `--expect` list of C0 step 9. That list is in `tools/UPSTREAM_LOG.md`,
+  one line per port.
+
+**Local checkouts.** `<SC>` (`~/svn/smartcampus`) is on branch `ems-split`,
+with the submodule in `EMS/core`.
+- **Never switch `<SC>` to `main` to run the old scripts.**
+  - The old `sync_pi.sh` syncs the folder it lives in, and `EMS/core` (a
+    whole git repository) would be copied to the Pis.
+  - Use a separate worktree instead:
+    `git -C <SC> worktree add <tmp>/sc-main origin/main`.
+- **Before pushing `ems-split`**, run `git -C <SC>/EMS/core fetch origin`.
+  smartcampus checks that the pinned commit exists on GitHub
+  (`push.recurseSubmodules=check`), using the submodule's last fetch.
 
 ---
 
@@ -57,6 +131,25 @@ Contents:
     on the server). *Server*: `<SERVER>` over SSH, as the user the step names.
     Never copy this repository's `tools/`, snapshots or backups into
     `<WEBROOT>`: everything there is served on the web.
+11. **Keep the status current.**
+    - After each step, update the *Status* line at the top of its section
+      and the table "Status and next steps": date, commit ids, results as
+      counts. Commit that with the step id (`B8: status, rc1 staged`).
+    - Outputs that name hosts or devices go to a private log outside both
+      repositories (`~/ems-logs/<date>-<step>.log`), never in a commit.
+    - At a 🔍 checkpoint, stop and report.
+12. **SSH to production.**
+    - The server blocks bursts of SSH connections, and the Pis are reached
+      through it (ProxyJump). Use the multiplexed connection the owner
+      configured (see "Before N1" at the top), and leave a few seconds between
+      separate `ssh` commands.
+    - Every `ssh` call starts a new shell: `$F`, `D` and `trap` do not carry
+      over. Run each block that uses them as one call:
+      `ssh <login> 'bash -s' <<'EOF'` … `EOF` (§ 9, "Credentials").
+    - If an `ssh` fails right after an rsync to a Pi, the new files are there
+      but the collector was not restarted. Wait one minute, then run
+      `ssh <host> 'systemctl restart smartcampus-ems'` and the checks of B6a
+      step 4.
 
 **Glossary.**
 - *core*: this repository: everything that is the same for every site.
@@ -144,7 +237,7 @@ SmartCampusEMS/
   docs/                           ems_strategy, ems_control, ems_overview, realtime,
                                   monitoring_data_strategy, ems_battery_stats, devices/, history/
   tools/                          import, upstream check and port (B7), public scan + allowlist (B1),
-                                  web snapshots + volatile list (B8), test runner
+                                  web snapshots and their URL list (B8), test runner
 ```
 
 ### 2.2 smartcampus (private), after the cut-over
@@ -286,13 +379,22 @@ Facts (read-only checks of 2026-12-20):
   into `<PI_DIR>/EMS/`, excluding `config/config.yaml`, `config/*.local.yaml`,
   `data/`, `.requirements.sha256`; venv `<PI_DIR>/.venv`; service
   `smartcampus-ems` with `SMARTCAMPUS_EMS_ROOT=<PI_DIR>/EMS` and
-  `PYTHONPATH=<PI_DIR>/EMS/src`. Their Python version is not yet recorded (B2).
+  `PYTHONPATH=<PI_DIR>/EMS/src`. Python 3.11.2 on both (B2,
+  `docs/deployments.md`).
   The rsync copies the whole workstation `EMS/` folder, so the Pis also hold
   files they never run (`tests/`, `server/`, `eniris/`, `deploy/deploy.sh`,
   `deploy/update_server.sh`, `deploy/pi-root/`, documents). The tunnel scripts
   of `deploy/pi-root/` were copied to `/root/` on each Pi and do not run from
   that folder. Whether `realtime:` is on in each Pi's `config/config.yaml` is
   not recorded (C0 step 0 records it).
+- **Pi drift (read-only check of 2026-12-21):**
+  - Both Pis run **older committed versions** of several files under `src/`,
+    `scripts/` and `config/`, not the code of smartcampus `main`. Each
+    differing file equals an earlier commit; none is a local edit.
+  - Four committed fixes never reached them; on B52 that includes the fix for
+    negative SMA set-points (`24aee10`).
+  - Likely cause: the old `deploy.sh --pi-only` deploys the B49 Pi only.
+  - B6a fixes this before the cut-over.
 - **Pages served today are the imported files:** the 5 JavaScript files, 3 CSS
   files and `/monitoring/` served by `<SITE_URL>` are byte-identical to `web/`
   (checked with `tools/web_snapshot.py`).
@@ -315,13 +417,13 @@ Results: `tools/test.sh` passes: 167 Python tests OK, JavaScript syntax OK,
 public scan 0 FAIL. After an independent review of this roadmap (same day):
 `check_public.py --strict`, a null-tolerant shape comparison in
 `web_snapshot.py`, and `.gitignore` no longer hiding `tests/**/test_*.py`. `tools/check_upstream.sh` reports no smartcampus change
-after the base. Nothing is committed or pushed yet.
+after the base. (Committed and pushed in B1.)
 
 The scan knows the control-page password from a private file,
 `~/.config/smartcampus-ems/known_secrets.txt` (mode 600), never from this
 repository. Because that password equals the server's name, it only counts on
-a line that talks about credentials; rotating the password (B1) removes that
-ambiguity.
+a line that talks about credentials. The owner keeps the password for now
+(D3, 2026-12-22).
 
 **Done when:** the owner approves the first commit, made after B1 (the first
 push makes everything public).
@@ -337,9 +439,9 @@ exception: commit `62a1f74` (a fix of the override and setpoint-hold timers
 right after boot, CHANGELOG); it reaches the Pis only when they are deployed
 (D5).
 
-### B1 — Public hygiene and first push (done 2026-12-21, local commit; push pending)
+### B1 — Public hygiene and first push (done 2026-12-21; pushed)
 
-*Status 2026-12-21:* Completed using recommended decisions: `tools/public_allowlist.txt` created for untouched production/reference files, doc references replaced with § 3 placeholders, `tools/check_public.py` skips its allowlist file, `tools/test.sh` runs `--strict` (0 FAIL, 0 WARN), **D1** option (a) keep private IP/MAC addresses, **D2** attributed UCI household dataset (CC BY 4.0) in `config/profiles/README.md`, `.gitignore` rules verified. **D3** (owner action on server): rotating the control-page password remains recommended. Note: import commit `416ec4a` was already pushed to `origin/main` before B1.
+*Status 2026-12-21:* Completed using recommended decisions: `tools/public_allowlist.txt` created for untouched production/reference files, doc references replaced with § 3 placeholders, `tools/check_public.py` skips its allowlist file, `tools/test.sh` runs `--strict` (0 FAIL, 0 WARN), **D1** option (a) keep private IP/MAC addresses, **D2** attributed UCI household dataset (CC BY 4.0) in `config/profiles/README.md`, `.gitignore` rules verified. **D3:** the owner keeps the control-page password for now (decided 2026-12-22); step 5 is not done. Note: import commit `416ec4a` was already pushed to `origin/main` before B1.
 
 Changes this repository. No production access.
 
@@ -387,7 +489,7 @@ Changes this repository. No production access.
    UCI "Individual household electric power consumption" set, CC BY 4.0), add
    `config/profiles/README.md` with the attribution. If unknown, replace it with
    a synthetic profile of the same format and adapt `tests/test_overview_live.py`.
-5. **Owner action (D3), strongly recommended:** change the password of the
+5. **Owner action (D3; decided 2026-12-22: not now, keep the password):** change the password of the
    control pages on the server (it equals the server name and is written in
    smartcampus's history): `htpasswd <HTPASSWD> <user>` as `<WEB_SSH>`. Put the
    new password in `~/.config/smartcampus-ems/known_secrets.txt` on each
@@ -814,7 +916,7 @@ Tests: T-WEB-1 to T-WEB-6 (§ 10).
 
 Done when: the `php-api` job is green.
 
-### B6 — Deployment tooling (Pis and bridge) (done locally 2026-12-21; fixed 2026-12-22; Pi reconciliation B6a pending owner)
+### B6 — Deployment tooling (Pis and bridge) (done 2026-12-21; fixed 2026-12-22, on `main`; Pi reconciliation B6a next)
 
 *Status 2026-12-21:* Created `deploy/assemble.sh` (excludes `*.egg-info/`), `deploy/push_pi.sh`, `deploy/push_server.sh`, `deploy/check_dry_run.py`, `tests/test_check_dry_run.py`, and `tests/test_assemble.py` (3/3 OK). Read-only `push_server.sh --check` reported **`identical`**. Read-only Pi dry runs against base commit `858a4f4` detected **content drift** vs the base commit (reported to the owner outside this repo, counts only: B49: 3 `src/`, 1 `scripts/`, 2 new `config/` files; B52: 4 `src/` + 1 `.bak` file, 1 `scripts/`, 2 modified + 2 new `config/` files; plus timestamp/permission-only flags and non-empty excluded dirs). Per B6 step 5, **stop before deploying to Pis** until the owner reconciles the drift.
 
@@ -900,40 +1002,141 @@ the dry runs above), T-DEP-3 (`push_server.sh --check`).
 
 Done when: both dry runs show no change to runtime files.
 
-### B6a — Reconcile the Pis (owner; before the freeze)
+### B6a — Reconcile the Pis (next step N1–N2; ⛔ production)
 
-Both Pis run older committed code than smartcampus `main` (B6 revision
-note): the B6 dry run cannot pass, and switching them at C0 would bring four
-behaviour changes at once. Deploy them first with the **old** tooling, in a
-quiet window of their own (decision D10):
+*Status 2026-12-22:* not started. The owner approved it on 2026-12-22. The
+date is the executor's choice, in a quiet window, with the owner's "go" on
+that day.
 
-1. *Workstation, smartcampus on `main` (pulled, clean):* note the commit
-   (`git rev-parse HEAD`). `sync_pi.sh` has no dry run; this is its rsync with
-   `-n` and `--checksum` (content changes only), per Pi:
+**Why.** Both Pis run older committed code than smartcampus `main` (§ 3,
+"Pi drift"). As long as they do, the parity dry run of B6 step 5 cannot pass,
+and deploying at C0 would bring four behaviour changes at once. So deploy them
+first, from smartcampus `main`, with the **old** tooling (`deploy.sh` and
+`sync_pi.sh` as they are on `main`), in a window of their own.
+
+**Decision recorded 2026-12-22:** B52 holds a file named `*.bak-20261215`.
+The owner says it does not matter: the sync deletes it, which is fine.
+
+Placeholders: § 3; values in `<SC>/EMS/deploy/HOSTS.md`. The old `deploy.sh`
+knows the Pi aliases itself: `--pi-only` deploys `<PI_B49>`, `--b52-pi-only`
+deploys `<PI_B52>`. Keep every output in the private log (rule 11), never in
+a commit.
+
+1. **Worktree** (*workstation*). Never switch `<SC>` itself; see "Local
+   checkouts" at the top.
+   - First check that every EMS commit of smartcampus `main` is already ported
+     here: `tools/check_upstream.sh <SC>` (run in `<EMS>`) → `up to date`.
+     Otherwise do B7 first.
+   - Then create the worktree and note its commit: that is `<R>`, the
+     reconciliation commit. Write it in the log and in this section's status
+     line.
    ```bash
+   mkdir -p ~/ems-logs                       # private log folder (rule 11)
+   git -C <SC> fetch origin
+   git -C <SC> worktree add <tmp>/sc-main origin/main
+   git -C <tmp>/sc-main log --oneline -1
+   ```
+2. **Quiet window.**
+   - *Read-only, on the server as `<BRIDGE_USER>`, in one `ssh … 'bash -s'`
+     call with `$F` built as in § 9 "Credentials" (rule 12):* run the first
+     three queries of C0 step 0:
+     - no command waiting;
+     - no EV charging;
+     - telemetry flowing for both sites.
+   - *From the workstation, read-only:* record each Pi's error baseline,
+     `ssh <host> 'journalctl -u smartcampus-ems --since "-1h" --no-pager | grep -cE "ERROR|Traceback"'`,
+     in the log.
+   - *From the workstation, ⛔ (it writes a file on each Pi; covered by that
+     day's "go"):* record each Pi's operator files, and back up its code on
+     the Pi itself. The backup is outside `EMS/`, so the sync does not touch
+     it:
+   ```bash
+   ssh <PI_B49> 'cat <PI_DIR>/EMS/data/override.yaml <PI_DIR>/EMS/data/pilot.yaml'
+   ssh <PI_B49> 'tar czf <PI_DIR>/ems-before-b6a-<date>.tgz --exclude=EMS/data -C <PI_DIR> EMS && ls -l <PI_DIR>/ems-before-b6a-<date>.tgz'
+   ```
+   Do the same for `<PI_B52>`. A missing `override.yaml` or `pilot.yaml` is
+   fine: write "absent" in the log.
+
+   If a check fails (charging, a pending command, no telemetry), stop: choose
+   another window.
+3. **Dry runs** (*read-only*, workstation). `sync_pi.sh` has no dry run; this
+   is its own rsync with `-n`, plus `--checksum` so that only content changes
+   are listed. For B49:
+   ```bash
+   cd <tmp>/sc-main
    rsync -n -az --checksum --itemize-changes --delete \
      --exclude='config/config.yaml' --exclude='config/*.local.yaml' --exclude='data/' \
      --exclude='.requirements.sha256' --exclude='__pycache__/' --exclude='*.pyc' \
-     EMS/ <PI_B49>:<PI_DIR>/EMS/
+     EMS/ <PI_B49>:<PI_DIR>/EMS/ > ~/ems-logs/<date>-b6a-b49-dry.txt; echo "rsync exit $?"
    ```
-   Read both outputs with the B6 drift list: the changed `src/`, `scripts/`
-   and `config/` files must be the drift files. On B52, `--delete` removes the
-   `.bak-20261215` file: ask who made it first; it may mark a deliberate
-   rollback (B52's `modbus.py` is the version before the SMA fix `24aee10`).
-   If it was deliberate, stop: the owner decides what B52 runs.
-2. Deploy one Pi at a time: `bash EMS/deploy/deploy.sh --pi-only` (B49), then
-   `bash EMS/deploy/deploy.sh --b52-pi-only`. After each, as in C0 step 9:
-   collector journal clean, readings within 2 minutes, `override.yaml` and
-   `pilot.yaml` unchanged. (The old `update.sh` stops before the restart if
-   `data/override.yaml` is missing: then
-   `ssh <host> sudo systemctl restart smartcampus-ems`.)
-3. Watch one day (Ambibox wake-ups, Sigen DC sessions, SMA set-points on B52).
-4. Re-run the B6 step 5 dry runs against the commit of step 1 → exit 0.
+   Then the same with `<PI_B52>`, written to `…-b52-dry.txt`.
 
-Rollback: the same with a worktree at the commit the Pi ran before (B6 drift
-list: per Pi, the newest commit among its files).
+   Expected:
+   - `rsync exit 0`;
+   - changed or new files (`<f…` lines) under `src/`, `scripts/`, `config/`,
+     `deploy/`, `tests/`, `server/` and documents;
+   - **no `*deleting` line under `src/` or `config/`**, except the
+     `*.bak-20261215` file on B52.
 
-### B7 — Upstream sync and freeze (done locally 2026-12-21; freeze date pending owner)
+   Anything else: stop and report (🔍).
+4. **Deploy B49, then check it** (*⛔ production*):
+   ```bash
+   cd <tmp>/sc-main && bash EMS/deploy/deploy.sh --pi-only
+   ```
+   It rsyncs `EMS/`, then runs `EMS/deploy/update.sh` on the Pi: pip install
+   if `requirements.txt` changed, then a restart of `smartcampus-ems`
+   (~10 s). Then check, within 5 minutes:
+   - `ssh <PI_B49> 'systemctl is-active smartcampus-ems; journalctl -u smartcampus-ems --since "-10min" --no-pager'`
+     → `active`. Count the `ERROR` and `Traceback` lines after the restart:
+     no more per 10 minutes than the baseline of step 2, and no new kind of
+     error;
+   - on the server:
+     `SELECT site, MAX(ts), UTC_TIMESTAMP() FROM ems_readings WHERE ts > UTC_TIMESTAMP() - INTERVAL 10 MINUTE GROUP BY site;` → the site's `MAX(ts)` is less than 2 minutes before `UTC_TIMESTAMP()` on the same row (both UTC);
+   - `override.yaml` and `pilot.yaml` → identical to step 2.
+
+   If the old `update.sh` stopped before the restart (it does when
+   `data/override.yaml` is missing), restart by hand:
+   `ssh <PI_B49> 'systemctl restart smartcampus-ems'`.
+
+   If a check fails, roll back this Pi (below) and stop.
+5. **Deploy B52 the same way**, once B49 is fine: run
+   `bash EMS/deploy/deploy.sh --b52-pi-only`, then the checks of step 4 with
+   `<PI_B52>` and the `b52` row.
+
+   Then `git -C <SC> worktree remove <tmp>/sc-main`, and **watch for one
+   day**. Read each Pi's collector journal for new errors (Ambibox wake-ups,
+   Sigen DC sessions, SMA set-points). Check that readings keep arriving for
+   both sites. Check that a command from the control pages still goes
+   `pending` → `done` or `failed` within ~10 s (C0 step 8 explains why both
+   are fine).
+6. **Parity dry run of the new tooling** (N2, *read-only*, workstation, in
+   `<EMS>`). This is B6 step 5, with `<R>` in place of `858a4f4`:
+   ```bash
+   git -C <SC> worktree add <tmp>/sc-r <R>
+   deploy/assemble.sh . <tmp>/sc-r/EMS <tmp>/tree
+   E="--expect src/smartcampus_ems/override.py --expect src/smartcampus_ems/setpoint_hold.py --expect deploy/update.sh"
+   deploy/push_pi.sh <tmp>/tree <PI_B49> <PI_DIR> --dry-run > ~/ems-logs/<date>-b6a-b49-parity.txt
+   python3 deploy/check_dry_run.py ~/ems-logs/<date>-b6a-b49-parity.txt $E   # → exit 0
+   deploy/push_pi.sh <tmp>/tree <PI_B52> <PI_DIR> --dry-run > ~/ems-logs/<date>-b6a-b52-parity.txt
+   python3 deploy/check_dry_run.py ~/ems-logs/<date>-b6a-b52-parity.txt $E   # → exit 0
+   git -C <SC> worktree remove <tmp>/sc-r
+   rm -rf <tmp>/tree
+   ```
+   The dry run also lists deletions of files the Pis never run: `tests/`,
+   `server/`, `eniris/`, the site scripts of `deploy/`, documents. Those are
+   expected and allowed. A refusal names the line; report it (🔍).
+
+**Rollback of one Pi** (any time). Restore the backup of step 2, then restart:
+```bash
+ssh <host> 'cd <PI_DIR> && rm -rf EMS.new && mkdir EMS.new && tar xzf ems-before-b6a-<date>.tgz -C EMS.new && rsync -a --delete --exclude=data/ EMS.new/EMS/ EMS/ && rm -rf EMS.new && systemctl restart smartcampus-ems'
+```
+Then repeat the checks of step 4. Delete the `.tgz` backups after the
+cut-over (C+7).
+
+**Done when:** both Pis run `<R>`, the day of watching shows no new error, and
+both parity dry runs exit 0.
+
+### B7 — Upstream sync and freeze (tooling done 2026-12-21, on `main`; freeze date pending owner, D4)
 
 *Status 2026-12-21:* Created `tools/port_upstream.py` and `tools/UPSTREAM_LOG.md`. Reviewed `33fe76c` (site-only docs), updated `tools/UPSTREAM` `synced=33fe76c…`; `tools/check_upstream.sh` reports up to date. **D4** (freeze/cut-over date; recommended: cut over with `1.0.0`) remains with the owner.
 
@@ -970,16 +1173,29 @@ list: per Pi, the newest commit among its files).
    co-developer has commits in `EMS/`).
 3. At the freeze, `tools/check_upstream.sh` must print `up to date`.
 
-### B8 — smartcampus branch `ems-split`, and staging test (local branch ready 2026-12-21; push, tag, and staging pending owner)
+### B8 — smartcampus branch `ems-split`, and staging test (steps 1–10 done; steps 0, 11 and the staging test next: N4–N6)
 
-*Status 2026-12-21:* Created local branch `ems-split` in `smartcampus` (not pushed; `main` untouched) with `EMS/core` submodule pinned to green commit `62a1f74` (re-pin to `v1.0.0-rc1` once owner approves tagging/pushing), moved files deleted per manifest, 14 symlinks created (0 broken), Basic Auth moved into root `.htaccess`, `EMS/ems_host.php` and `EMS/ems_host_ocpp.php` added, 7 site strategy tests updated (116/116 OK), and `update_server.sh` + `deploy.sh` updated (`bash -n` OK). Core tests pass via submodule (172/172 OK). Remaining for B8: owner approval to push `v1.0.0-rc1` and `ems-split`, plus staging test on server (needs `<WEB_SSH>` access and `EMS_WEB_AUTH`).
+*Status 2026-12-21:* Created local branch `ems-split` in `smartcampus` (`main` untouched) with the `EMS/core` submodule; moved files deleted per the manifest; 14 new symlinks (16 with `controlb49`/`controlb52`; 0 broken); Basic Auth moved into the root `.htaccess`; `EMS/ems_host.php` and `EMS/ems_host_ocpp.php` added; 7 site strategy tests updated (116/116 OK); `update_server.sh` and `deploy.sh` updated.
+
+*Status 2026-12-22:* after the review, `update_server.sh` and `deploy.sh` fixed (steps 8–9), `EMS/core` pinned to `8a00335` (commit `f439467`), and `ems-split` **pushed** to smartcampus's origin (step 10). `EMS/ems_host.php` is byte-identical to `examples/host/ems_host.smartcampus.php`. Next: step 0 (tag `v1.0.0-rc1`), step 11 (re-pin to it), then the staging test.
 
 Changes **smartcampus**, on a new branch `ems-split` (never on `main`). Run on
 the workstation unless a step says otherwise.
 
-0. In this repository, when B1–B7 are done: tag a release candidate and push
-   it (owner approval): `git tag -a v1.0.0-rc1 -m "1.0.0 release candidate 1"`
-   then `git push origin v1.0.0-rc1`. Later fixes give `-rc2`, `-rc3`…
+0. In this repository (N4), when B6a is done: on an up-to-date `main` with a
+   clean tree, run `tools/test.sh` and `python3 tools/check_public.py --strict`
+   (both exit 0), then tag a release candidate and push the tag:
+   ```bash
+   git -C <EMS> checkout main && git -C <EMS> pull --ff-only
+   (cd <EMS> && python3 tools/check_public.py --strict) && git -C <EMS> push origin main   # status commits first
+   git -C <EMS> tag -a v1.0.0-rc1 -m "1.0.0 release candidate 1"
+   git -C <EMS> push origin v1.0.0-rc1
+   git -C <EMS> fetch origin && git -C <EMS> merge-base --is-ancestor v1.0.0-rc1 origin/main && echo on-main   # → on-main
+   ```
+   The tagged commit must be on `origin/main`. smartcampus refuses to push a
+   pin to a commit that is on no remote **branch** (a tag does not count).
+   CI runs on the tag; wait until every job is green
+   (`gh run list --limit 3`). Later fixes give `-rc2`, `-rc3`…
 1. `cd <SC> && git fetch && git checkout -b ems-split origin/main`
 2. Add the submodule with the **https** URL (the server and Pis fetch it
    without keys; the repository is public), pin it, record the pin:
@@ -1069,6 +1285,20 @@ the workstation unless a step says otherwise.
    refuses to start when `EMS/core` is not at the pinned commit. Host names
    come from `EMS/deploy/HOSTS.md` values, as today.
 10. Push `ems-split` to smartcampus's origin (private), with the owner's approval.
+    *(Done 2026-12-22.)*
+11. **Re-pin to the release candidate** (N5), in `<SC>` on `ems-split`:
+    ```bash
+    cd <SC> && git checkout ems-split && git pull --ff-only
+    git -C EMS/core fetch --tags origin && git -C EMS/core checkout v1.0.0-rc1
+    git add EMS/core && git commit -m "B8: pin EMS core v1.0.0-rc1"
+    (cd EMS && python3 -m unittest discover -s tests)               # → Ran 116 tests … OK
+    (cd EMS/core && PYTHONPATH=src python3 -m unittest discover -s tests)   # → OK
+    find . -path ./EMS/core -prune -o -path ./.git -prune -o -path ./.venv -prune -o -xtype l -print   # → nothing
+    git push
+    ```
+    If `git push` says the submodule has commits on no remote, run
+    `git -C EMS/core fetch origin` and push again. Never push to the
+    submodule from here.
 
 **Staging test on the server** (no root; production untouched):
 1. *As `<WEB_SSH>`, read-only:*
@@ -1076,16 +1306,23 @@ the workstation unless a step says otherwise.
    (an untracked file there would block the switch at C0: report it);
    `git -C <WEBROOT> fetch && git -C <WEBROOT> log --oneline HEAD..origin/main`
    → empty (otherwise those commits would also go live at C0: report them).
+   Exceptions, expected if the server is still at `858a4f4`: `0b2c885`
+   (images under `technical/`, no code) and `33fe76c` (two documents under
+   `EMS/`, which is not served). Write the list in the log: C0 step 3 accepts
+   exactly these.
 2. *As `<WEB_SSH>`:*
    `git clone --branch ems-split --recurse-submodules <smartcampus origin URL> ~/staging_html`
+   (`<smartcampus origin URL>` = the output of `git -C <WEBROOT> remote get-url origin`;
+   the submodule comes from GitHub over https)
    (outside `<WEBROOT>`: not served), then
    `install -m 600 <WEBROOT>/includes/config.php ~/staging_html/includes/config.php`.
 3. `cd ~/staging_html && php tests/run.php` → all pass (T-SC-PHP; it reads
    `assets/js/monitoring.js` and `includes/ems_devices.php` through the links).
 4. Also clone the code in production, the same way:
-   `git clone --branch main <smartcampus origin URL> ~/staging_old` and the
-   same `install` of `config.php`; `git -C ~/staging_old rev-parse HEAD` must
-   equal `git -C <WEBROOT> rev-parse HEAD`.
+   `git clone <smartcampus origin URL> ~/staging_old`, then put it on the
+   commit production runs:
+   `git -C ~/staging_old checkout --detach "$(git -C <WEBROOT> rev-parse HEAD)"`,
+   and the same `install` of `config.php` into `~/staging_old/includes/`.
 5. In a `tmux` session, start both: `php -S 127.0.0.1:8098 -t ~/staging_old`
    and `php -S 127.0.0.1:8099 -t ~/staging_html`. PHP's built-in server
    ignores `.htaccess` (no login, no redirects) and follows symlinks. Both read
@@ -1103,13 +1340,20 @@ the workstation unless a step says otherwise.
    release until explained. (The `status401` and `denied` lines are skipped:
    they test Apache, at C0 step 7.)
 7. For C0, list the volatile URLs of production (the owner sets
-   `EMS_WEB_AUTH=<user>:<password>` in the shell, never in a file):
+   `EMS_WEB_AUTH=<user>:<password>` in their own shell, never in a file;
+   about 5 minutes between the two snapshots):
    ```bash
    python3 tools/web_snapshot.py take <SITE_URL> snap/prod1
    python3 tools/web_snapshot.py take <SITE_URL> snap/prod2
    python3 tools/web_snapshot.py compare snap/prod1 snap/prod2
    ```
-   and write the URLs that differ in `tools/web_snapshot_volatile.txt`.
+   The owner runs the two `take` commands in their own terminal; you run
+   `compare`. For every `exact` URL that differs, change its mode to `shape`
+   in `tools/web_snapshot_urls.txt`, as the tool's docstring says. Then the
+   owner takes `prod1` and `prod2` again, and `compare` must print `0 differ`.
+   Commit the list (`B8: volatile URLs compared by shape`) and push `main`.
+   If a `shape` URL differs between the two production snapshots, report it
+   (🔍).
 8. Stop the servers and the tunnel; `rm -rf ~/staging_html ~/staging_old`
    (they hold copies of `config.php`).
 
@@ -1118,17 +1362,40 @@ is clean, and the owner approves.
 
 ### B9 — Release 1.0.0
 
-1. In this repository: `version = "1.0.0"` in `pyproject.toml`; CHANGELOG
-   section `## 1.0.0 — <date>` with the production-impact block:
-   *DB migrations: none. Edge: the timer fix `62a1f74` and `update.sh`,
-   applied when the Pis are deployed (D5; restart ~10 s). Bridge:
-   identical, no restart. Web: files served from the submodule through
-   symlinks, same URLs and responses. Site changes required: smartcampus branch
-   `ems-split`.*
-2. `git tag -a v1.0.0 -m "1.0.0 parity"` and push the tag (owner approval).
-3. In smartcampus `ems-split`:
-   `git -C EMS/core fetch --tags && git -C EMS/core checkout v1.0.0 && git add EMS/core && git commit -m "EMS core v1.0.0"`;
-   run the site tests again; push the branch (owner approval).
+In `<EMS>` on an up-to-date `main` (N9). Steps in this order:
+
+1. **Version and CHANGELOG.**
+   - Set `version = "1.0.0"` in `pyproject.toml`.
+   - In `CHANGELOG.md`, rename `## Unreleased` to `## 1.0.0 — <date>` and add
+     an empty `## Unreleased` above it.
+   - Keep the "Production impact" block. It must say:
+     *DB migrations: none. Edge: the timer fix `62a1f74` and `update.sh`,
+     applied when the Pis are deployed (D5; restart ~10 s). Bridge: identical,
+     no restart. Web: files served from the submodule through symlinks, same
+     URLs and responses. Site changes required: smartcampus branch
+     `ems-split`.*
+2. **Commit, test, push** (rule 2):
+   ```bash
+   git -C <EMS> commit -am "B9: release 1.0.0"
+   (cd <EMS> && tools/test.sh && python3 tools/check_public.py --strict)   # → both exit 0
+   git -C <EMS> push origin main
+   ```
+   Wait until CI on `main` is green.
+3. **Tag**, as in B8 step 0:
+   ```bash
+   git -C <EMS> tag -a v1.0.0 -m "1.0.0 parity"
+   git -C <EMS> push origin v1.0.0
+   git -C <EMS> fetch origin && git -C <EMS> merge-base --is-ancestor v1.0.0 origin/main && echo on-main   # → on-main
+   ```
+   CI must be green on the tag.
+4. **Re-pin smartcampus**, as in B8 step 11 with `v1.0.0`, in `<SC>` on
+   `ems-split`:
+   ```bash
+   git -C EMS/core fetch --tags origin && git -C EMS/core checkout v1.0.0
+   git add EMS/core && git commit -m "B9: pin EMS core v1.0.0"
+   ```
+   Then run the site tests and the core tests, check the links, and
+   `git push`.
 
 ---
 
@@ -1183,10 +1450,16 @@ the user each step names. `$F` is an option file built as in § 9
      and the same for `<PI_B52>` (a missing file is fine: log "absent").
    - *as `<WEB_SSH>`:* `git -C <WEBROOT> rev-parse HEAD` → the **rollback
      commit**, in the log; `git -C <WEBROOT> status --porcelain` → empty;
-     `ls <WEBROOT>/.migrations | wc -l` → 32.
+     `ls <WEBROOT>/.migrations | wc -l` → 32; baseline of broken links:
+     `cd <WEBROOT> && find . -path ./.git -prune -o -xtype l -print | sort > ~/links-before.txt; wc -l < ~/links-before.txt`.
+   - each Pi's error baseline, as in B6a step 2, in the log.
    If any check fails: stop; the night is off.
-1. **Snapshot before** (workstation, `EMS_WEB_AUTH` set by the owner):
+1. **Snapshot before.** The owner runs this in their own terminal, in `<EMS>`,
+   with `EMS_WEB_AUTH` set there:
    `python3 tools/web_snapshot.py take <SITE_URL> snap/before`.
+   `take` refuses to run without credentials (exit 2) and refuses when they
+   are wrong (exit 1). A snapshot made after such a refusal does not exist:
+   stop.
 2. **Backup without raw readings** (*as `<BRIDGE_USER>`*). First check which
    object types exist:
    `SELECT (SELECT COUNT(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA='smartcampus') AS routines, (SELECT COUNT(*) FROM information_schema.EVENTS WHERE EVENT_SCHEMA='smartcampus') AS events;`
@@ -1201,16 +1474,33 @@ the user each step names. `$F` is an option file built as in § 9
    Expected as at C-1. If mysqldump refuses an option for lack of privilege,
    drop that option, and log the output of `SHOW EVENTS` and
    `SHOW PROCEDURE STATUS WHERE Db='smartcampus'` instead.
-3. **Merge** `ems-split` into smartcampus `main` and push (owner). Then *as
-   `<WEB_SSH>`*: `git -C <WEBROOT> fetch && git -C <WEBROOT> log --oneline HEAD..origin/main`
-   → only the commits of `ems-split` and the merge. Anything else: stop and ask.
+3. **Merge** `ems-split` into smartcampus `main` and push. Use a real merge
+   commit (`--no-ff`: the rollback reverts it), made in a separate worktree,
+   never in `<SC>`:
+   ```bash
+   git -C <SC> fetch origin
+   git -C <SC> worktree add <tmp>/sc-merge origin/main
+   git -C <tmp>/sc-merge merge --no-ff origin/ems-split -m "C0: merge ems-split (EMS core v1.0.0)"
+   git -C <tmp>/sc-merge push origin HEAD:main
+   git -C <tmp>/sc-merge rev-parse HEAD          # → the merge commit, in the log
+   git -C <SC> worktree remove <tmp>/sc-merge
+   ```
+   - A conflict on a file that `ems-split` deletes (`EMS/src/…`, a moved web
+     file) means that `main` changed it after the split. Check
+     `tools/UPSTREAM_LOG.md`: if the change is ported, keep the deletion
+     (`git rm <file>`). If it is not ported, stop: the night is off.
+   - Then, *as `<WEB_SSH>`*:
+     `git -C <WEBROOT> fetch && git -C <WEBROOT> log --oneline HEAD..origin/main`
+     → the merge, the `ems-split` commits, and the commits that staging step 1
+     listed (for example `0b2c885` and `33fe76c` if the server is still at
+     `858a4f4`). Anything else: stop and ask.
 4. **Web switch** (*as `<WEB_SSH>`*):
    ```bash
    cd <WEBROOT>
    git pull --ff-only
    git submodule update --init --recursive
    git -C EMS/core describe --tags                     # → v1.0.0
-   find . -path ./EMS/core -prune -o -xtype l -print   # → nothing (no broken link)
+   find . -path ./.git -prune -o -xtype l -print | sort | comm -13 ~/links-before.txt -   # → nothing new
    ```
    **At once**, from the workstation (the login moved from `control/.htaccess`
    to the root `.htaccess`): `curl -s -o /dev/null -w '%{http_code}\n' <SITE_URL>/controlb49/api.php?action=devices`
@@ -1230,22 +1520,29 @@ the user each step names. `$F` is an option file built as in § 9
    `already applied:` lines.
 6. **Wait 3 minutes**: PHP keeps resolved file paths for up to 120 s
    (`realpath_cache_ttl`); or ask root to reload Apache.
-7. **Snapshot after** (workstation): `take <SITE_URL> snap/after`, then
-   `compare snap/before snap/after` → only the URLs of
-   `tools/web_snapshot_volatile.txt` may differ. A `status401` line saying
-   `authentication is OFF`, or a `denied` line saying `must not be served`,
-   means a page or a source file is open: roll back at once. Open in a browser and log in
-   once: `/controlb49/`, `/controlb52/`, both `overview.html`, `script.html`,
-   `/monitoring/`.
+7. **Snapshot after.** The owner runs `take <SITE_URL> snap/after` in their
+   terminal. Then you run `python3 tools/web_snapshot.py compare snap/before snap/after`
+   → `0 differ` (the volatile URLs are compared by shape since B8 staging
+   step 7).
+   - A `status401` line saying `authentication is OFF`, or a `denied` line
+     saying `must not be served`, means a page or a source file is open: roll
+     back at once.
+   - The owner opens in a browser and logs in once: `/controlb49/`,
+     `/controlb52/`, both `overview.html`, `script.html`, `/monitoring/`.
 8. **Command path, without moving any device:** on `/controlb49/overview.html`
    switch « Mode rapide » on, then off. In `ems_commands`, the new rows for
    `_ems` with command `burst` go from `pending` to `sent`, then to `done` **or**
    `failed`, within ~10 s. Both prove the path web → database → bridge → MQTT →
    Pi → feedback: a Pi whose `realtime` is off (step 0) answers `failed` by
    design. Same on `/controlb52/overview.html`. A row still `pending` or `sent`
-   after 30 s: something is broken; roll back.
+   after 30 s: something is broken; roll back. The owner clicks; you watch
+   with
+   `SELECT id, site, status, created_at, sent_at, done_at FROM ems_commands WHERE device = '_ems' ORDER BY id DESC LIMIT 4;`
 9. **Pis** (decision D5). Dry run first, on the workstation, in `<SC>` on
-   `main` after the merge (`git pull && git submodule update --init`):
+   `main` after the merge. Bring `<SC>` there in one step, without stopping on
+   the old `main`:
+   `git -C <SC> fetch origin main:main && git -C <SC> checkout main && git -C <SC> submodule update --init`,
+   then check `git -C <SC> log --oneline -1` → the merge commit.
    ```bash
    bash EMS/deploy/deploy.sh --pi-only --all-pis --dry-run \
      --expect src/smartcampus_ems/override.py \
@@ -1257,12 +1554,14 @@ the user each step names. `$F` is an option file built as in § 9
    and `python3 EMS/core/deploy/check_dry_run.py <tmp>/<pi>.txt` with the
    same `--expect` options.) The three expected files are the `62a1f74` fix
    and `update.sh` (CHANGELOG); B6a must be done, or the dry run is refused.
-   If the owner chose to redeploy now: `bash EMS/deploy/deploy.sh --pi-only`,
-   then `--b52-pi-only`, one Pi at a time (each collector restarts for
-   ~10 s; `push_pi.sh` checks its own dry run before copying). After
-   each: `ssh <host> 'journalctl -u smartcampus-ems -n 50 --no-pager'` shows no
-   error; new rows in `ems_readings` for that site within 2 minutes;
-   `override.yaml` and `pilot.yaml` unchanged (compare with step 0).
+   The options of `deploy.sh` act **in the order given**: `--pi-only --all-pis`
+   = both Pis and no server; `--all-pis --pi-only` = the B49 Pi only.
+   D5 is decided (redeploy at the cut-over): `bash EMS/deploy/deploy.sh --pi-only`,
+   then `bash EMS/deploy/deploy.sh --b52-pi-only`, one Pi at a time (each
+   collector restarts for ~10 s; `push_pi.sh` checks its own dry run before
+   copying). After each, the checks of B6a step 4: error count against the
+   baseline of step 0, fresh readings for that site, `override.yaml` and
+   `pilot.yaml` unchanged (compare with step 0).
 10. **Bridge:** `EMS/core/deploy/push_server.sh <SERVER> <BRIDGE_DIR> --check`
     → `identical`. Nothing to do.
 11. **Watch 30 minutes:** readings arriving for both sites; the next rollup run
@@ -1282,17 +1581,22 @@ the user each step names. `$F` is an option file built as in § 9
   find . -xtype l                        # → nothing
   git status --porcelain                 # → empty
   ```
-  Wait 3 minutes (step 6), then take a snapshot and compare it with
-  `snap/before` → only volatile URLs differ. Later, the owner reverts the
+  Wait 3 minutes (step 6), then the owner takes a snapshot and you compare
+  it with `snap/before` → `0 differ`. Later, the owner reverts the
   merge on GitHub (`git revert -m 1 <merge commit>` on `main`, pushed); the
   server's `main` is then an ancestor of `origin/main` and the next
   `git pull --ff-only` works.
 - **Database:** nothing to undo: 1.0.0 applies no schema change and writes no
   data (check: `ls <WEBROOT>/.migrations | wc -l` → 32).
 - **Pis** (only if step 9 ran for real): on the workstation,
-  `git -C <SC> worktree add <tmp>/sc-old <rollback commit>`, then
+  `git -C <SC> worktree add <tmp>/sc-old <R>` (`<R>`: the commit the Pis were
+  brought to in B6a, in its status line), then
   `SC_PI=<PI_B49> bash <tmp>/sc-old/EMS/deploy/sync_pi.sh` and the same with
-  `SC_PI=<PI_B52>` (the old script syncs the tree it lives in).
+  `SC_PI=<PI_B52>` (the old script syncs the tree it lives in; never run it
+  from `<SC>` itself, which holds `EMS/core`). The old `update.sh` stops
+  before the restart when `data/override.yaml` is missing: then
+  `ssh <host> 'systemctl restart smartcampus-ems'`. Then the checks of B6a
+  step 4.
 - **Bridge:** untouched.
 
 ### After the cut-over
@@ -1570,19 +1874,32 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
     <BRIDGE_DIR>/.venv/bin/python - "$F" <<'PY'
     import sys, yaml
     d = yaml.safe_load(open("<BRIDGE_DIR>/config.yaml"))["db"]
-    open(sys.argv[1], "w").write('[client]\nuser="%s"\npassword="%s"\nhost="%s"\n'
-                                 % (d["user"], d["pass"], d.get("host", "localhost")))
+    def q(v):  # option-file value: \ doubled, quoted with " or '
+        v = str(v).replace("\\", "\\\\")
+        if '"' not in v: return '"%s"' % v
+        if "'" not in v: return "'%s'" % v
+        sys.exit("a database setting contains both quote characters")
+    open(sys.argv[1], "w").write("[client]\nuser=%s\npassword=%s\nhost=%s\n"
+                                 % (q(d["user"]), q(d["pass"]), q(d.get("host", "localhost"))))
     PY
     ```
   - *as `<WEB_SSH>`* (migrations, `update_server.sh`), from the site's PHP
     configuration:
-    ```bash
-    umask 077; F=$(mktemp); trap 'rm -f "$F"' EXIT
-    php -r '$d = (include "<WEBROOT>/includes/config.php")["db"];
-            printf("[client]\nuser=\"%s\"\npassword=\"%s\"\nhost=\"%s\"\n", $d["user"], $d["pass"], $d["host"]);' > "$F"
-    ```
+    the same code as `EMS/deploy/update_server.sh` (which quotes and escapes
+    the values): copy its `php -r '…' "<WEBROOT>/includes/config.php" > "$F"`
+    block, after `umask 077; F=$(mktemp); trap 'rm -f "$F"' EXIT`.
   Check: `mysql --defaults-extra-file="$F" -N -e "SELECT 1" smartcampus` → `1`.
-  Never print `$F`.
+  Never print `$F`. `$F` lives as long as its shell: build it and run the
+  commands that use it in **one** call (rule 12), for example
+  ```bash
+  ssh <login> 'bash -s' <<'EOF'
+  set -euo pipefail
+  umask 077; F=$(mktemp); trap 'rm -f "$F"' EXIT
+  …build $F as above…
+  mysql --defaults-extra-file="$F" -N smartcampus -e "SELECT 1"
+  …the step's queries…
+  EOF
+  ```
 - **Windows.** Any release that stops the bridge or applies a migration is
   deployed in a quiet window: preconditions of C0 step 0, no command queued
   during the window, the bridge stopped as briefly as possible (telemetry is lost
@@ -1620,7 +1937,7 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-DEP-3 | bridge files identical (`push_server.sh --check`) | server, read-only | B6, C0 step 10 | B6 |
 | T-SITE | smartcampus strategy tests (116) against the pinned core | local (smartcampus) | every pin change | B8 |
 | T-SC-PHP | smartcampus `php tests/run.php`, in the staging clone | server | every pin change | B8 |
-| T-SNAP | staging: `pair` old vs new, 0 differ; production: snapshot before/after, only volatile URLs, auth and `denied` probes pass | staging, production | B8, C0, every release with web changes | A, B8 |
+| T-SNAP | staging: `pair` old vs new, 0 differ; production: snapshot before/after, 0 differ (volatile URLs by shape), auth and `denied` probes pass | staging, production | B8, C0, every release with web changes | A, B8 |
 | T-CMD | « Mode rapide » round trip `_ems` pending → done | production | C0, every release | C |
 | T-FLOW | new readings per site within 2 min; no gap around a window | production, read-only | C0, C+1, every release | C |
 | T-REPLAY | driver register replays | CI | every commit | R0 |
@@ -1660,17 +1977,19 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 
 ---
 
-## 12. Open decisions for the owner
+## 12. Decisions for the owner
+
+Status as of 2026-12-22. "Open" decisions are asked, never guessed (rule 8).
 
 | Id | Decision | Needed by |
 |---|---|---|
-| D1 | Publish the devices' private IP and MAC addresses (recommended), or remove them from the files that do not run in production (B1 step 3) | B1, before the first push |
-| D2 | Source and licence of the household profile; keep or replace | B1 |
-| D3 | Rotate the control-page password (recommended: it equals the server name and is in smartcampus's history) | B1 |
-| D4 | Cut-over date and freeze date; cut over with 1.0.0 (recommended) or with a later tag | B7 |
-| D5 | Redeploy the Pis at the cut-over (brings the timer fix `62a1f74`; needs B6a first) or at the next release | C0 step 9 |
-| D6 | Keep the package name `smartcampus_ems` (recommended: no churn) | B2 |
-| D7 | Supported Python versions, after B2 step 1 | B2 |
-| D8 | Branch protection on `main`, required CI, who reviews | B2 |
-| D9 | Bridge: refuse stale commands (recommended) and persistent MQTT session | R0 |
-| D10 | Window to bring both Pis to smartcampus `main` with the old tooling (B6a), before the freeze | B6a |
+| D1 | Publish the devices' private IP and MAC addresses (recommended), or remove them from the files that do not run in production (B1 step 3). **Decided:** publish (B1) | B1, before the first push |
+| D2 | Source and licence of the household profile; keep or replace. **Decided:** keep, UCI dataset, CC BY 4.0, attributed in `config/profiles/README.md` (B1) | B1 |
+| D3 | Rotate the control-page password (recommended: it equals the server name and is in smartcampus's history). **Decided 2026-12-22:** keep it for now | B1 |
+| D4 | Cut-over date and freeze date; cut over with 1.0.0 (recommended) or with a later tag. **Open** (N8) | B7 |
+| D5 | Redeploy the Pis at the cut-over (brings the timer fix `62a1f74`; needs B6a first) or at the next release. **Decided 2026-12-22:** at the cut-over | C0 step 9 |
+| D6 | Keep the package name `smartcampus_ems` (recommended: no churn). **Decided:** keep (B2) | B2 |
+| D7 | Supported Python versions, after B2 step 1. **Decided:** 3.11–3.14 (B2) | B2 |
+| D8 | Branch protection on `main`, required CI, who reviews. **Open** (GitHub settings, owner) | B2 |
+| D9 | Bridge: refuse stale commands (recommended) and persistent MQTT session. **Open** | R0 |
+| D10 | Bring both Pis to smartcampus `main` with the old tooling (B6a), before the freeze. **Decided 2026-12-22:** yes; the `*.bak-20261215` file on B52 may be deleted; the executor picks a quiet window and asks the owner's "go" that day | B6a |
