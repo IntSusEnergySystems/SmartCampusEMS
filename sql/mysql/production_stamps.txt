@@ -30,3 +30,4 @@
 030_charge_mode.sql
 031_household_profile.sql
 032_ems_daily_stats.sql
+ems-0100-catalogue.sql

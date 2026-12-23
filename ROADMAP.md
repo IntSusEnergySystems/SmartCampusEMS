@@ -31,7 +31,7 @@ Contents:
 | R1 collector split (1.1.0) | released; ran on both Pis from 2026-12-22 evening to 2026-12-23 |
 | R2 buses, parallel reads (1.2.0) | released 2026-12-23; deployed as part of 1.3.0 |
 | `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
-| R3c catalogue (1.4.0) | released 2026-12-23, pinned in smartcampus; **not deployed** |
+| R3c catalogue (1.4.0) | released; **deployed 2026-12-23** (migration, web, bridge, both Pis) |
 | R3d–R5 | not started |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
@@ -43,6 +43,13 @@ strategy writes a setpoint to the SMA. Rollback: push v1.1.0 with `push_pi.sh`.
 The web server followed the same day, from 1.0.0: no migration, pages and device lists
 identical before and after; its bridge already had the current code (1.0.1).
 
+1.4.0 followed at 12:25, owner's "go" given knowing that a car was plugged in and a
+charge session open (0 W). Migration, web, bridge (restarted as root by the owner, under
+1 s), B49, B52. No minute of readings missing on either site, 175 channels described, no
+row lost, manual setpoints and pilot files unchanged. The addresses stored are those the
+collector really uses (after its MAC lookup), not those written in the registry.
+Rollback: bridge file `.bak-20261223-1225`, pin and Pis back to 1.3.0; the columns stay.
+
 **Next, in this order** (⛔ = production, needs the owner's "go", rule 4):
 1. Owner: the two checks left from the cut-over (compare the pages with the
    snapshot; toggle « Mode rapide »), then the C+7 clean-up of the large dump
@@ -53,8 +60,7 @@ identical before and after; its bridge already had the current code (1.0.1).
    reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-5. ⛔ Deploy 1.4.0 (first database migration since the cut-over), in the order the
-   CHANGELOG gives; the bridge restart needs root. Then R3d, R3e.
+5. R3d, then R3e.
    Read "Before R3d" in § 7 first.
 
 ---
