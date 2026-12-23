@@ -49,7 +49,7 @@ CREDENTIAL_CONTEXT = re.compile(r"(?i)pass|apr1|login|admin|auth|credential|secr
 WARN = [
     ("SSH login", re.compile(r"\b[a-z][a-z0-9_-]*@[a-z0-9.-]+\.(?:eu|be|com|org)\b")),
     ("private server", re.compile(r"\b(labothap|negawatt|tunnel)\.squoilin\.eu\b")),
-    ("Pi host alias", re.compile(r"\b(rlabo|luhan)(-root)?\b", re.I)),
+    ("Pi host alias", re.compile(r"\b(rlabo|luhan|pi52)(-root)?\b", re.I)),
     ("home path", re.compile(r"/home/(sylvain|smartcampus)\b")),
 ]
 

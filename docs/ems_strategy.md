@@ -110,7 +110,7 @@ For the extreme-price days of 3–5 Dec 2026 both sites ran dated variants that
 are the usual scripts outside their window: `strategy.b52.optim.py` (a
 dynamic-programming optimiser on the Sigenstack) and
 `strategy.b49.autoconso_v2g.py` (ID. Buzz V2G cycles). Results, +154 € net, in
-[`tests/2026-12-03_extreme_prices.md`](tests/2026-12-03_extreme_prices.md).
+`docs/tests/2026-12-03_extreme_prices.md` (site repository).
 Before that, **from 2026-09-03, B49 ran `EMS/config/strategy.b49.arbitrage2.py`
 (v3b)**: pure **retail-price
 arbitrage** — consumption is out of the loop. One gain formula, evaluated at
@@ -129,7 +129,7 @@ import-blind) exported 6 kWh at a loss — v3a (02-09) over-corrected with an
 injection-priced gain that no real market day ever satisfies (permanently
 inert for a day, `B49_strategy_review_2026-08.md`) — v3b keeps the retail
 valuation the operator asked for. Full evidence and bench results in
-[`B49_strategy_review_2026-08.md`](B49_strategy_review_2026-08.md).
+`docs/B49_strategy_review_2026-08.md` (site repository).
 
 The fully commented reference lives in **`EMS/config/strategy.b49.sample.py`**
 (and `strategy.b52.sample.py`), which is what a fresh EMS installs as its first
@@ -318,7 +318,7 @@ page. Migration `021` gives those channels their labels.
 
 > Prices are a **market signal, not a tariff**. What a kWh is actually worth at
 > B52 (network charges, taxes, VAT, injection) is derived in
-> [`B52_marginal_price.md`](B52_marginal_price.md); a strategy that optimises
+> `docs/B52_marginal_price.md` (site repository); a strategy that optimises
 > money should use those formulas on top of `ems.prices`.
 
 ---
@@ -558,7 +558,7 @@ Three levels, from softest to hardest:
 ## 9. Deliberate limitations & future work
 
 Recorded here rather than half-built. See also
-[`implementation_plan.md`](implementation_plan.md).
+`docs/implementation_plan.md` (site repository).
 
 - **No event-driven wake-up for the strategy.** It decides once per cycle;
   reacting in under a second would need a device-side event (a Modbus

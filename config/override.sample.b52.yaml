@@ -7,9 +7,9 @@
 #
 #  How to use:
 #    • Edit by hand on the Pi:   nano ~/smartcampus/EMS/data/override.yaml
-#    • Or from the workstation:  SC_PI=luhan-root python3 EMS/scripts/sc.py \
+#    • Or from the workstation:  SC_PI=<ssh host> python3 EMS/scripts/sc.py \
 #                                  charge 2000 --device sigen_b52_stack --control ess
-#                                SC_PI=luhan-root python3 EMS/scripts/sc.py clear
+#                                SC_PI=<ssh host> python3 EMS/scripts/sc.py clear
 #    • Or via the web interface: https://smartcampus.fsa.uliege.be/controlb52/
 #
 #  Each device is a top-level key (its "dkey" from config/devices.b52.yaml).

@@ -4,5 +4,3 @@
 # Only reference copies of site files (config/) belong here.
 
 config/devices.b49.yaml:# B49 domestic lab — direct Modbus on 10.0.0.0/24 (Rlabo Pi).
-config/devices.b52.yaml:# here. Was a hand edit on Luhan until 2026-10-20 (docs/realtime.md §6).
-config/override.sample.b52.yaml:SC_PI=luhan-root python3 EMS/scripts/sc.py

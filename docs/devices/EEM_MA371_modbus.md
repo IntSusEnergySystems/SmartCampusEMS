@@ -6,7 +6,7 @@ Guide for reading the site energy meter over Modbus TCP (and REST) from the lab 
 
 **Last tested:** 2026-06-22 from `<PI_B49>` (`10.0.0.155`) via `ssh <PI_B49>` — meter at B49 home LAN `10.0.0.11`.
 
-Official user manual (PDF, repo): [EEM_5.pdf](/technical/compteur_EEM-MA371/EEM_5.pdf) (Phoenix Contact EMpro DIN rail documentation).
+Official user manual (PDF, repo): [EEM_5.pdf](https://smartcampus.fsa.uliege.be/technical/compteur_EEM-MA371/EEM_5.pdf) (Phoenix Contact EMpro DIN rail documentation).
 
 ---
 
@@ -90,7 +90,7 @@ Each row: **register address (hex)** = offset from `0x8000` in **16-bit words** 
 | Current In | `0x8014` | `in` | A |
 | Total active power | `0x8016` | `p` | W |
 
-Further fields in the same table (reactive power per phase, apparent power, power factor, etc.) follow the Phoenix `EEM_UDT_8000` layout documented in the [EEM_5 PC Worx library](/technical/compteur_EEM-MA371/EEM_5.pdf) from offset `0x8018`.
+Further fields in the same table (reactive power per phase, apparent power, power factor, etc.) follow the Phoenix `EEM_UDT_8000` layout documented in the [EEM_5 PC Worx library](https://smartcampus.fsa.uliege.be/technical/compteur_EEM-MA371/EEM_5.pdf) from offset `0x8018`.
 
 ### Energy totals — table `0x8100`
 
@@ -205,8 +205,8 @@ Grid voltages are balanced (~233 V per phase), consistent with the recovered SMA
 
 | File | Purpose |
 |------|---------|
-| [EEM-MA371 user manual (PDF)](/technical/compteur_EEM-MA371/EEM_5.pdf) | Phoenix Contact EMpro documentation |
-| [Compteur EEM-MA371 — page technique](/technical/compteur_EEM-MA371/) | Site integration summary |
+| [EEM-MA371 user manual (PDF)](https://smartcampus.fsa.uliege.be/technical/compteur_EEM-MA371/EEM_5.pdf) | Phoenix Contact EMpro documentation |
+| [Compteur EEM-MA371 — page technique](https://smartcampus.fsa.uliege.be/technical/compteur_EEM-MA371/) | Site integration summary |
 | `docs/B49_local_network.md` | B49 LAN inventory; SMA inverter |
 | `docs/EEM_MA371_modbus.md` | This meter — Modbus / REST |
 | `EMS/README.md` | EWON / Eniris network (B52 / B49 university path) |

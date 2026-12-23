@@ -6,7 +6,7 @@ and (for now empty) base logic, and every cycle it reads a small **override file
 labothap server is **not** involved in control — only telemetry/display.
 
 `scripts/sc.py` is the operator CLI: it edits that file over SSH. No venv, no
-server, no MQTT. (`scripts/sma.py` / `scripts/ambibox.py` are low-level
+server, no MQTT. Set `SC_PI` to the SSH host of the Pi first. (`scripts/sma.py` / `scripts/ambibox.py` are low-level
 direct-Modbus tools, for status or for when the service is stopped.)
 
 A **web control interface** also exists (`/control/` on the site, Basic Auth):
@@ -14,7 +14,7 @@ it sends commands through the `ems_commands` queue → MQTT → the Pi patches t
 same override file and applies it within ~1–4 s (no SSH needed). Prefer it when
 both are in use — `sc.py` **regenerates the whole file from the template** on
 every run, which silently reverts any concurrent web/hand edit of *other*
-devices' blocks. Reference: [`docs/ems_control.md`](../../docs/ems_control.md).
+devices' blocks. Reference: [`docs/ems_control.md`](../docs/ems_control.md).
 
 > ⚠ **Disable Eniris control** of the target device first — otherwise it overrides
 > your setpoint within seconds. For the Ambibox, also **stop manual charge** in
@@ -61,7 +61,7 @@ select the target; the examples assume `export SC_PI=<PI_B49>`. Off-LAN, jump th
 ## The override file (edit by hand with `nano` on the Pi)
 
 `/home/pi/smartcampus/EMS/data/override.yaml` — created from
-`EMS/config/override.sample.yaml` on first install (or `sc.py template` /
+`config/override.sample.<site>.yaml` at the first start (or `sc.py template` /
 `sc.py clear` to restore). Edit on the Pi:
 
 ```bash
@@ -142,7 +142,7 @@ ssh <PI_B52> 'cd ~pi/smartcampus/EMS && python3 scripts/autel.py watch --every 1
 
 Never writes: Eniris is the chargers' Modbus master (Autel EMS mode). Finds the
 units by MAC (they are on DHCP), retries the ~10 % of requests the firmware
-silently drops. Register map and quirks: [`docs/B52_autel_modbus.md`](../../docs/B52_autel_modbus.md).
+silently drops. Register map and quirks: `docs/B52_autel_modbus.md` in the site repository.
 
 ## Deploying script changes
 

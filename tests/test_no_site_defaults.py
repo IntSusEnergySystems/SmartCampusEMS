@@ -81,12 +81,6 @@ class RequiredSettings(Sandbox):
         self.run_script(sys.executable, EMS_ROOT / "scripts/sc.py", "show", SC_PI="some-pi")
         self.assertIn(" some-pi ", self.calls())
 
-    def test_sync_pi_refuses_to_guess_the_pi(self):
-        r = self.run_script("bash", EMS_ROOT / "deploy/sync_pi.sh")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("set SC_PI", r.stderr)
-        self.assertEqual(self.calls(), "")
-
 
 class InstallBridge(Sandbox):
     def setUp(self) -> None:

@@ -36,7 +36,7 @@ B52, the same formula as `/recharge/` and the strategy (`docs/B52_marginal_price
   2026-12-11:* not heating as first assumed. It rose in one step on 23 Oct
   between 08:14 and 16:02 local, is flat day and night and did not follow the
   weather. The leading hypothesis is the Sigen DC charger setting changed that
-  week; see [`tests/2026-12-03_extreme_prices.md`](tests/2026-12-03_extreme_prices.md) §3.1. The daily energy
+  week; see `docs/tests/2026-12-03_extreme_prices.md` (site repository) §3.1. The daily energy
   balance confirms it: AC in − AC out − Δstored ≈ that draw + ~2 % of the
   energy moved (checked day by day, 2026-10-07 → 11-25; residual ~4–6 kWh/day).
 - **Do not measure it from the SoC over short stretches.** The SoC moves in

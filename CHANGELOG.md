@@ -24,6 +24,15 @@ migrations, edge restart, bridge update, web change, site changes required.
   the publication still wait for all the reads, as before.
 - After an address change the journal has one ARP line per bus, with all its
   devices, instead of one per device.
+- The version is written once, in `smartcampus_ems.__version__`.
+
+### Fixed
+- `deploy/install_pi.sh` stopped on a new Pi: it copied an override template that
+  does not exist. The collector creates the file at its first start.
+
+### Removed
+- `deploy/sync_pi.sh` (use `assemble.sh` and `push_pi.sh`) and the import and
+  upstream tools of the move out of smartcampus, finished on 2026-12-22.
 
 ### Production impact
 - DB migrations: none. Bridge: none. Web: none. Site changes required: none

@@ -30,12 +30,8 @@ fi
 
 mkdir -p "${EMS_ROOT}/data"
 
-OVERRIDE="${EMS_ROOT}/data/override.yaml"
-SAMPLE="${EMS_ROOT}/config/override.sample.yaml"
-if [[ ! -f "${OVERRIDE}" ]]; then
-  echo "==> Creating override file from template"
-  cp "${SAMPLE}" "${OVERRIDE}"
-fi
+# data/override.yaml: created by the collector at start, from
+# config/override.sample.<site>.yaml.
 
 echo "==> Installing systemd unit"
 TMP="$(mktemp)"

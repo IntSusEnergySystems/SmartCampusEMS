@@ -134,7 +134,7 @@ each tier is rewritten as new raw rows arrive. Inserts use
 copy:
 
 ```bash
-scp EMS/server/rollup.py <BRIDGE_USER>@<SERVER>:<BRIDGE_DIR>/
+EMS/core/deploy/push_server.sh <BRIDGE_USER>@<SERVER> <BRIDGE_DIR>
 ```
 
 No `systemctl restart` is needed (it is a cron job, not a service). The repo
@@ -267,7 +267,7 @@ rollup tables populated by the backfill.
 
 ## 8. The B52 AC chargers — live `stevedb` reads, not `ems_readings`
 
-Design: [`B52_ac_chargers_monitoring.md`](B52_ac_chargers_monitoring.md).
+Design: `docs/B52_ac_chargers_monitoring.md` (site repository).
 
 Everything above this section is about `ems_readings` and the data the Pi EMS
 pushes into it every minute, Modbus-polled whether or not anything is
@@ -341,7 +341,7 @@ so a charger busy charging must not be judged on its heartbeat alone. A stable
 fleet costs a few rows a month. All 16 charge
 points are recorded, not only the ten Autel, because the B49 Sigenergy unit is
 already known to drop its session every 3 h on a firmware timer
-([`ocpp_server.md`](ocpp_server.md)) and the same presence logic covers it for
+(`docs/ocpp_server.md` (site repository)) and the same presence logic covers it for
 free.
 
 ### 8.4 Two performance limits, both deliberate

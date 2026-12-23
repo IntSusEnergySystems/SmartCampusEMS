@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run ON the Pi after rsync (normally invoked by EMS/deploy/sync_pi.sh).
+# Run ON the Pi after rsync (normally invoked by deploy/push_pi.sh).
 # Installs pip deps if requirements.txt changed, then restarts smartcampus-ems.
 set -euo pipefail
 

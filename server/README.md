@@ -1,6 +1,9 @@
 # Smart Campus EMS — server side
 
-MQTT broker + MySQL bridge running on **negawatt** (`smartcampus.fsa.uliege.be`).
+MQTT broker + MySQL bridge, running on the web and database server.
+Paths below starting with `EMS/` are those of a site checkout: `EMS/server/` is
+now `EMS/core/server/`, and the EMS migrations are in `sql/mysql/migrations/`
+(applied by `sql/mysql/apply.sh`).
 Receives telemetry from site Raspberry Pis, stores time-series readings, and
 dispatches supervisory commands back to the Pi.
 
@@ -29,7 +32,7 @@ will not match your setpoint. Symptoms observed on B49 (see
   held → charge dropped to a stable 0 W.
 
 **Always verify with a live read** (`sc.py status` — see
-[`EMS/scripts/README.md`](../scripts/README.md)) the first time after any Eniris
+[`scripts/README.md`](../scripts/README.md)) the first time after any Eniris
 change. Eniris state is not queryable from the Pi (gateway `10.0.0.151` is not
 Modbus-accessible), so the only reliable check is the inverter's measured
 behaviour.
@@ -111,7 +114,7 @@ published on `…/command`; the Pi patches its override file, applies it
 immediately (wake event) and replies on `…/command/feedback`, which the bridge
 writes back into `ems_commands.status`. Supervisory control still **lives on
 the Pi** — the server only transports the request. Full reference:
-[`docs/ems_control.md`](../../docs/ems_control.md).
+[`docs/ems_control.md`](../docs/ems_control.md).
 
 ---
 
@@ -174,8 +177,8 @@ auto-detected by the bootstrap.
 > **No direct command issuance here.** The bridge transports queued commands
 > (from the auth-gated web UI) to the Pi, which applies them to its own override
 > file. Supervisory control lives on the Pi — see
-> [`EMS/scripts/README.md`](../scripts/README.md) (`sc.py` + the override file)
-> and [`docs/ems_control.md`](../../docs/ems_control.md).
+> [`scripts/README.md`](../scripts/README.md) (`sc.py` + the override file)
+> and [`docs/ems_control.md`](../docs/ems_control.md).
 
 ---
 
@@ -194,7 +197,7 @@ The bridge is a **manual copy** at `<BRIDGE_DIR>/`
 restart (root):
 
 ```bash
-scp EMS/server/bridge.py <BRIDGE_USER>@<SERVER>:<BRIDGE_DIR>/
+deploy/push_server.sh <BRIDGE_USER>@<SERVER> <BRIDGE_DIR>      # add --check to compare only
 ssh <SERVER> 'systemctl restart smartcampus-ems-bridge'
 ```
 
@@ -259,7 +262,7 @@ mosquitto_sub -h smartcampus.fsa.uliege.be -p 8883 \
 
 Default policy: **keep all** raw 1-minute readings forever (storage is small and
 predictable — see the sizing/extrapolation in
-[`docs/monitoring_data_strategy.md`](../../docs/monitoring_data_strategy.md)).
+[`docs/monitoring_data_strategy.md`](../docs/monitoring_data_strategy.md)).
 
 For performance, medium/long-range monitoring charts read from **pre-aggregated
 rollup tables** (`ems_readings_15m` / `_1h` / `_1d`, migration `008`) instead of
@@ -281,7 +284,7 @@ rollup.py --incremental    # cron every 15 min (idempotent UPSERT of last ~2 h)
 
 Optional raw-purge escape hatch (only if storage ever needs capping — the UI keeps
 full history via rollups) and the full strategy/sizing are documented in
-[`docs/monitoring_data_strategy.md`](../../docs/monitoring_data_strategy.md).
+[`docs/monitoring_data_strategy.md`](../docs/monitoring_data_strategy.md).
 The commented templates in `sql/migrations/004_ems_retention.sql` are superseded
 by this automated multi-tier rollup.
 

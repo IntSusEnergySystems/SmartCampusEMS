@@ -406,17 +406,14 @@ One-time, already done at rollout (documented for reference):
    If group permissions block Apache, `chgrp` may need root once — same
    procedure as `includes/config.php` (root README §5).
 2. **Bridge update + restart** (root, once): copy the new `bridge.py` to the
-   manual service copy and restart — scripted in
-   `ems-control-finalize.sh` on the server:
-   ```bash
-   sudo bash ems-control-finalize.sh
-   ```
+   manual service copy with `deploy/push_server.sh`, which prints the root
+   restart command.
 
 ### Rollback
 
 ```bash
 git revert <commit> && EMS/deploy/deploy.sh --push     # website + Pi
-scp EMS/server/bridge.py <BRIDGE_USER>@<SERVER>:<BRIDGE_DIR>/   # old bridge
+EMS/core/deploy/push_server.sh <BRIDGE_USER>@<SERVER> <BRIDGE_DIR>   # old bridge
 ssh <SERVER> 'systemctl restart smartcampus-ems-bridge'
 ```
 The old bridge simply ignores the `…/setpoint` topic; the Pi ignores commands

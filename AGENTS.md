@@ -1,0 +1,49 @@
+# Working on SmartCampusEMS
+
+[README.md](README.md) says what it is and where things are; the top of
+[ROADMAP.md](ROADMAP.md) says what is deployed and what comes next.
+
+## Rules
+
+1. **This repository is public.** No password, key, host name, SSH alias or user
+   name, not even in a comment: write `<PLACEHOLDERS>` (ROADMAP § 3). `tools/test.sh`
+   checks it; run it before every push.
+2. **Production is off limits** (two edge Pis, web/database server) unless the
+   owner says "go" for that action in the conversation. Read-only checks are fine.
+3. **One home for each thing.** Generic code here; device registries, strategies
+   and host names in the site repositories, which pin a release of this one as
+   the submodule `EMS/core`. Never edit files under a site's `EMS/core/`.
+4. The B49/B52 files in `config/` are test fixtures copied from the site
+   repository, not what runs ([config/README.md](config/README.md)).
+5. A behaviour change comes with a test and a CHANGELOG line under "Unreleased",
+   with its production impact. Never weaken a test to make it pass.
+
+## Commands
+
+```bash
+tools/test.sh                                              # everything that runs locally, ~20 s
+PYTHONPATH=src python3 -m unittest tests.test_buses -v     # one test module
+```
+
+CI adds PHP, MySQL and Python 3.11 to 3.14. The version is in
+`src/smartcampus_ems/__init__.py` only.
+
+## Code map (`src/smartcampus_ems/`)
+
+One cycle: read the buses in parallel → aggregates, alerts → strategy → overrides
+→ write setpoints → publish.
+
+| File | Role |
+|---|---|
+| `collector.py` | start-up, state, the cycle; inherits from the next three |
+| `scheduler.py` | cadence, bursts, « Mode rapide » |
+| `command_handler.py` | commands from the pages → `data/override.yaml` |
+| `publisher.py` | telemetry, feedback, setpoint mirror |
+| `readings.py`, `buses.py`, `modbus.py`, `arp.py` | reading devices; one bus per address; following IP changes |
+| `drivers/` | one file per device type: `read()`, `controls()`, `execute()` |
+| `override.py`, `setpoint_hold.py` | manual setpoints: file format, holding, expiry, release |
+| `strategy/`, `signals/` | the site script `step(ems)` and its inputs (prices, simulated house) |
+| `config.py`, `alerts.py`, `spool.py`, `transport/` | site files, alerts, offline buffer, MQTT |
+
+Paths written `EMS/src/…`, `EMS/config/…` in `docs/` are those of an installed edge
+computer. In a site repository the code is in `EMS/core/src/…`.

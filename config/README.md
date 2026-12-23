@@ -16,11 +16,9 @@ They are **not** what runs on the sites. The authoritative site files live in
 each site's own repository (for B49 and B52: `smartcampus/EMS/config/`, private),
 together with the real control strategies, which are not published here.
 
-When a site file changes in a way the tests should follow, copy it here again
-(and check it with `python3 tools/check_public.py`). ROADMAP.md, step B1, lists
-the open decision on publishing the device addresses these files contain.
+When a site file changes in a way the tests should follow, copy it here again,
+replace SSH aliases by placeholders, and run `python3 tools/check_public.py --strict`.
 
 `profiles/household_fr2007_2750kwh.csv.gz` is the one-year household load
 profile replayed by `signals/household.py` (B49 is a lab house without
-occupants). Its source and licence must be confirmed before the first push
-(ROADMAP.md, step B1).
+occupants); source and licence in [profiles/README.md](profiles/README.md).

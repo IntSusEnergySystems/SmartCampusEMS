@@ -307,7 +307,7 @@ devices:
       # chosen on B49's SigenStor EC firmware): mode 5 is what this plant has
       # been driven with — every 15 kW strategy order gave −15,0 kW within a
       # minute on 2026-10-19 (05:01, 14:46, 15:16 UTC); mode 6 was never tried
-      # here. Was a hand edit on Luhan until 2026-10-20 (docs/realtime.md §6).
+      # here. Was a hand edit on the Pi until 2026-10-20 (docs/realtime.md §6).
       ess_discharge_mode: 5
     control:
       items:

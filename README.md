@@ -5,10 +5,22 @@ project: it reads PV inverters, batteries, EV chargers and meters, runs an
 operator-editable control strategy, and keeps a history that web pages display
 and control.
 
-> **Status (2026-12-20): imported, not yet deployed from here.** The files were
-> copied from the private smartcampus repository (commit `858a4f4`). The two
-> Smart Campus sites still run the copy in that repository until the cut-over
-> described in [ROADMAP.md](ROADMAP.md). Read the roadmap before changing anything.
+**Status:** in production on two sites since 2026-12-22 (B49, a domestic lab, and
+B52, a university building); a third site, a house without server, MQTT or MySQL,
+is being set up. What is released, deployed and next: top of [ROADMAP.md](ROADMAP.md).
+
+## Where to start
+
+| I want to… | Go to |
+|---|---|
+| change the code, as a person or an AI agent | [AGENTS.md](AGENTS.md): rules, commands, code map |
+| add a device type | `src/smartcampus_ems/drivers/__init__.py` (three steps) and `drivers/eem_ma371.py`, the shortest example |
+| add a device of a known type, or a site | `devices.<site>.yaml` in the site's repository; examples in [config/](config/README.md) |
+| write a control strategy | [docs/ems_strategy.md](docs/ems_strategy.md) |
+| send a setpoint, from the web or over SSH | [docs/ems_control.md](docs/ems_control.md), [scripts/README.md](scripts/README.md) |
+| install or run the server side | [server/README.md](server/README.md), [docs/hosting.md](docs/hosting.md) |
+| understand the stored data | [docs/monitoring_data_strategy.md](docs/monitoring_data_strategy.md) |
+| release or deploy | [ROADMAP.md](ROADMAP.md) § 11, [CHANGELOG.md](CHANGELOG.md), then the site's own deploy script |
 
 ## How it works
 
@@ -35,7 +47,7 @@ and control.
   out) and the 15 min / 1 h / 1 day rollups.
 - **Web** (`web/`): control, overview, strategy-editor and monitoring pages, and
   their PHP API over MySQL. A host site provides the database access and its own
-  extras through a small adapter (ROADMAP.md, step B4).
+  extras through a small adapter ([docs/hosting.md](docs/hosting.md)).
 
 A planned second deployment mode runs everything on one small computer, with
 SQLite and a Python web server instead of MQTT, MySQL and PHP (ROADMAP.md,
@@ -45,16 +57,16 @@ Phase E).
 
 | Path | Content |
 |---|---|
-| `src/smartcampus_ems/` | the collector package (Python 3; the minimum version is set in ROADMAP step B2) |
+| `src/smartcampus_ems/` | the collector package (Python ≥ 3.11) |
 | `server/` | MQTT ↔ MySQL bridge, rollups, install scripts |
 | `web/` | pages, JavaScript, CSS, PHP API (same layout as the Smart Campus docroot) |
 | `sql/mysql/migrations/` | schema of the EMS tables |
 | `scripts/` | operator command-line tools (`sc.py` for overrides; device probes) |
-| `deploy/` | installing and updating the collector on an edge computer |
+| `deploy/` | `assemble.sh` + `push_pi.sh` (collector to an edge computer), `push_server.sh` (bridge) |
 | `config/` | reference copies of the B49 and B52 site files, used by the tests ([config/README.md](config/README.md)) |
 | `tests/` | unit and integration tests |
-| `docs/` | how the strategy, control pages, real-time mode and history work |
-| `tools/` | import, upstream sync, public-repository scan, web snapshots, test runner |
+| `docs/` | how the strategy, control pages, real-time mode and history work; `docs/history/` is finished work |
+| `tools/` | test runner, public-repository scan, register capture, web snapshots |
 
 ## Running the tests
 

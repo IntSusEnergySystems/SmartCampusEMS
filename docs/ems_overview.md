@@ -42,7 +42,7 @@ B49 strategy no longer drives it.
   red and says why instead — today only the Ambibox: a session the car opened
   as **direct charge** (it then ignores every setpoint; remedy: set the car's
   charging mode to bidirectional, then replug) or a borne in error (`replug_required`), see
-  [`V2G_charging.md`](V2G_charging.md) §8 (2026-11-26: a 7 kW discharge set
+  `docs/V2G_charging.md` (site repository) §8 (2026-11-26: a 7 kW discharge set
   here was silently ignored for 20 min). Nothing else on the screen: no rule text, no legend — key figures
   only.
 - **Plot** — today, 00:00 → 24:00 on both pages so the screens line up.
@@ -221,7 +221,7 @@ EMS's own map, shared with `/controlb49/`.
 ## 6. Deploy / rollback
 
 Deploy: website (`git pull` + `EMS/deploy/update_server.sh` for migration
-031), then the B49 Pi (`EMS/deploy/sync_pi.sh`) and, in its `config.yaml`:
+031), then the B49 Pi (`EMS/deploy/deploy.sh --pi-only`) and, in its `config.yaml`:
 `realtime: true` and the `signals.household` block; install the strategy
 (`data/strategy.b49.py` ← `config/strategy.b49.autoconso.py`, old one kept as
 `.bak`), restart. The B52 Pi only needs the new collector (realtime already
