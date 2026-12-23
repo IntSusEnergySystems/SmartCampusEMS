@@ -32,7 +32,7 @@ Contents:
 | R2 buses, parallel reads (1.2.0) | released 2026-12-23; deployed as part of 1.3.0 |
 | `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
 | R3c catalogue (1.4.0) | released; **deployed 2026-12-23** (migration, web, bridge, both Pis) |
-| R3d pages from configuration, R3e demo site | done 2026-12-23, not released; the campus side waits on its branch `r3d-web-config` |
+| R3d pages from configuration, R3e demo site, repeated commands fixed (1.5.0) | released; **web server deployed 2026-12-23 13:09**; both Pis still on 1.4.0 |
 | R4, R5 | not started |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
@@ -51,6 +51,10 @@ row lost, manual setpoints and pilot files unchanged. The addresses stored are t
 collector really uses (after its MAC lookup), not those written in the registry.
 Rollback: bridge file `.bak-20261223-1225`, pin and Pis back to 1.3.0; the columns stay.
 
+1.5.0, web server, 13:09, owner's "go": no migration. API answers (devices, statistics,
+channels, shape of the overview answers), HTTP codes and page layouts checked before and
+after. Rollback: the pin back to 1.4.0 (`web.<site>.yaml` may stay: old code ignores them).
+
 **Next, in this order** (⛔ = production, needs the owner's "go", rule 4):
 1. Owner: the two checks left from the cut-over (compare the pages with the
    snapshot; toggle « Mode rapide »), then the C+7 clean-up of the large dump
@@ -61,10 +65,9 @@ Rollback: bridge file `.bak-20261223-1225`, pin and Pis back to 1.3.0; the colum
    reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-5. Release 1.5.0 (R3d, R3e, and the fix of the setpoints erased by a repeated command).
-   ⛔ Deploying it: the web, where the campus branch `r3d-web-config` (its two
-   `web.<site>.yaml`) goes in the same commit as the new pin; and both Pis, for the fix.
-   No database, no bridge.
+5. ⛔ Both Pis to 1.5.0, for the fix of the setpoints erased by a repeated command (seen
+   in the B49 journal on 2026-12-23: « Override file regenerated from template »). Waits
+   for the owner: that day a car was plugged in and a charge session open.
 6. R4.
 
 ---
