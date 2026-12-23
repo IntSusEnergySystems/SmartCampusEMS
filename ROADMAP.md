@@ -648,7 +648,8 @@ columns stay (nullable, ignored by old code).
 **Done 2026-12-23.** The format is described in `drivers/modbus_map.py`. Decisions:
 - Types are `u16`, `s16`, and `u32`, `s32`, `f32` followed by `_hi_lo` or `_lo_hi` (word
   order). No `sigen_s32`: drivers that also write stay code.
-- `eem_ma371` is a type of its own bound to its map, so no site file changes.
+- `eem_ma371` is a type of its own bound to its map, so no site file changes. It keeps
+  its file in `drivers/`: `push_pi.sh` refuses to delete code on a Pi.
 - A device whose map has an error is left out at start-up, with an error in the journal
   naming the map and the channel; the other devices run.
 - A float that is not a number is a missing value. The meter now obeys `timeout_s`.

@@ -173,11 +173,3 @@ class ModbusMapDriver(Driver):
         return [(key, field.value(regs[field.block]), self.CHANNELS[key].unit)
                 for key, field in self._map.fields.items()
                 if wanted in ("all", None) or key in wanted]
-
-
-@register("eem_ma371")
-class EemMa371Driver(ModbusMapDriver):
-    """The type name the sites use; the same as ``type: modbus_map, map: eem_ma371``."""
-
-    MAP = load_map("eem_ma371")
-    CHANNELS, ROLE_CHANNELS = MAP.channels, MAP.roles

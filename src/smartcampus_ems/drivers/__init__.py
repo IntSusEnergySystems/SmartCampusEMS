@@ -13,6 +13,7 @@ from smartcampus_ems.drivers.base import DRIVER_TYPES, Driver, register
 # Importing a driver module registers its type(s).
 from smartcampus_ems.drivers import (  # noqa: E402,F401  isort: skip
     ambibox,
+    eem_ma371,
     eniris_api,
     eniris_local,
     modbus_map,
