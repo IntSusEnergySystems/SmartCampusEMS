@@ -12,6 +12,9 @@ migrations, edge restart, bridge update, web change, site changes required.
   formula takes its power from the roles of the registry.
 - `overview-api.php?action=layout` and `/api/monitoring.php?action=layout[&site=…]`.
 
+- A demo site (`tests/fixtures/sites/demo/`): simulated devices, three configuration
+  files. CI runs it from the devices to the drawn pages, setpoint included.
+
 ### Changed
 - No site or device of B49 and B52 is named in the code any more. Their pages are drawn
   as before (26 situations of the overview, all dashboards, all API answers compared).
@@ -26,6 +29,7 @@ migrations, edge restart, bridge update, web change, site changes required.
 - A command for a device without a block (deleted by hand, or not in
   `override.sample.<site>.yaml`) had the same effect, and in the second case was
   answered "done" without being applied. The block is now added at the end of the file.
+- Overview: a node without `href` or `title` showed « undefined » and an arrow to nowhere.
 - The YAML reader of the web pages kept the quotes of a value followed by a comment, and
   cut a quoted text at its commas inside `{…}`. No current site file was affected.
 

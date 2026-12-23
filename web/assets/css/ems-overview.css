@@ -192,7 +192,7 @@
 .dm-hub text { font-size: 11px; fill: var(--c-ink-soft); text-anchor: middle; }
 
 /* nodes */
-.dn { cursor: pointer; }
+a.dn { cursor: pointer; }
 .dn__shadow { fill: rgba(16, 32, 48, .05); }    /* a static offset rect — an SVG filter
                                                     would be re-rasterised on every repaint */
 .dn__card {
@@ -201,8 +201,8 @@
   stroke-width: 1.2;
   transition: stroke .2s;
 }
-.dn:hover .dn__card,
-.dn:focus .dn__card { stroke: var(--c-primary); }
+a.dn:hover .dn__card,
+a.dn:focus .dn__card { stroke: var(--c-primary); }
 .dn__go { opacity: 0; transition: opacity .2s; font-size: 13px; fill: var(--c-primary); }
 .dn:hover .dn__go,
 .dn:focus .dn__go { opacity: 1; }

@@ -3,7 +3,8 @@
 One file per site, next to its `devices.<site>.yaml`, in the folder the host adapter
 calls `site_config_dir` ([hosting.md](hosting.md)). Only the web server reads it, at
 every request: a change shows at the next page load, and no EMS restarts. The
-two real examples are [config/web.b49.yaml](../config/web.b49.yaml) (a house) and
+shortest complete example is the [demo site](../tests/fixtures/sites/demo/config/web.demo.yaml);
+the two real ones are [config/web.b49.yaml](../config/web.b49.yaml) (a house) and
 [config/web.b52.yaml](../config/web.b52.yaml) (a building).
 
 The sites of a host are its `web.*.yaml` files; without any, its `devices.*.yaml`
@@ -47,7 +48,7 @@ text with a colon, a comma or a `#`.
 | `id` | its name in the formulas |
 | `kind` | `pv`, `grid`, `battery`, `house`, `car`, `chargers`: icon, colour, words, direction |
 | `at` | house: `top`, `left`, `right`, `bottom-left`, `bottom-right`; building: `right-top` and `right-bottom` instead of `right` |
-| `label`, `href`, `title` | text, link, tooltip; `icon: building` and `color: ac` / `dc` replace those of the kind |
+| `label`, `href`, `title` | text; link and tooltip, both optional; `icon: building` and `color: ac` / `dc` replace those of the kind |
 | `power` | formula, below. **Without it, the power comes from the roles** |
 | `idle_w` | for this node only |
 | `soc`, `capacity` / `capacity_kwh` | battery or car; a formula, or a fixed number of kWh |

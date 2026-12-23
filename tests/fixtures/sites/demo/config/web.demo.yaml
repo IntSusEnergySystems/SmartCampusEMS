@@ -1,0 +1,44 @@
+# What the pages of the demo site show. No node has a `power:`: all four come from the
+# roles of devices.demo.yaml, and the house, which nobody measures, is the remainder.
+web:
+  label: Démo
+  title: "Contrôle — site de démonstration"
+  default: true
+
+  overview:
+    title: "Maison de démonstration"
+    sub: "Appareils simulés"
+    scene: house
+    hub: tableau
+    full_scale_w: 6000
+    idle_w: 50
+    stale: [demo_grid]
+    nodes:
+      - { id: pv, kind: pv, at: top, label: "Panneaux PV" }
+      - { id: grid, kind: grid, at: left, label: Réseau }
+      - { id: battery, kind: battery, at: bottom-left, label: Batterie, soc: demo_store/soc, capacity_kwh: 10 }
+      - { id: house, kind: house, at: bottom-right, label: Maison }
+    controls:
+      - { node: battery, device: demo_store, control: battery, title: Pilotage }
+    plot:
+      type: balance
+      title: "Aujourd'hui"
+      channels: [demo_grid/power, demo_solar/power, demo_store/power]
+
+  monitoring:
+    label: "Démo — maison"
+    lists:
+      meters:
+        - { device: demo_grid, label: Général }
+        - { device: demo_kitchen, label: Cuisine }
+    pages:
+      - id: demo-meters
+        title: "Compteurs"
+        widgets:
+          - { type: multiseries, title: "Puissance", channel: power, devices: meters, yLabel: W }
+          - { type: pivot, title: "Mesures", devices: meters, rows: [{ channel: power, label: Puissance }] }
+      - id: demo-battery
+        title: "Batterie"
+        widgets:
+          - { type: timeseries, title: "Puissance et charge", device: demo_store, channels: [power], secondaryChannels: [soc], yLabel: W, y2Label: "%" }
+          - { type: table, title: "Mesures", device: demo_store, rows: [{ channel: power, label: Puissance }, { channel: soc, label: "État de charge" }] }

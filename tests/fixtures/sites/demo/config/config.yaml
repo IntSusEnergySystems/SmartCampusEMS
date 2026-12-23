@@ -1,0 +1,6 @@
+# A site that does not exist (ROADMAP R3e). tests/web/test_demo.py runs the collector
+# on it with the simulated devices of ../house.py, against a local broker.
+site: demo
+poll_interval_s: 1
+realtime: true
+mqtt: { host: 127.0.0.1, tls: false, username: demo, password: "" }

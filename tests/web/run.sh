@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# B5 runner: apply migrations + fixtures, launch 5 PHP servers, run test_api.py,
+# B5 runner: apply migrations + fixtures, launch 6 PHP servers, run test_api.py,
 # then the parity test: the import's web code (the code in production before
 # the split) against this checkout in the production layout, both on
 # smartcampus stubs (make_docroots.sh), compared strictly by
-# tools/web_snapshot.py pair.
+# tools/web_snapshot.py pair. Last, T-DEMO (test_demo.py): needs mosquitto, node
+# and the Python packages of requirements.txt and server/requirements.txt.
 #
 # Env:
 #   MYSQL_HOST (default 127.0.0.1)
@@ -11,6 +12,7 @@
 #   MYSQL_USER (default root)
 #   MYSQL_PASS (required)
 #   MYSQL_DB   (default smartcampus)
+#   PYTHON     for T-DEMO (default python3)
 #   EMS_PARITY_REF  the commit holding the old web code (default 416ec4a, the
 #                   import; needs a full clone)
 #   EMS_PAIR_OUT    where `pair` keeps the bodies that differ (default: a temp
@@ -70,6 +72,7 @@ start_server() {
 start_server "ems_host.test.php" 8080
 start_server "ems_host.nohooks.php" 8081
 start_server "ems_host.sc_like.php" 8082
+start_server "ems_host.demo.php" 8085
 
 # Production layout (8083) and the old code (8084): no router, no adapter in
 # the environment (the default path <site>/EMS/ems_host.php must be found).
@@ -102,6 +105,7 @@ wait_for 8081
 wait_for 8082
 wait_for 8083
 wait_for 8084
+wait_for 8085
 
 show_logs() {
   for log in "$TMP"/php-*.log; do
@@ -122,6 +126,9 @@ REWRITTEN=(/control{b49,b52}/ /control{b49,b52}/overview.html
 echo "==> T-WEB-6: old web code (8084) vs this checkout in the production layout (8083)"
 python3 "$ROOT/tools/web_snapshot.py" pair http://127.0.0.1:8084 http://127.0.0.1:8083 \
   "${EMS_PAIR_OUT:-$TMP/pair}" "${REWRITTEN[@]}" || rc=1
+
+echo "==> T-DEMO: a site from its devices to its pages (8085)"
+"${PYTHON:-python3}" -W ignore "$HERE/test_demo.py" || rc=1
 
 show_logs
 exit "$rc"

@@ -32,8 +32,8 @@ Contents:
 | R2 buses, parallel reads (1.2.0) | released 2026-12-23; deployed as part of 1.3.0 |
 | `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
 | R3c catalogue (1.4.0) | released; **deployed 2026-12-23** (migration, web, bridge, both Pis) |
-| R3d pages from configuration | done 2026-12-23, not released; the campus side waits on its branch `r3d-web-config` |
-| R3e–R5 | not started |
+| R3d pages from configuration, R3e demo site | done 2026-12-23, not released; the campus side waits on its branch `r3d-web-config` |
+| R4, R5 | not started |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
@@ -61,8 +61,11 @@ Rollback: bridge file `.bak-20261223-1225`, pin and Pis back to 1.3.0; the colum
    reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-5. R3e, then release 1.5.0 with R3d. ⛔ Deploying it is a web update only: the campus branch
-   `r3d-web-config` (its two `web.<site>.yaml`) goes in the same commit as the new pin.
+5. Release 1.5.0 (R3d, R3e, and the fix of the setpoints erased by a repeated command).
+   ⛔ Deploying it: the web, where the campus branch `r3d-web-config` (its two
+   `web.<site>.yaml`) goes in the same commit as the new pin; and both Pis, for the fix.
+   No database, no bridge.
+6. R4.
 
 ---
 
@@ -567,6 +570,13 @@ for a day.
 - **R3d:** the references are the whole pages as node draws them, not only the `state`
   answers (which T-WEB-6 already compares with the old code, as it does all API
   answers): 26 situations, and all the dashboards.
+- **R3e:** everything but the devices is real: collector, MQTT broker, bridge, MySQL, PHP,
+  page scripts. A setpoint sent from the page reaches the simulated battery and comes
+  back as a figure. The site has a second meter of the same type (criterion 1), and no
+  `power:` formula: this is where the roles are shown to draw a page.
+- **R3e found** that a repeated command erased the manual setpoints of the other devices,
+  on every version so far (CHANGELOG), by asking what a site without an
+  `override.sample` entry would do. The house (1.1.0) has it too.
 - **R3d:** the web YAML reader was replaced: dashboards need commas inside quotes. A test
   holds it to PyYAML on every site file.
 
@@ -809,7 +819,7 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-R3-pages | the overview (26 situations) and monitoring pages of B49 and B52, drawn in node, same as the 2026-12-23 references | local, CI | every commit | R3d |
 | T-R3-web | `web.<site>.yaml`: reader same as PyYAML, formulas, error messages, powers from roles, every named device, channel and control exists | local, CI | every commit | R3d |
 | T-R3-grep | no site name in `src/` or `web/` | local, CI | every commit | R3 |
-| T-DEMO | demo site end to end (collector + pages) | CI | every commit | R3 |
+| T-DEMO | demo site end to end: simulated devices, collector, broker, bridge, MySQL, PHP, drawn pages, a setpoint and back | CI | every commit | R3 |
 | T-MAP | register maps: replay identical, schema valid | CI | every commit | R4 |
 | T-CTRL | control kinds: old blocks unchanged, new kinds, decimals end to end | CI | every commit | R5 |
 

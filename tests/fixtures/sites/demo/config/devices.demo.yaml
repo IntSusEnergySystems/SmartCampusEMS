@@ -1,0 +1,18 @@
+# The smallest complete site: a grid meter, a PV inverter, a battery, and a second
+# meter of the same type behind the first.
+devices:
+  - { dkey: demo_grid, type: demo_meter, role: grid, label: "Compteur général", ip: 192.0.2.1 }
+  - { dkey: demo_kitchen, type: demo_meter, role: circuit, parent: demo_grid, label: Cuisine, ip: 192.0.2.2 }
+  - { dkey: demo_solar, type: demo_pv, role: pv, label: "Onduleur PV", ip: 192.0.2.3 }
+  - dkey: demo_store
+    type: demo_battery
+    role: battery
+    label: Batterie
+    ip: 192.0.2.4
+    control:
+      items:
+        - id: battery
+          label: Batterie
+          power: { min: -5000, max: 5000, step: 100, unit: W, charge_mode: charge, discharge_mode: discharge }
+          measure: { channel: power }
+          soc: { channel: soc, min: 10, max: 100, step: 5 }

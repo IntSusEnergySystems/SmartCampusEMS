@@ -525,15 +525,18 @@ function placeChevron(link, dir) {
 function makeNode(n, parent) {
   const x0 = n.x - n.w / 2;
   const y0 = n.y - n.h / 2;
-  const a = svg("a", { class: `dn dn--${n.id}`, href: n.href, target: "_blank", rel: "noopener" }, parent);
-  svg("title", {}, a).textContent = n.title + " (nouvel onglet)";
+  const a = n.href
+    ? svg("a", { class: `dn dn--${n.id}`, href: n.href, target: "_blank", rel: "noopener" }, parent)
+    : svg("g", { class: `dn dn--${n.id}` }, parent);
+  const tip = n.title || n.label || "";
+  svg("title", {}, a).textContent = n.href ? tip + " (nouvel onglet)" : tip;
   svg("rect", { class: "dn__shadow", x: x0 + 1, y: y0 + 3, width: n.w, height: n.h, rx: 14 }, a);
   svg("rect", { class: "dn__card", x: x0, y: y0, width: n.w, height: n.h, rx: 14 }, a);
   svg("rect", { x: x0, y: y0 + 14, width: 4, height: n.h - 28, rx: 2, fill: n.color }, a);
   svg("path", { class: "dn__icon", d: ICON[n.icon], stroke: n.color,
                 transform: `translate(${x0 + 16},${y0 + 12}) scale(1.05)` }, a);
   svg("text", { class: "dn__label", x: x0 + 48, y: y0 + 30 }, a).textContent = n.label;
-  svg("text", { class: "dn__go", x: x0 + n.w - 14, y: y0 + 26, "text-anchor": "end" }, a).textContent = "↗";
+  if (n.href) svg("text", { class: "dn__go", x: x0 + n.w - 14, y: y0 + 26, "text-anchor": "end" }, a).textContent = "↗";
   const value = svg("text", { class: "dn__value", x: x0 + 18, y: y0 + 70 }, a);
   const vNum = svg("tspan", {}, value);
   const vUnit = svg("tspan", { class: "dn__unit", dx: 6 }, value);

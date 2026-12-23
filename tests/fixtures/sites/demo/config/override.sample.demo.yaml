@@ -1,0 +1,2 @@
+# Manual setpoints of the demo site. The collector copies this file to data/override.yaml
+# and adds the block of a device at its first command.

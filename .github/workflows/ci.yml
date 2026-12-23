@@ -99,7 +99,11 @@ jobs:
           extensions: pdo_mysql
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - name: Run PHP API contract and parity tests (T-WEB-1..6)
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install -r requirements.txt -r server/requirements.txt
+      - run: sudo apt-get update -q && sudo apt-get install -yq mosquitto
+      - name: Run PHP API contract and parity tests (T-WEB-1..6), demo site (T-DEMO)
         env:
           MYSQL_HOST: 127.0.0.1
           MYSQL_PORT: "3306"
