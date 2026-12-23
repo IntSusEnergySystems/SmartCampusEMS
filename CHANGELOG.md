@@ -5,7 +5,6 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
-<<<<<<< HEAD
 ## 1.3.0 — 2026-12-23
 
 ### Added
@@ -29,10 +28,7 @@ migrations, edge restart, bridge update, web change, site changes required.
 - Rollback: push the previous version with `deploy/push_pi.sh`. A site file with
   `role:` or `snapshot_path:` can stay as it is.
 
-## 1.2.0 — not tagged yet
-=======
 ## 1.2.0 — 2026-12-23
->>>>>>> origin/release-1.2
 
 ### Added
 - Buses (`buses.py`): the devices of one address (or of one RS485 line named
