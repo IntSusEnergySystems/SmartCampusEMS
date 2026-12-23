@@ -33,7 +33,7 @@ Contents:
 | `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
 | R3c catalogue (1.4.0) | released; **deployed 2026-12-23** (migration, web, bridge, both Pis) |
 | R3d pages from configuration, R3e demo site, repeated commands fixed (1.5.0) | released; **deployed 2026-12-23** (web 13:09, both Pis 14:20) |
-| R4 register maps, R5 kinds of controls | done 2026-12-23 on `main`; **not released, not deployed** |
+| R4 register maps, R5 kinds of controls (1.6.0) | released 2026-12-23; **web server deployed 16:16**; both Pis still on 1.5.0 |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
@@ -60,6 +60,10 @@ answers, strategies running, no `ERROR`, no minute of readings missing on either
 setpoint, pilot and configuration files unchanged. The day-ahead price service answered
 503 at that moment: the prices kept on disk were used, as designed. Rollback: push v1.4.0.
 
+1.6.0, web server, 16:16, owner's "go": no migration, no bridge restart. Device lists,
+layouts, history, HTTP codes identical before and after. Rollback: the pin back to 1.5.0.
+The Pis wait for the owner: a car was plugged in with a charge session open (0 W).
+
 **Next, in this order** (⛔ = production, needs the owner's "go", rule 4):
 1. Owner: the two checks left from the cut-over (compare the pages with the
    snapshot; toggle « Mode rapide »), then the C+7 clean-up of the large dump
@@ -70,7 +74,8 @@ setpoint, pilot and configuration files unchanged. The day-ahead price service a
    reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-5. Release 1.6.0 (R4 and R5), then ⛔ deploy it: web and both Pis, no migration, no bridge.
+5. ⛔ 1.6.0 on both Pis (`--pi-only`, `--b52-pi-only`). The web server has it; the two
+   versions work together.
 
 ---
 
