@@ -45,8 +45,12 @@ alert, no pending command.
 2. ⛔ Tag and deploy 1.2.0 (R2), once 1.1.0 has run a day (from 2026-12-23 evening):
    restart both collectors, compare the cycle times for a day.
 3. ⛔ Tag and deploy 1.3.0: smartcampus branch `core-1.3`, then the house (its
-   branch `core-1.3`). To use `ems-top` on a Pi, add `snapshot_path:` to its
+   branch `core-1.3`), a few quiet days later. In each: pin the tag instead of the
+   commit, merge into `main`. To use `ems-top` on a Pi, add `snapshot_path:` to its
    `config.yaml` ([docs/ems_top.md](docs/ems_top.md)).
+   Both branches are pushed and tested against this core (2026-12-23): smartcampus 119
+   tests, the house 20, among them its real process with `ems-top` on a fake LOGO!.
+   Nothing has run on real hardware yet.
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
 5. R3c (catalogue; first database migration since the cut-over), then R3d, R3e.
