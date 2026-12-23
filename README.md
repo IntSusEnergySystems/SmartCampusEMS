@@ -7,7 +7,7 @@ and control.
 
 **Status:** in production on two sites since 2026-12-22 (B49, a domestic lab, and
 B52, a university building); a third site, a house without server, MQTT or MySQL,
-is being set up. What is released, deployed and next: top of [ROADMAP.md](ROADMAP.md).
+runs since 2026-12-23 (reading only). What is released, deployed and next: top of [ROADMAP.md](ROADMAP.md).
 
 ## Where to start
 

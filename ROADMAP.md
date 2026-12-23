@@ -31,7 +31,7 @@ Contents:
 | R1 collector split (1.1.0) | released; on both Pis since 2026-12-22 evening |
 | R2 buses, parallel reads (1.2.0) | on `main`, **not released, not deployed** |
 | R3–R5 | not started |
-| E: the house | first version in its private repository, on 1.1.0 (§ 8) |
+| E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
 Checked 2026-12-23, read-only: both collectors active without a restart since
 the 1.1.0 deployment, no `ERROR`, fresh readings, rollups on time, no active
