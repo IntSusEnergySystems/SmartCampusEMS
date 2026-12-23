@@ -229,6 +229,55 @@ class TestOverrideManager(unittest.TestCase):
         self.assertEqual(snap["sigen_b49"]["ev"]["params"], {})
 
 
+class TestPatchKeepsTheOthers(unittest.TestCase):
+    """A command on one device never touches the setpoint of another."""
+
+    def setUp(self):
+        self.path = Path(self.enterContext(tempfile.TemporaryDirectory())) / "override.yaml"
+        self.path.write_text(SAMPLE.read_text(encoding="utf-8"), encoding="utf-8")
+        self.manager = OverrideManager(self.path, 30, sample_path=SAMPLE)
+        self.send("sma_b49", "battery", "charge", 1000)
+
+    def send(self, device, control, mode, value=None):
+        controls = {"sma_b49": SMA_CONTROLS, "ambibox_b49": {"": {}}, "new_b49": {"": {}}}[device]
+        self.manager.apply_patch(device, mode, value, "", "web", control=control, controls=list(controls))
+
+    def held(self):
+        raw = yaml.safe_load(self.path.read_text(encoding="utf-8"))
+        return {d: e.get("battery", e).get("value") for d, e in raw.items() if e.get("battery", e).get("mode") == "charge"}
+
+    def test_the_same_setpoint_sent_twice(self):
+        for _ in range(2):
+            self.send("ambibox_b49", "", "charge", 2000)
+            self.assertEqual(self.held(), {"sma_b49": 1000, "ambibox_b49": 2000})
+
+    def test_the_same_release_sent_twice(self):
+        for _ in range(2):
+            self.send("ambibox_b49", "", "none")
+            self.assertEqual(self.held(), {"sma_b49": 1000})
+
+    def test_a_block_deleted_by_hand(self):
+        text = self.path.read_text(encoding="utf-8")
+        start = text.index("ambibox_b49:\n")
+        self.path.write_text(text[:start], encoding="utf-8")
+        self.assertEqual(self.held(), {"sma_b49": 1000})
+        self.send("ambibox_b49", "", "charge", 2000)
+        self.assertEqual(self.held(), {"sma_b49": 1000, "ambibox_b49": 2000})
+
+    def test_a_device_the_template_does_not_know(self):
+        for _ in range(2):
+            self.send("new_b49", "", "charge", 500)
+            self.assertEqual(self.held(), {"sma_b49": 1000, "new_b49": 500})
+
+    def test_an_unreadable_file_starts_again_from_the_template(self):
+        for broken in ("", "sma_b49: [\n", "just words\n"):
+            with self.subTest(broken):
+                self.path.write_text(broken, encoding="utf-8")
+                self.send("new_b49", "", "charge", 500)
+                self.assertEqual(self.held(), {"new_b49": 500})
+                self.assertIn("ambibox_b49:", self.path.read_text(encoding="utf-8"))
+
+
 class TestSmaRestore(unittest.TestCase):
     """Releasing the SMA battery must take the inverter OUT of external mode.
 

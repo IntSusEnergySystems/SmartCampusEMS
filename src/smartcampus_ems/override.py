@@ -195,15 +195,28 @@ def patch_override_text(
     return _replace_block(text, device, block)
 
 
+def _block_pattern(device: str) -> str:
+    return rf"(?ms)^{re.escape(device)}:\n.*?(?=^[a-z][a-z0-9_]*:|^# ---|\Z)"
+
+
+def _has_block(text: str, device: str) -> bool:
+    return re.search(_block_pattern(device), text) is not None
+
+
 def _replace_block(text: str, device: str, block: str) -> str:
     """Swap the whole device block (flat or nested) for ``block``.
 
     Returns ``text`` unchanged when the device key is absent.
     """
-    pat = rf"(?ms)^{re.escape(device)}:\n.*?(?=^[a-z][a-z0-9_]*:|^# ---|\Z)"
-    if not re.search(pat, text):
-        return text
-    return re.sub(pat, block + "\n", text, count=1)
+    return re.sub(_block_pattern(device), lambda _: block + "\n", text, count=1)
+
+
+def _readable(text: str) -> bool:
+    """Is it an override file at all: a YAML mapping?"""
+    try:
+        return isinstance(yaml.safe_load(_normalize_override_text(text)), dict)
+    except yaml.YAMLError:
+        return False
 
 
 def _parse_device_entries(text: str, device: str) -> dict[str, _Entry]:
@@ -303,10 +316,10 @@ class OverrideManager:
         ``reset`` lists sibling controls to force back to ``mode: none``
         (exclusive devices — SMA battery/pv). Keeps all other blocks and
         comments as-is (unlike ``sc.py``, which regenerates the whole file
-        from the template). If the live file is missing or the device block
-        cannot be located, the file is regenerated from the commented
-        template (all devices ``mode: none``) before patching. Returns the
-        new file content.
+        from the template). A device without a block gets one at the end: the
+        setpoints of the others stay. Only a missing or unreadable file is
+        regenerated from the commented template (all devices ``mode: none``).
+        Returns the new file content.
         """
         text = ""
         if self._path.is_file():
@@ -315,23 +328,20 @@ class OverrideManager:
             except OSError as exc:
                 log.warning("Override file %s unreadable: %s", self._path, exc)
 
+        if not _has_block(text, device):
+            if not _readable(text):
+                if self._sample_path is None or not self._sample_path.is_file():
+                    raise FileNotFoundError(f"override template not found ({self._sample_path})")
+                text = self._sample_path.read_text(encoding="utf-8")
+                log.info("Override file regenerated from template (missing or unreadable)")
+            if not _has_block(text, device):
+                text = f"{text.rstrip()}\n\n{device}:\n"      # filled in below
+
         multi = bool(controls) and list(controls) != [""]
         patched = self._patch_text(
             text, device, mode, value, expires_at, note, target_soc,
             control, controls, reset, multi,
         )
-        if patched == text:
-            if self._sample_path is None or not self._sample_path.is_file():
-                raise FileNotFoundError(f"override template not found ({self._sample_path})")
-            template = self._sample_path.read_text(encoding="utf-8")
-            patched = self._patch_text(
-                template, device, mode, value, expires_at, note, target_soc,
-                control, controls, reset, multi,
-            )
-            log.info(
-                "Override file regenerated from template for %s (block was missing)",
-                device,
-            )
         tmp = self._path.with_suffix(self._path.suffix + ".tmp")
         self._path.parent.mkdir(parents=True, exist_ok=True)
         tmp.write_text(patched, encoding="utf-8")

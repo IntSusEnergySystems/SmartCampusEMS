@@ -19,12 +19,20 @@ migrations, edge restart, bridge update, web change, site changes required.
   as `b49`.
 
 ### Fixed
+- **A setpoint or a release sent twice erased the manual setpoints of all the other
+  devices of the site.** When a command changed nothing in `data/override.yaml`, the
+  collector took the device's block for missing and started the file again from its
+  template. Present in every version so far.
+- A command for a device without a block (deleted by hand, or not in
+  `override.sample.<site>.yaml`) had the same effect, and in the second case was
+  answered "done" without being applied. The block is now added at the end of the file.
 - The YAML reader of the web pages kept the quotes of a value followed by a comment, and
   cut a quoted text at its commas inside `{…}`. No current site file was affected.
 
 ### Production impact
 - DB migrations: none. Bridge: none.
-- Edge: no restart needed. If updated: check that `config.yaml` has `site:`.
+- Edge: update and restart both Pis, for the fix of the lost setpoints. Check first that
+  `config.yaml` has `site:`.
 - Web: update, **with the site change below in the same pull**. Pages open during the
   update go on working until they are reloaded.
 - Site changes required: add `web.b49.yaml` and `web.b52.yaml` to the site configuration.
