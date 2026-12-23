@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.6.0 — 2026-12-23
+
 ### Added
 - **Register maps**: a Modbus device that is only read is described in
   `src/smartcampus_ems/maps/<name>.yaml` (blocks, addresses, types, units) and used with
