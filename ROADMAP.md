@@ -28,29 +28,29 @@ Contents:
 |---|---|
 | A–C: import, release 1.0.0, cut-over | done 2026-12-22; both sites run from this repository |
 | R0 safety net, bridge fix (1.0.1) | released; bridge deployed 2026-12-22 |
-| R1 collector split (1.1.0) | released; on both Pis since 2026-12-22 evening |
-| R2 buses, parallel reads (1.2.0) | ready on branch `release-1.2` (`9650d98`), **not tagged, not deployed** |
-| `ems-top` (§ 8), R3a, R3b (1.3.0) | ready on `main`, **not tagged, not deployed**; no database, bridge or web change |
+| R1 collector split (1.1.0) | released; ran on both Pis from 2026-12-22 evening to 2026-12-23 |
+| R2 buses, parallel reads (1.2.0) | released 2026-12-23; deployed as part of 1.3.0 |
+| `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
 | R3c–R5 | not started |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
-Checked 2026-12-23, read-only: both collectors active without a restart since
-the 1.1.0 deployment, no `ERROR`, fresh readings, rollups on time, no active
-alert, no pending command.
+Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
+in between, because the owner wanted `ems-top` at once. Before: both Pis held exactly
+v1.1.0, no manual setpoint, no car charging. After: every device answers, strategies
+running, no `ERROR`. A cycle on B52 takes 0.6 s; on B49 0.7 s, and 4 s when the
+strategy writes a setpoint to the SMA. Rollback: push v1.1.0 with `push_pi.sh`.
 
 **Next, in this order** (⛔ = production, needs the owner's "go", rule 4):
 1. Owner: the two checks left from the cut-over (compare the pages with the
    snapshot; toggle « Mode rapide »), then the C+7 clean-up of the large dump
    ([history](docs/history/ROADMAP_phases_A-C.md), "After the cut-over").
-2. ⛔ Tag and deploy 1.2.0 (R2), once 1.1.0 has run a day (from 2026-12-23 evening):
-   restart both collectors, compare the cycle times for a day.
-3. ⛔ Tag and deploy 1.3.0: smartcampus branch `core-1.3`, then the house (its
-   branch `core-1.3`), a few quiet days later. In each: pin the tag instead of the
-   commit, merge into `main`. To use `ems-top` on a Pi, add `snapshot_path:` to its
-   `config.yaml` ([docs/ems_top.md](docs/ems_top.md)).
-   Both branches are pushed and tested against this core (2026-12-23): smartcampus 119
-   tests, the house 20, among them its real process with `ems-top` on a fake LOGO!.
-   Nothing has run on real hardware yet.
+2. After a day (2026-12-24): read the hourly bus line of both journals and look for
+   `ERROR` or silent devices.
+   ⛔ Web server: move its checkout to smartcampus `main` (`deploy.sh --server-only`).
+   Not urgent: nothing it runs has changed. The workstation used on 2026-12-23 has no
+   key for that account.
+3. ⛔ The house: its branch `core-1.3`, after a few quiet days, once its computer is
+   reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
 5. R3c (catalogue; first database migration since the cut-over), then R3d, R3e.
@@ -481,7 +481,7 @@ Production: restart both edge collectors (quiet time).
 
 ### R2 — buses separate from drivers (MINOR; edge restart; no DB)
 
-**Status (2026-12-22): code done; not released or deployed.**
+**Status: code done 2026-12-22, deployed 2026-12-23.**
 - `buses.py`: `Bus`, `ModbusTcpBus`, `ModbusRtuGatewayBus` (chosen by `bus:`),
   `join_bus`. The devices with the same MAC share a bus even when their `ip:`
   hints differ; two different MACs never do. Each request still opens its own
@@ -494,10 +494,8 @@ Production: restart both edge collectors (quiet time).
   bytes as 1.1.0. The R1 goldens are identical, timing included: that test reads
   one device after the other, because threads would share its fake clock.
 - Both sites' real device files, network blocked, against 1.1.0: same events.
-- **Prepared 2026-12-23:** version and changelog on branch `release-1.2` (merged in `main`),
-  not tagged: 1.1.0 had run less than a day. Tests: 248, smartcampus 116, the house 17, CI green.
-- **To do:** tag `v1.2.0` on that branch, after 1.1.0 has run a day on both Pis
-  (deployed 2026-12-22 evening); then restart both collectors (owner's "go") and compare the cycle times for a day.
+- **Released 2026-12-23** (`v1.2.0`, branch `release-1.2`), deployed the same day as
+  part of 1.3.0. **To do:** the comparison of the cycle times after a day.
 
 1. `src/smartcampus_ems/buses.py`: `ModbusTcpBus(host, port)`,
    `ModbusRtuGatewayBus(host, port)` (one transaction at a time on the RS485
