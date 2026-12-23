@@ -1,0 +1,13 @@
+# A meter that does not exist: everything the EEM-MA371 does not use (input
+# registers, whole numbers, scales, signs, high word first).
+blocks:
+  power: { fc: input, addr: 100, count: 6 }
+  totals: { fc: holding, addr: 4000, count: 3 }
+channels:
+  - { key: u1, block: power, offset: 0, type: u16, scale: 0.1, unit: V, kind: voltage, label: Tension }
+  - { key: p, block: power, offset: 1, type: s32_hi_lo, unit: W, kind: power, sign: import, label: Puissance }
+  - { key: temp, block: power, offset: 3, type: s16, scale: 0.1, unit: °C, kind: temperature, label: Température }
+  - { key: pf, block: power, offset: 4, type: f32_hi_lo, unit: "", kind: other, label: Facteur de puissance }
+  - { key: import_wh, block: totals, offset: 1, type: u32_lo_hi, scale: 10, unit: Wh, kind: energy, label: Énergie importée }
+roles:
+  "*": [p, 1]

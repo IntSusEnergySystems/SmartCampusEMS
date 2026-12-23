@@ -1,0 +1,21 @@
+# Phoenix Contact EEM-MA371 energy meter: docs/devices/EEM_MA371_modbus.md
+blocks:
+  instant: { fc: holding, addr: 0x8000, count: 24 }
+  energy: { fc: holding, addr: 0x8100, count: 10 }
+
+channels:
+  - { key: u1, block: instant, offset: 6, type: f32_lo_hi, unit: V, kind: voltage, label: Tension phase L1 }
+  - { key: u2, block: instant, offset: 8, type: f32_lo_hi, unit: V, kind: voltage, label: Tension phase L2 }
+  - { key: u3, block: instant, offset: 10, type: f32_lo_hi, unit: V, kind: voltage, label: Tension phase L3 }
+  - { key: f, block: instant, offset: 12, type: f32_lo_hi, unit: Hz, kind: frequency, label: Fréquence }
+  - { key: i1, block: instant, offset: 14, type: f32_lo_hi, unit: A, kind: current, label: Courant phase L1 }
+  - { key: i2, block: instant, offset: 16, type: f32_lo_hi, unit: A, kind: current, label: Courant phase L2 }
+  - { key: i3, block: instant, offset: 18, type: f32_lo_hi, unit: A, kind: current, label: Courant phase L3 }
+  - { key: p, block: instant, offset: 22, type: f32_lo_hi, unit: W, kind: power, sign: import, label: Puissance active totale }
+  - { key: import_wh, block: energy, offset: 0, type: f32_lo_hi, unit: Wh, kind: energy, label: Énergie importée }
+  - { key: export_wh, block: energy, offset: 6, type: f32_lo_hi, unit: Wh, kind: energy, label: Énergie exportée }
+
+# A meter counts what goes through it: production is negative there.
+roles:
+  pv: [p, -1]
+  "*": [p, 1]

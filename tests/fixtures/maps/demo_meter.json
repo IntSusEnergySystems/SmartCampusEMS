@@ -1,0 +1,17 @@
+{
+  "driver": "modbus_map",
+  "dkey": "demo_meter",
+  "date": "2026-12-23",
+  "device": {"port": 502, "unit_id": 3, "channels": "all", "timeout_s": null, "map": "demo_meter"},
+  "calls": [
+    {"fn": "read_input", "unit": 3, "addr": 100, "count": 6, "regs": [2304, 65535, 64036, 65481, 32704, 0]},
+    {"fn": "read_holding", "unit": 3, "addr": 4000, "count": 3, "regs": [7, 3392, 3]}
+  ],
+  "readings": [
+    ["u1", 230.4, "V"],
+    ["p", -1500, "W"],
+    ["temp", -5.5, "°C"],
+    ["pf", null, ""],
+    ["import_wh", 2000000, "Wh"]
+  ]
+}

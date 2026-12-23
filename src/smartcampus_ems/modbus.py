@@ -234,11 +234,6 @@ def tag(regs: Sequence[int]) -> int:
     return regs[1]
 
 
-def f32_lo_hi(lo_reg: int, hi_reg: int) -> float:
-    """Decode Phoenix EMpro Fl32: low word first, high word second."""
-    return struct.unpack(">f", struct.pack(">HH", hi_reg, lo_reg))[0]
-
-
 def sigen_s32(regs: Sequence[int]) -> int:
     """Decode Sigenergy S32: high word first, low word second."""
     if len(regs) < 2:

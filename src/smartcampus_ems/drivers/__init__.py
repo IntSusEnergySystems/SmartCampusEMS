@@ -1,8 +1,11 @@
 """Device drivers.
 
-To add a device type: write ``drivers/<name>.py`` with a ``Driver`` subclass that
-declares its ``CHANNELS``, decorate it with ``@register("<type>")``, import the module below, and add a
-sample to ``tests/test_driver_contract.py``.
+A Modbus device that is only read needs no driver: write its register map
+(``drivers/modbus_map.py``).
+
+To add any other device type: write ``drivers/<name>.py`` with a ``Driver`` subclass
+that declares its ``CHANNELS``, decorate it with ``@register("<type>")``, import the
+module below, and add a sample to ``tests/test_driver_contract.py``.
 """
 
 from smartcampus_ems.drivers.base import DRIVER_TYPES, Driver, register
@@ -10,9 +13,9 @@ from smartcampus_ems.drivers.base import DRIVER_TYPES, Driver, register
 # Importing a driver module registers its type(s).
 from smartcampus_ems.drivers import (  # noqa: E402,F401  isort: skip
     ambibox,
-    eem_ma371,
     eniris_api,
     eniris_local,
+    modbus_map,
     sigen_hybrid,
     sma_tripower,
     solaredge,

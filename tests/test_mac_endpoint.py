@@ -43,7 +43,7 @@ if "requests" not in sys.modules:
 sys.path.insert(0, str(EMS_ROOT / "src"))
 
 from smartcampus_ems.config import DeviceConfig  # noqa: E402
-from smartcampus_ems.drivers.eem_ma371 import EemMa371Driver  # noqa: E402
+from smartcampus_ems.drivers.modbus_map import EemMa371Driver  # noqa: E402
 from smartcampus_ems.drivers.sigen_hybrid import SigenHybridDriver  # noqa: E402
 from smartcampus_ems.drivers.sma_tripower import SmaTripowerDriver  # noqa: E402
 from smartcampus_ems.drivers.solaredge import SolarEdgeDriver  # noqa: E402

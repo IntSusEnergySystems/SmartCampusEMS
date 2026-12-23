@@ -20,5 +20,8 @@ server = ["PyMySQL>=1.1,<2"]
 [tool.setuptools.dynamic]
 version = { attr = "smartcampus_ems.__version__" }
 
+[tool.setuptools.package-data]
+smartcampus_ems = ["maps/*.yaml"]
+
 [tool.setuptools.packages.find]
 where = ["src"]

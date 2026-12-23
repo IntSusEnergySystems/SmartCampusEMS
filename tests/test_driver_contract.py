@@ -38,6 +38,7 @@ _ENIRIS = {"site_node_id": "test-node", "controller_ip": IP,
 SAMPLES: dict[str, list[dict]] = {
     "sma_tripower": [{}],
     "eem_ma371": [{}],
+    "modbus_map": [{"map": "eem_ma371"}],
     "sigen_hybrid": [{}, {"realtime": True},
                      {"options": {"ess_setpoint": "limit", "ess_discharge_mode": 5}}],
     "ambibox": [{}],
@@ -88,7 +89,7 @@ class DriverContract(unittest.TestCase):
     def test_the_known_types_are_registered(self):
         self.assertEqual(set(DRIVER_TYPES), {
             "sma_tripower", "eem_ma371", "sigen_hybrid", "ambibox",
-            "eniris_api", "eniris_local", "solaredge"})
+            "eniris_api", "eniris_local", "solaredge", "modbus_map"})
 
     def test_an_unknown_type_is_refused(self):
         with self.assertRaisesRegex(ValueError, "Unknown device type"):

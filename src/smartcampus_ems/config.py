@@ -104,6 +104,8 @@ class DeviceConfig:
     # read by /control/ via control/api.php. Only interpreted there — the
     # collector only uses `soc.channel` to watch the stop condition.
     control: dict[str, Any] = field(default_factory=dict)
+    # Register map of a `type: modbus_map` device (drivers/modbus_map.py).
+    map: str | None = None
     # Per-device driver options, free-form. Used when one hardware family
     # needs different register behaviour per site, e.g. Sigen
     # `ess_setpoint: limit` (B52 Sigenstack drives the ESS through the
@@ -259,6 +261,7 @@ def load_config(config_path: Path | None = None) -> AppConfig:
             ),
             label=str(d.get("label") or ""),
             control=dict(d.get("control") or {}),
+            map=str(d["map"]) if d.get("map") else None,
             options=dict(d.get("options") or {}),
             burst=bool(d.get("burst", False)),
             bus=str(d["bus"]) if d.get("bus") else None,

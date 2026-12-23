@@ -47,7 +47,7 @@ READ_FUNCTIONS = ("read_holding", "read_input", "read_ro", "read_rw")
 WRITE_FUNCTIONS = tuple(n for n in dir(modbus) if n.startswith("write_"))
 
 # Device settings that change what read() does. Everything else stays out.
-KEPT_SETTINGS = ("port", "unit_id", "connector", "channels", "timeout_s", "options", "realtime")
+KEPT_SETTINGS = ("port", "unit_id", "connector", "channels", "timeout_s", "options", "realtime", "map")
 
 # Registers of the Ambibox connector block that read() decodes (each value is
 # two registers); the others may identify the car or the charger.
