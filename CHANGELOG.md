@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.2.0 — not tagged yet
+
 ### Added
 - Buses (`buses.py`): the devices of one address (or of one RS485 line named
   with `bus:`) share a bus, which sends one request at a time and follows the
