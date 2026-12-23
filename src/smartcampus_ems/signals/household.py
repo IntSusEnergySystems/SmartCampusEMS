@@ -43,6 +43,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from smartcampus_ems.channels import Channel
+
 log = logging.getLogger(__name__)
 
 MINUTES_PER_DAY = 1440
@@ -149,6 +151,9 @@ class HouseholdProfileService:
             return None
         days = len(self._values) // MINUTES_PER_DAY
         return float(self._values[profile_index(when, days, self.weekday0)]) * self.scale
+
+    def channels(self) -> dict[str, Channel]:
+        return {self.channel: Channel("W", "Consommation simulée (ménage)", "power")}
 
     def telemetry(self, now: datetime | None = None) -> list[tuple[str, float | None, str]]:
         """The channel published on the virtual signals device (may be empty)."""

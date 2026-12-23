@@ -44,7 +44,7 @@ One cycle: read the buses in parallel → aggregates, alerts → strategy → ov
 | `override.py`, `setpoint_hold.py` | manual setpoints: file format, holding, expiry, release |
 | `strategy/`, `signals/` | the site script `step(ems)` and its inputs (prices, simulated house) |
 | `snapshot.py`, `top.py` | the local state file and the `ems-top` console that reads it |
-| `channels.py`, `roles.py` | what a channel is; what a device is for the site (`role:`, `parent:`) |
+| `channels.py`, `roles.py`, `catalogue.py` | what a channel is; what a device is for the site (`role:`, `parent:`); both, published for the database |
 | `config.py`, `alerts.py`, `spool.py`, `transport/` | site files, alerts, offline buffer, MQTT |
 
 Paths written `EMS/src/…`, `EMS/config/…` in `docs/` are those of an installed edge

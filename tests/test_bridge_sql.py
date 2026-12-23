@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""The bridge's pending-command query on a real MySQL server (T-STALE).
+"""The bridge's SQL on a real MySQL server: the pending commands (T-STALE) and
+the catalogue (T-CAT).
 
 Skipped unless EMS_TEST_MYSQL_HOST or EMS_TEST_MYSQL_SOCKET is set. Uses a
-TEMPORARY ems_commands table, which hides a real one of that name: nothing is
-written to any existing table.
+TEMPORARY tables, which hide the real ones of the same name: nothing is written
+to any existing table.
 
 Run: EMS_TEST_MYSQL_HOST=127.0.0.1 EMS_TEST_MYSQL_USER=... EMS_TEST_MYSQL_PASS=... \\
      EMS_TEST_MYSQL_DB=... python3 -m unittest tests.test_bridge_sql -v
@@ -26,7 +27,9 @@ ENV = {k: os.environ.get(f"EMS_TEST_MYSQL_{k}") for k in ("HOST", "SOCKET", "USE
 
 
 @unittest.skipUnless(ENV["HOST"] or ENV["SOCKET"], "EMS_TEST_MYSQL_HOST/_SOCKET not set")
-class PendingQueryTest(unittest.TestCase):
+class SqlTest(unittest.TestCase):
+    TABLES: tuple[str, ...] = ()
+
     def setUp(self) -> None:
         import pymysql
         from pymysql.cursors import DictCursor
@@ -38,19 +41,14 @@ class PendingQueryTest(unittest.TestCase):
                                   autocommit=False, cursorclass=DictCursor, **where)
         self.addCleanup(self.db.close)
         snapshot = (EMS_ROOT / "sql/mysql/schema.snapshot.sql").read_text(encoding="utf-8")
-        table = re.search(r"CREATE TABLE `ems_commands` .*?;\n", snapshot, re.S).group(0)
         # A session far from UTC: the age must not depend on it.
         self.sql("SET time_zone = '+05:00'")
-        self.sql(table.replace("CREATE TABLE", "CREATE TEMPORARY TABLE", 1))
-        self.sent: list[int] = []
+        for name in self.TABLES:
+            table = re.search(rf"CREATE TABLE `{name}` .*?;\n", snapshot, re.S).group(0)
+            self.sql(table.replace("CREATE TABLE", "CREATE TEMPORARY TABLE", 1))
         self.b = bridge.EmsBridge.__new__(bridge.EmsBridge)
         self.b._db_lock = threading.RLock()
         self.b._ensure_db = lambda: self.db
-        self.b._command_max_age_s = 600
-        self.b.client = types.SimpleNamespace(
-            is_connected=lambda: True,
-            publish=lambda _t, payload, qos=1: self.sent.append(json.loads(payload)["id"])
-            or types.SimpleNamespace(rc=0))
         logging.disable(logging.CRITICAL)
         self.addCleanup(logging.disable, logging.NOTSET)
 
@@ -58,6 +56,19 @@ class PendingQueryTest(unittest.TestCase):
         with self.db.cursor() as cur:
             cur.execute(statement, args)
             return list(cur.fetchall())
+
+
+class PendingQueryTest(SqlTest):
+    TABLES = ("ems_commands",)
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.sent: list[int] = []
+        self.b._command_max_age_s = 600
+        self.b.client = types.SimpleNamespace(
+            is_connected=lambda: True,
+            publish=lambda _t, payload, qos=1: self.sent.append(json.loads(payload)["id"])
+            or types.SimpleNamespace(rc=0))
 
     def queue(self, cmd_id: int, created_min_ago: int, due_min_ago: int | None = None) -> None:
         self.sql("INSERT INTO ems_commands (id, site, device, command, params, created_at, execute_at)"
@@ -80,6 +91,93 @@ class PendingQueryTest(unittest.TestCase):
             1: ("sent", None), 2: ("failed", "stale"), 3: ("sent", None),
             4: ("failed", "stale"), 5: ("pending", None), 6: ("sent", None)})
         self.assertLess(rows[2]["closed"], 60, "done_at is in UTC")
+
+
+def device(label=None, ip=None, channels=(), **extra) -> dict:
+    return {"type": "t", "label": label, "ip": ip, "parent": None, "roles": [], **extra,
+            "channels": {c: {"label": f"L {c}", "unit": "W", "kind": "power", "sign": None} for c in channels}}
+
+
+class CatalogueTest(SqlTest):
+    TABLES = ("ems_devices", "ems_channels")
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.b._catalogue_columns_missing = False
+        # As a site migration left them.
+        self.sql("INSERT INTO ems_devices (site, dkey, name, type, ip, description)"
+                 " VALUES ('x', 'a', 'Nom A', 'old', '192.0.2.9', 'Texte'), ('y', 'z', 'Nom Z', 't', NULL, NULL)")
+        self.sql("INSERT INTO ems_channels (device_dkey, ckey, label, unit)"
+                 " VALUES ('a', 'p', 'Vieux', 'kW'), ('a', 'gone', 'Retiré', 'V')")
+        self.db.commit()
+
+    def receive(self, devices: dict, digest: str = "1" * 64, **extra) -> None:
+        payload = {"format": 1, "site": "x", "hash": digest, "devices": devices, **extra}
+        self.b._on_message(None, None, types.SimpleNamespace(
+            topic="smartcampus/x/catalogue", payload=json.dumps(payload).encode()))
+        self.db.rollback()      # only what the bridge committed counts
+
+    def devices(self) -> dict:
+        return {r["dkey"]: r for r in self.sql("SELECT * FROM ems_devices")}
+
+    def channels(self) -> dict:
+        return {(r["device_dkey"], r["ckey"]): r for r in self.sql("SELECT * FROM ems_channels")}
+
+    def test_new_device(self):
+        roles = [{"role": "pv", "channel": "p", "sign": -1, "label": "Toit"}]
+        self.receive({"b": device("Neuf", "192.0.2.1", ["p"], parent="a", roles=roles), "c": device()})
+        b = self.devices()["b"]
+        self.assertEqual((b["site"], b["name"], b["ip"], b["parent"], b["active"], b["catalogue_hash"]),
+                         ("x", "Neuf", "192.0.2.1", "a", 1, "1" * 64))
+        self.assertEqual(json.loads(b["roles"]), roles)
+        self.assertEqual(self.devices()["c"]["name"], "c")
+        p = self.channels()["b", "p"]
+        self.assertEqual((p["label"], p["unit"], p["kind"], p["source"]), ("L p", "W", "power", "catalogue"))
+
+    def test_changed_label_and_what_is_kept(self):
+        self.receive({"a": device("Nouveau", None, ["p"])})
+        a = self.devices()["a"]
+        self.assertEqual((a["name"], a["type"], a["ip"], a["description"]), ("Nouveau", "t", "192.0.2.9", "Texte"))
+        self.assertEqual((self.channels()["a", "p"]["label"], self.channels()["a", "p"]["unit"]), ("L p", "W"))
+        # Without a label in the registry, the name stays.
+        unnamed = device(channels=["p"])
+        unnamed["channels"]["p"]["label"] = None
+        self.receive({"a": unnamed}, "2" * 64)
+        self.assertEqual((self.devices()["a"]["name"], self.devices()["a"]["catalogue_hash"]), ("Nouveau", "2" * 64))
+        self.assertEqual(self.channels()["a", "p"]["label"], "L p")
+
+    def test_nothing_is_deleted(self):
+        self.receive({"b": device("B", None, ["p", "q"])})
+        self.receive({"b": device("B", None, ["p"])}, "2" * 64)
+        self.assertEqual(sorted(self.devices()), ["a", "b", "z"])
+        self.assertEqual(self.devices()["z"]["name"], "Nom Z")
+        self.assertIn(("b", "q"), self.channels())
+        gone = self.channels()["a", "gone"]
+        self.assertEqual((gone["label"], gone["source"]), ("Retiré", "migration"))
+
+    def test_the_same_catalogue_twice(self):
+        for _ in range(2):
+            self.receive({"b": device("B", None, ["p"])})
+        self.assertEqual((len(self.devices()), len(self.channels())), (3, 3))
+
+    def test_refused(self):
+        self.receive({"b": device("B")}, format=2)
+        self.receive({"b": {"label": "no type"}})
+        self.receive({"b": "text"})
+        self.assertNotIn("b", self.devices())
+
+    def test_all_or_nothing(self):
+        bad = device("B", None, ["p"])
+        bad["channels"]["k" * 200] = bad["channels"]["p"]
+        self.receive({"b": bad})
+        self.assertNotIn("b", self.devices())
+
+    def test_before_the_migration(self):
+        self.sql("ALTER TABLE ems_devices DROP COLUMN catalogue_hash")
+        self.receive({"b": device("B")})
+        self.assertTrue(self.b._catalogue_columns_missing)
+        self.receive({"b": device("B")})
+        self.assertEqual(sorted(self.devices()), ["a", "z"])
 
 
 if __name__ == "__main__":

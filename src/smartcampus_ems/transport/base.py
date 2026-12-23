@@ -20,6 +20,11 @@ class Transport(ABC):
     def subscribe_commands(self, callback: Callable[[dict[str, Any]], None]) -> None:
         ...
 
+    def publish_catalogue(self, payload: dict[str, Any]) -> bool:
+        """The devices of the site (catalogue.py). True if done, or if this
+        transport has nobody to tell."""
+        return True
+
     @abstractmethod
     def publish_feedback(self, payload: dict[str, Any]) -> bool:
         ...

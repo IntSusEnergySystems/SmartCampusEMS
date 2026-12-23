@@ -105,11 +105,18 @@ Connecting to `127.0.0.1` would fail certificate hostname verification.
 |-----------|-------|-----|---------|
 | Pi → server | `smartcampus/<site>/telemetry` | 1 | `{"site","ts","readings":[…],"alerts":[{"id","status","severity","message","detail"}]}` |
 | Pi → server | `smartcampus/<site>/setpoint` | 1 | `{"site":"b49","ts":"<ISO8601 UTC>","setpoints":{"<dkey>":{"command":"<name>","params":{...},"expires_at","note"}}}` (active override; empty `{}` = base logic) |
+| Pi → server | `smartcampus/<site>/catalogue` | 1, retained | `{"format":1,"site","hash","devices":{"<dkey>":{"type","label","ip","parent","roles":[{"role","channel","sign","label"}],"channels":{"<ckey>":{"label","unit","kind","sign"}}}}}`, once per collector start |
 | Server → Pi | `smartcampus/<site>/command` | 1 | `{"id","device","command":"<override mode>","params":{...}}` — rows from `ems_commands` (web control interface) |
 
 The bridge stores `…/telemetry` in `ems_readings`, optional `alerts` in
 `ems_alerts` (migration 014), and mirrors `…/setpoint` into `ems_setpoint`
-(migration 016) for the web control interface. Pending `ems_commands` rows are
+(migration 016) for the web control interface. It stores `…/catalogue` in
+`ems_devices` and `ems_channels` (migration `ems-0100`; before it, the message is
+ignored with one warning): a new device needs its entry in the site registry and no
+SQL. The registry and the drivers win over the names, types, labels and units in the
+database; `description` and `active` are never touched, nothing is deleted, and an
+empty label or address leaves the old one. A device whose `catalogue_hash` is not the
+one of its site's other devices is no longer in the registry. Pending `ems_commands` rows are
 published on `…/command`; the Pi patches its override file, applies it
 immediately (wake event) and replies on `…/command/feedback`, which the bridge
 writes back into `ems_commands.status`. Supervisory control still **lives on
@@ -122,8 +129,8 @@ the Pi** — the server only transports the request. Full reference:
 
 | Table | Role |
 |-------|------|
-| `ems_devices` | Registered devices per site (seeded for B49) |
-| `ems_channels` | Channel metadata (label, unit) |
+| `ems_devices` | Devices per site: name, type, address, `parent` and `roles` from the catalogue; `description` by hand |
+| `ems_channels` | Channel metadata: label, unit, `kind`, `sign`; `source` says whether a migration or the catalogue wrote it last |
 | `ems_readings` | Time-series `(ts, site, device, channel, value)` |
 | `ems_alerts` | Reachability and operator-file alerts: `active` / `resolved` (migration `014`). File-injected ids are `manual:<id>` and auto-resolve when the file entry disappears. |
 | `ems_setpoint` | Active-override mirror from `…/setpoint`, one row per site (migration `016`) — read by the web control interface |

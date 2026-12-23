@@ -21,6 +21,9 @@ CREATE TABLE `ems_channels` (
   `ckey` varchar(40) NOT NULL,
   `label` varchar(120) DEFAULT NULL,
   `unit` varchar(16) DEFAULT NULL,
+  `kind` varchar(16) DEFAULT NULL,
+  `sign` varchar(32) DEFAULT NULL,
+  `source` enum('migration','catalogue') NOT NULL DEFAULT 'migration',
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_dev_ckey` (`device_dkey`,`ckey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
@@ -59,6 +62,9 @@ CREATE TABLE `ems_devices` (
   `ip` varchar(64) DEFAULT NULL,
   `description` varchar(255) DEFAULT NULL,
   `active` tinyint(1) NOT NULL DEFAULT '1',
+  `parent` varchar(40) DEFAULT NULL,
+  `roles` json DEFAULT NULL,
+  `catalogue_hash` char(64) DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uq_site_dkey` (`site`,`dkey`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;

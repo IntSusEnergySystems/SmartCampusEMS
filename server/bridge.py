@@ -34,6 +34,8 @@ CONFIG_PATH = Path(__file__).resolve().parent / "config.yaml"
 TELEMETRY_TOPIC = "smartcampus/+/telemetry"
 FEEDBACK_TOPIC = "smartcampus/+/command/feedback"
 SETPOINT_TOPIC = "smartcampus/+/setpoint"
+CATALOGUE_TOPIC = "smartcampus/+/catalogue"
+CATALOGUE_FORMAT = 1
 
 
 def load_config(path: Path = CONFIG_PATH) -> dict[str, Any]:
@@ -55,6 +57,41 @@ def parse_iso_ts(ts_str: str) -> datetime:
     if dt.tzinfo is not None:
         dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
     return dt
+
+
+# `new.name` is the dkey for a device without a label: good enough to create the
+# row, not to replace a name.
+CATALOGUE_DEVICE_SQL = """
+    INSERT INTO ems_devices (site, dkey, name, type, ip, parent, roles, catalogue_hash)
+    VALUES (%s, %s, %s, %s, %s, %s, %s, %s) AS new
+    ON DUPLICATE KEY UPDATE
+      name = IF(new.name = new.dkey, ems_devices.name, new.name),
+      type = new.type, ip = COALESCE(new.ip, ems_devices.ip),
+      parent = new.parent, roles = new.roles, catalogue_hash = new.catalogue_hash
+"""
+CATALOGUE_CHANNEL_SQL = """
+    INSERT INTO ems_channels (device_dkey, ckey, label, unit, kind, sign, source)
+    VALUES (%s, %s, %s, %s, %s, %s, 'catalogue') AS new
+    ON DUPLICATE KEY UPDATE
+      label = COALESCE(new.label, ems_channels.label), unit = new.unit,
+      kind = new.kind, sign = new.sign, source = new.source
+"""
+
+
+def catalogue_rows(site: str, digest: str, devices: dict[str, Any]) -> tuple[list[tuple], list[tuple]]:
+    """The parameters of the two statements above, cut to the size of the columns."""
+    def text(value: Any, size: int) -> str | None:
+        return None if value is None else str(value)[:size]
+
+    device_rows, channel_rows = [], []
+    for dkey, d in devices.items():
+        device_rows.append((site, dkey, text(d.get("label") or dkey, 120), text(d["type"], 40),
+                            text(d.get("ip"), 64), d.get("parent"),
+                            json.dumps(d.get("roles") or [], ensure_ascii=False), digest))
+        for ckey, c in d["channels"].items():
+            channel_rows.append((dkey, ckey, text(c.get("label"), 120), text(c.get("unit"), 16),
+                                 text(c.get("kind"), 16), text(c.get("sign"), 32)))
+    return device_rows, channel_rows
 
 
 class EmsBridge:
@@ -79,6 +116,7 @@ class EmsBridge:
         self._command_max_age_s = float(cfg.get("bridge", {}).get("command_max_age_s", 600))
         self._alerts_table_missing = False
         self._setpoint_table_missing = False
+        self._catalogue_columns_missing = False
         self._manual_prefix = "manual:"
 
         client_id = f"smartcampus-ems-bridge-{int(time.time())}"
@@ -137,6 +175,7 @@ class EmsBridge:
         client.subscribe(TELEMETRY_TOPIC, qos=1)
         client.subscribe(FEEDBACK_TOPIC, qos=1)
         client.subscribe(SETPOINT_TOPIC, qos=1)
+        client.subscribe(CATALOGUE_TOPIC, qos=1)
 
     def _on_disconnect(self, client, userdata, flags, reason_code, properties=None) -> None:
         LOG.warning("MQTT disconnected (reason=%s), will reconnect", reason_code)
@@ -159,6 +198,8 @@ class EmsBridge:
             self._handle_feedback(payload)
         elif topic.endswith("/setpoint"):
             self._handle_setpoint(payload)
+        elif topic.endswith("/catalogue"):
+            self._handle_catalogue(payload)
         else:
             LOG.debug("Unhandled topic %s", topic)
 
@@ -355,6 +396,46 @@ class EmsBridge:
                 LOG.warning("ems_setpoint table missing — apply sql/migrations/016_ems_setpoint.sql")
             else:
                 LOG.error("Failed to persist setpoint: %s", exc)
+
+    def _handle_catalogue(self, payload: dict[str, Any]) -> None:
+        """Describe the devices and channels of a site in ems_devices and
+        ems_channels (smartcampus/<site>/catalogue, src/smartcampus_ems/catalogue.py).
+
+        Never deletes: a device taken out of the registry keeps its rows and its
+        history. A null name, label or address leaves the one in the database.
+        The message is retained, so it comes again at each connection.
+        """
+        site, devices = payload.get("site"), payload.get("devices")
+        if payload.get("format") != CATALOGUE_FORMAT or not site or not isinstance(devices, dict):
+            LOG.warning("Catalogue of %s ignored: not of format %d", site, CATALOGUE_FORMAT)
+            return
+        if self._catalogue_columns_missing:
+            return
+        try:
+            device_rows, channel_rows = catalogue_rows(str(site), str(payload["hash"]), devices)
+        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+            LOG.warning("Catalogue of %s ignored: %r", site, exc)
+            return
+        try:
+            with self._db_lock:
+                conn = self._ensure_db()
+                try:
+                    with conn.cursor() as cur:
+                        cur.executemany(CATALOGUE_DEVICE_SQL, device_rows)
+                        cur.executemany(CATALOGUE_CHANNEL_SQL, channel_rows)
+                    conn.commit()
+                except pymysql.Error:
+                    conn.rollback()         # all of it or nothing
+                    raise
+            LOG.info("Catalogue of %s: %d device(s), %d channel(s)", site,
+                     len(device_rows), len(channel_rows))
+        except pymysql.Error as exc:
+            if getattr(exc, "args", None) and exc.args[0] in (1054, 1146):
+                self._catalogue_columns_missing = True
+                LOG.warning("Catalogue ignored — apply sql/mysql/migrations/ems-0100-catalogue.sql,"
+                            " then restart the bridge")
+            else:
+                LOG.error("Failed to store the catalogue of %s: %s", site, exc)
 
     def _handle_feedback(self, payload: dict[str, Any]) -> None:
         cmd_id = payload.get("id")

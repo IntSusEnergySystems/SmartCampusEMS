@@ -27,6 +27,7 @@ class MqttTransport(Transport):
         self._command_topic = f"smartcampus/{site}/command"
         self._feedback_topic = f"smartcampus/{site}/command/feedback"
         self._setpoint_topic = f"smartcampus/{site}/setpoint"
+        self._catalogue_topic = f"smartcampus/{site}/catalogue"
         self._command_cb: Callable[[dict[str, Any]], None] | None = None
         self._connected = False
         self._lock = threading.Lock()
@@ -113,6 +114,10 @@ class MqttTransport(Transport):
         the last state immediately instead of waiting for the next change
         (consumed by the web control interface via ems_setpoint)."""
         return self._publish(self._setpoint_topic, payload, retain=True)
+
+    def publish_catalogue(self, payload: dict[str, Any]) -> bool:
+        """Retained: a bridge updated or restarted later still gets it."""
+        return self._publish(self._catalogue_topic, payload, retain=True)
 
     def _publish(
         self, topic: str, payload: dict[str, Any], *, retain: bool = False, wait: bool = True

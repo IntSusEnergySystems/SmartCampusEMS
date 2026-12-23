@@ -5,6 +5,25 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- The device catalogue: at start, each collector publishes its devices (role, label,
+  parent) and channels (label, unit, kind, sign) on `smartcampus/<site>/catalogue`,
+  retained. The bridge stores it in `ems_devices` and `ems_channels` and never deletes
+  a row. A new device no longer needs a SQL migration in the site repository.
+- The strategy editor shows the sign convention of a channel next to its unit.
+
+### Production impact
+- DB migrations: `ems-0100-catalogue.sql` (six new columns on two small tables; older
+  code works with them).
+- Bridge: update and restart (as root), after the migration. Without the migration it
+  runs as before and logs one warning.
+- Edge: restart both collectors.
+- Web: update. The device names and channel labels shown by the monitoring API and the
+  strategy editor become those of the site registry and the drivers.
+- Site changes required: none. Device rows in site migrations are no longer needed.
+- Order: migration, web, bridge, edge. Rollback in reverse; the columns stay, and so do
+  the new names (the old ones are in the site migrations and the dump).
+
 ## 1.3.0 — 2026-12-23
 
 ### Added

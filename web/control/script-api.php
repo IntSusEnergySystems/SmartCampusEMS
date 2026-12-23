@@ -139,9 +139,11 @@ function ems_script_components(): array
         foreach ($stmt->fetchAll() as $r) {
             $channels[(string)$r['device']][] = (string)$r['channel'];
         }
-        foreach ($pdo->query('SELECT device_dkey, ckey, label, unit FROM ems_channels')->fetchAll() as $r) {
+        foreach ($pdo->query('SELECT * FROM ems_channels')->fetchAll() as $r) {
+            // `sign` exists from migration ems-0100 on.
+            $unit = implode(' ; ', array_filter([$r['unit'], $r['sign'] ?? null]));
             $labels[$r['device_dkey'] . '.' . $r['ckey']] = trim(
-                (string)($r['label'] ?? '') . ($r['unit'] ? ' (' . $r['unit'] . ')' : '')
+                (string)($r['label'] ?? '') . ($unit !== '' ? " ($unit)" : '')
             );
         }
     } catch (Throwable $e) {

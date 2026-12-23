@@ -54,6 +54,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
+from smartcampus_ems.channels import Channel
+
 log = logging.getLogger(__name__)
 
 ENERGY_CHARTS_URL = "https://api.energy-charts.info/price"
@@ -127,6 +129,14 @@ def resolution_minutes(slots: list[tuple[datetime, float]]) -> int:
 class DayAheadService:
     """Background refresher + in-memory snapshot of the day-ahead price series."""
 
+    CHANNELS = {
+        "dayahead_eur_mwh": Channel("EUR/MWh", "Prix day-ahead", "price"),
+        "dayahead_next_eur_mwh": Channel("EUR/MWh", "Prix créneau suivant", "price"),
+        "dayahead_day_min_eur_mwh": Channel("EUR/MWh", "Minimum du jour", "price"),
+        "dayahead_day_max_eur_mwh": Channel("EUR/MWh", "Maximum du jour", "price"),
+        "dayahead_age_s": Channel("s", "Ancienneté du relevé", "other"),
+    }
+
     def __init__(
         self,
         *,
@@ -182,6 +192,9 @@ class DayAheadService:
         with self._lock:
             slots = list(self._slots)
             return slots, self._updated_at, self._error, resolution_minutes(slots)
+
+    def channels(self) -> dict[str, Channel]:
+        return self.CHANNELS
 
     def telemetry(self) -> list[tuple[str, float | None, str]]:
         """Channels published on the virtual signals device (may be empty).

@@ -1,4 +1,5 @@
-"""What the collector sends: telemetry (or its spool) and the setpoint mirror.
+"""What the collector sends: telemetry (or its spool), the setpoint mirror, the
+catalogue of the site.
 
 Part of :class:`smartcampus_ems.collector.Collector`, which owns the state.
 """
@@ -10,6 +11,7 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from smartcampus_ems.catalogue import build_catalogue
 from smartcampus_ems.commands import utc_now_iso
 from smartcampus_ems.transport.base import Transport
 
@@ -64,7 +66,9 @@ def build_telemetry_payload(
 
 
 class PublisherMixin:
-    """Telemetry cadence and delivery, spool, setpoint mirror."""
+    """Telemetry cadence and delivery, spool, setpoint mirror, catalogue."""
+
+    _catalogue_done = False
 
     def _transports(self) -> list[Transport]:
         transports: list[Transport] = [self._mqtt]
@@ -85,6 +89,20 @@ class PublisherMixin:
                 self._spool.delete(row_id)
             else:
                 break
+
+    def _publish_catalogue(self) -> None:
+        """Once per start: the registry is only read at the start. Tried again
+        with each telemetry until the server has it; never stops the cycle."""
+        if self._catalogue_done:
+            return
+        # A site's own transport may be older than the catalogue.
+        publish = getattr(self._mqtt, "publish_catalogue", None)
+        try:
+            self._catalogue_done = publish is None or publish(
+                build_catalogue(self.config, self._driver_map, (self._dayahead, self._household)))
+        except Exception:
+            self._catalogue_done = True
+            log.exception("Catalogue not published")
 
     def _publish_due(self, alerts: list[dict[str, Any]]) -> bool:
         """Should this cycle's telemetry be published?

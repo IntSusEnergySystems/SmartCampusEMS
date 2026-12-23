@@ -70,6 +70,7 @@ class FakeMqtt:
         self.telemetry = []
         self.setpoints = []
         self.feedback = []
+        self.catalogues = []
         self._cb = None
 
     def subscribe_commands(self, cb):
@@ -87,6 +88,10 @@ class FakeMqtt:
 
     def publish_setpoint(self, payload):
         self.setpoints.append(payload)
+        return True
+
+    def publish_catalogue(self, payload):
+        self.catalogues.append(payload)
         return True
 
     def publish_feedback(self, payload):
@@ -168,6 +173,13 @@ class CollectorStrategyTest(unittest.TestCase):
         for payload in col._mqtt.setpoints:
             self.assertNotIn("_strategy", payload["setpoints"])
         self.assertFalse((self.root / "data" / "pilot.yaml").exists())
+        col._spool.close()
+
+    def test_the_catalogue_is_published_once_per_start(self):
+        col = Collector(self.make_config(strategy_enabled=False))
+        col._poll_once()
+        col._poll_once()
+        self.assertEqual([list(c["devices"]) for c in col._mqtt.catalogues], [["bat_test"]])
         col._spool.close()
 
     # ------------------------------------------------------------------- on

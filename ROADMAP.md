@@ -31,7 +31,8 @@ Contents:
 | R1 collector split (1.1.0) | released; ran on both Pis from 2026-12-22 evening to 2026-12-23 |
 | R2 buses, parallel reads (1.2.0) | released 2026-12-23; deployed as part of 1.3.0 |
 | `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
-| R3c–R5 | not started |
+| R3c catalogue | written and tested on the branch `r3c-catalogue` 2026-12-23; **not deployed** |
+| R3d–R5 | not started |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
@@ -52,7 +53,8 @@ identical before and after; its bridge already had the current code (1.0.1).
    reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-5. R3c (catalogue; first database migration since the cut-over), then R3d, R3e.
+5. ⛔ R3c (catalogue; first database migration since the cut-over): merge, release,
+   then deploy in the order the CHANGELOG gives. Then R3d, R3e.
    Read "Before R3d" in § 7 first.
 
 ---
@@ -251,7 +253,7 @@ files keep working, MAJOR if sites must change (§ 11). Each has tests (§ 10).
 | `devices.<site>.yaml` schema (devices, `control:` blocks, aggregates) | `config.py`, `web/includes/ems_devices.php` (PHP parser) | site registries |
 | Strategy script API (`step(ems)`, `ControlHandle`, `PricesView`…) | `src/smartcampus_ems/strategy/api.py` | site strategies |
 | Override and pilot files (`data/override.yaml`, `data/pilot.yaml`) | `override.py`, `strategy/pilot.py` | operators, `scripts/sc.py`, web pages |
-| MQTT topics and payloads (`smartcampus/<site>/telemetry`, `/command`, `/command/feedback`, `/setpoint`) | collector, `server/bridge.py` | broker, bridge |
+| MQTT topics and payloads (`smartcampus/<site>/telemetry`, `/command`, `/command/feedback`, `/setpoint`, `/catalogue`) | collector, `server/bridge.py` | broker, bridge |
 | MySQL schema of the `ems_*` tables | `sql/mysql/migrations/` | bridge, rollups, PHP API, site migrations (device rows) |
 | JSON API of the pages (`api.php`, `overview-api.php`, `script-api.php`, `/api/monitoring.php`) | `web/` | the JavaScript; later the Python backend (Phase E) |
 | PHP host adapter (`ems_host()` array and hooks) | `web/includes/host.php` (B4) | `smartcampus/EMS/ems_host.php` |
@@ -534,6 +536,19 @@ for a day.
   no channel. A meter in front of a PV inverter counts it negatively.
 - **R3b:** a parent must hold a role (else nothing says which channel to
   subtract). Roles stay optional: a site without them runs as before.
+- **R3c** (branch `r3c-catalogue`, not deployed): `roles JSON` instead of
+  `role VARCHAR(16)`, because of the lists of R3b; each role comes with its channel and
+  sign, so R3d can compute flows from the database alone.
+- **R3c:** published once per start only: the registry is not read again while running.
+  Aggregates and signals are in it too, else their rows would still need SQL.
+- **R3c:** the registry wins over the hand-written names in the database (one home for
+  each thing). Checked with the two real registries on a copy of the production
+  rows: every published channel is described; 13 names, 5 stale addresses, 1 type and 25
+  channel labels change; no row is lost. The labels that held a sign convention lose it to the
+  new `sign` column, which the strategy editor now shows.
+- **R3c:** T-SQL-3 used to expect that production lacks no migration. It now accepts
+  new `ems-*` ones only, and T-SQL-4 runs those over the older schema, twice, and checks
+  that the rows are intact. Add the name to `production_stamps.txt` once applied.
 - **Before R3d:** the overview of B49 shows a *simulated* house
   (`signals_b49.house_demand_w`) and derives its grid from it, and takes PV as
   AC output + battery charge. The roles describe the measured site. R3d must keep
@@ -750,7 +765,8 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-APPLY | `apply.sh` with a fake `mysql`: order, stamps, output lines, exit codes, no `-p` | CI | every commit | B3 |
 | T-SQL-1 | migrations on empty MySQL 8.0 reproduce `schema.snapshot.sql`, triggers included | CI | every commit | B3 |
 | T-SQL-2 | second run of `apply.sh` applies nothing | CI | every commit | B3 |
-| T-SQL-3 | with the production stamps, `--dry-run` applies nothing | CI | every commit | B3 |
+| T-SQL-3 | with the production stamps, `--dry-run` applies only new `ems-*` migrations | CI | every commit | B3 |
+| T-SQL-4 | those run on the older schema, twice, and keep its rows | CI | every commit | R3c |
 | T-WEB-1 | GET endpoints: 200, JSON, no `ok: false`, no `no_db` / `unknown_action` | CI | every commit | B5 |
 | T-WEB-2 | POST endpoints queue the right commands, reject bad input (400/403) | CI | every commit | B5 |
 | T-WEB-3 | no hooks → `price` null, no `ocpp` key, stats costs null, `unknown_action` | CI | every commit | B5 |
@@ -774,7 +790,7 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-WIRE | exact bytes each driver sends, against the 1.1.0 recording | CI | every commit | R2 |
 | T-BUS | bus serialisation, concurrency, intervals, timeouts, endpoints | CI | every commit | R2 |
 | T-TOP | `ems-top`: snapshot format, fast-mode requests, screens, keys, prompt stop | CI | every commit | E |
-| T-CAT | channel declarations, roles validation (done); catalogue upsert (R3c) | CI | every commit | R3 |
+| T-CAT | channel declarations, roles validation, catalogue: content, upsert on MySQL | CI | every commit | R3 |
 | T-R3-grep | no site name in `src/` or `web/` | CI | every commit | R3 |
 | T-DEMO | demo site end to end (collector + pages) | CI | every commit | R3 |
 | T-MAP | register maps: replay identical, schema valid | CI | every commit | R4 |

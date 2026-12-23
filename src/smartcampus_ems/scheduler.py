@@ -224,6 +224,7 @@ class SchedulerMixin:
         payload = build_telemetry_payload(self.config.site, readings, alerts)
         if self._deliver_telemetry(payload):
             self._flush_spool()
+            self._publish_catalogue()
         else:
             self._spool.store(payload)
             log.warning("Telemetry spooled (%d pending)", self._spool.count())
