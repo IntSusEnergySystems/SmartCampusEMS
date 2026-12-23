@@ -8,8 +8,8 @@ scaled to a typical Belgian consumption (EMS/config/profiles/, ~2 750 kWh/yr),
 and publishes the value of the current minute as an ordinary telemetry
 channel of the virtual ``signals_<site>`` device:
 
-    ems.read("signals_b49", "house_demand_w")      # in the strategy
-    signals_b49 / house_demand_w                   # in ems_readings, the pages
+    ems.read("signals", "house_demand_w")          # in the strategy
+    signals / house_demand_w                       # in ems_readings, the pages
 
 Like every signal (see dayahead.py): no I/O on the control thread after the
 start (the file is read once, into a compact ``array``), a missing or broken
@@ -28,7 +28,7 @@ Config (``signals.household`` in config.yaml)::
     household:
       enabled: true
       file: config/profiles/household_fr2007_2750kwh.csv.gz
-      publish_device: signals_b49
+      publish_device: signals
       # channel: house_demand_w   # default
       # scale: 1.0                # multiply every value (another consumption)
       # weekday0: 0               # weekday of the profile's first day (Mon=0)

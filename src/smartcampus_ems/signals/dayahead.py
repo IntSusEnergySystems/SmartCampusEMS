@@ -41,7 +41,7 @@ Configuration (``config/config.yaml``)::
         timeout_s: 10
         cache: data/signals/dayahead.json
         file:                     # only for source: file
-        publish_device: signals_b49   # optional telemetry device (blank = off)
+        publish_device: signals       # optional telemetry device (blank = off)
 """
 
 from __future__ import annotations

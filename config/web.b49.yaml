@@ -1,0 +1,258 @@
+# B49: what the web pages show (docs/web_config.md). Read by the web server only,
+# never by the collector: a change here needs no restart of the EMS.
+web:
+  label: B49
+  title: "Contrôle EMS — B49"
+  warning: "désactivez le contrôle Eniris de l’appareil visé (et la charge manuelle sid-os pour l’Ambibox) avant d’appliquer une consigne, sinon elle est écrasée en quelques secondes."
+  default: true                     # the site of /control/ without a name
+  order: 2                          # in the menus: after B52
+
+  overview:
+    title: "Maison B49 — autoconsommation"
+    sub: "PV et batterie (onduleur SMA), voiture bidirectionnelle · ménage simulé de 2 750 kWh/an, le reste mesuré"
+    project: "Smart Campus V2G"
+    links:
+      - { label: "B52 — bâtiment →", href: "/controlb52/overview.html" }
+      - { label: "Contrôle détaillé ↗", href: "/controlb49/", new_tab: true }
+      - { label: "Monitoring ↗", href: "/monitoring/#b49-flow", new_tab: true }
+    logos:
+      - { src: "/assets/img/logos/uliege_ises.svg", alt: "ULiège — ISES" }
+      - { src: "/assets/img/logos/eu_nextgen.svg", alt: "Financé par l'Union européenne — NextGenerationEU" }
+      - { src: "/assets/img/logos/spf_economie.svg", alt: "SPF Économie — Fonds de Transition énergétique", class: "ov-funders--spf" }
+      - { src: "/assets/img/logos/fwb_horizontal.svg", alt: "Fédération Wallonie-Bruxelles" }
+    scene: house
+    hub: tableau
+    full_scale_w: 6000              # the thickest link
+    idle_w: 50                      # below, a flow is drawn and named as idle
+    stale: [sma_b49, signals_b49]   # no recent reading of these = no figures
+    price_channel: signals_b49/dayahead_eur_mwh   # when the site has no price table
+    injection_cost_eur_mwh: 5.0     # docs/B52_marginal_price.md
+    fast: { interval_s: 5, refresh_ms: 2000, channels: [sma_b49/ac_power, sma_b49/battery_power, ambibox_b49/ac_power, ambibox_b49/ev_connected, signals_b49/house_demand_w] }
+
+    # B49 is a lab without occupants: this page shows a SIMULATED house, not the
+    # measured site. So nothing here comes from the roles of devices.b49.yaml:
+    # the grid is what this house would exchange, and PV is counted after the
+    # inverter (its losses stay on the PV side), so that the balance closes.
+    nodes:
+      - id: pv
+        kind: pv
+        at: top
+        label: "Panneaux PV"
+        href: "/monitoring/#b49-sma"
+        title: "Production PV — page monitoring de l'onduleur SMA"
+        power: "max(0, sma_b49/ac_power + sma_b49/battery_power) ?? max(0, sma_b49/dc_power)"
+        idle_w: 25
+      - id: grid
+        kind: grid
+        at: left
+        label: Réseau
+        href: "/monitoring/#b49-eem"
+        title: "Réseau — compteur de la maison (monitoring)"
+        power: "house + car - sma_b49/ac_power"
+      - id: car
+        kind: car
+        at: right
+        label: Voiture
+        href: "/controlb49/#ambibox_b49"
+        title: "Borne bidirectionnelle Ambibox — page de contrôle"
+        power: "-ambibox_b49/ac_power ?? 0"
+        plugged: ambibox_b49/ev_connected
+        soc: ambibox_b49/vehicle_soc
+      - id: battery
+        kind: battery
+        at: bottom-left
+        label: Batterie
+        href: "/controlb49/#sma_b49/battery"
+        title: "Batterie SMA — page de contrôle"
+        power: sma_b49/battery_power
+        soc: sma_b49/battery_soc
+        capacity_kwh: 6.4
+      - id: house
+        kind: house
+        at: bottom-right
+        label: Maison
+        href: "/monitoring/#b49-signals"
+        title: "Consommation simulée du ménage (monitoring)"
+        power: signals_b49/house_demand_w
+        note: "ménage simulé"
+
+    controls:
+      # The setpoint is the battery's discharge power, PV comes on top
+      # (measured 2026-11-26, docs/ems_overview.md § 4).
+      - node: battery
+        device: sma_b49
+        control: battery
+        title: Pilotage
+        auto: "Autoconsommation : la batterie stocke le surplus PV (après la voiture) et fournit ce que le PV ne couvre pas (maison + voiture)."
+      - node: car
+        device: ambibox_b49
+        title: "Pilotage de la borne"
+        health: ambibox
+        auto: "Le surplus PV va d'abord à la voiture (dès 1,5 kW, par pas de 500 W) ; pas de charge sur le réseau, pas de V2G automatique."
+
+    plot:
+      type: balance
+      title: "Aujourd'hui — puissances de la maison"
+      channels: [sma_b49/ac_power, sma_b49/battery_power, ambibox_b49/ac_power, signals_b49/house_demand_w]
+
+  monitoring:
+    label: "B49 — Site domestique"
+    pages:
+      - id: b49-flow
+        title: "B49 — Flux énergétiques"
+        widgets:
+          - type: flow
+            title: "Schéma de flux instantané"
+            bindings:
+              pv: { device: sma_b49, channel: dc_power, unit: W }
+              inverter: { device: sma_b49, channel: ac_power, unit: W }
+              battery: { device: sma_b49, channel: battery_power, unit: W, soc: { device: sma_b49, channel: battery_soc } }
+              meter: { device: eem_b49, channel: p, unit: W }
+              grid: { device: eem_b49, channel: p, unit: W, importLabel: Import, exportLabel: Export }
+              house: { device: ems_b49, channel: building_demand, unit: W }
+              chargerDc: { device: sigen_b49, channel: dc_output_power, unit: W }
+              chargerAc: { device: ambibox_b49, channel: ac_power, unit: W, label: "Borne Ambibox (BiDi)" }
+      # One block per control of the control page, in the same order: battery, then PV.
+      - id: b49-sma
+        title: "B49 — SMA Tripower (PV + batterie)"
+        widgets:
+          - type: timeseries
+            title: "Batterie — charge / décharge & SoC"
+            device: sma_b49
+            channels: [battery_power]
+            secondaryChannels: [battery_soc]
+            defaultRange: day
+            yLabel: kW
+            y2Label: "%"
+            batteryCapacityKwh: null
+          - type: timeseries
+            title: "Onduleur PV — production AC / DC"
+            device: sma_b49
+            channels: [ac_power, dc_power]
+            defaultRange: day
+            yLabel: kW
+          - type: table
+            title: "Dernières mesures"
+            device: sma_b49
+            rows:
+              - { channel: battery_charge_w, label: "Batterie — charge" }
+              - { channel: battery_discharge_w, label: "Batterie — décharge" }
+              - { channel: battery_power, label: "Batterie — net (+ charge / − décharge)" }
+              - { channel: battery_soc, label: "Batterie — SoC" }
+              - { channel: ac_power, label: "Onduleur — puissance AC" }
+              - { channel: dc_power, label: "Onduleur — puissance DC (PV)" }
+              - { channel: daily_yield_wh, label: "Production du jour" }
+              - { channel: wmod, label: "Mode WMod (1079 = consigne externe)" }
+      # Two independent parts: the battery (ess), then the DC charger (ev).
+      - id: b49-sigen
+        title: "B49 — SigenStor (ESS + borne DC)"
+        widgets:
+          - type: timeseries
+            title: "Batterie ESS — charge / décharge & SoC"
+            device: sigen_b49
+            channels: [ess_power]
+            secondaryChannels: [ess_soc]
+            defaultRange: day
+            yLabel: kW
+            y2Label: "%"
+          - type: timeseries
+            title: "Borne DC — puissance de charge & SoC véhicule"
+            device: sigen_b49
+            channels: [dc_output_power]
+            secondaryChannels: [vehicle_soc]
+            defaultRange: day
+            yLabel: kW
+            y2Label: "%"
+          - type: table
+            title: "Dernières mesures"
+            device: sigen_b49
+            rows:
+              - { channel: ess_power, label: "Batterie ESS — puissance (+ charge / − décharge)" }
+              - { channel: ess_soc, label: "Batterie ESS — SoC" }
+              - { channel: ess_capacity_kwh, label: "Batterie ESS — capacité" }
+              - { channel: dc_output_power, label: "Borne DC — puissance (charge véhicule)" }
+              - { channel: dc_current, label: "Borne DC — courant" }
+              - { channel: vehicle_voltage, label: "Borne DC — tension véhicule" }
+              - { channel: vehicle_soc, label: "Borne DC — SoC véhicule" }
+              - { channel: session_energy_wh, label: "Énergie session en cours" }
+              - { channel: session_duration_s, label: "Durée session (s)" }
+              - { channel: ac_power, label: "Onduleur Sigen — puissance AC" }
+      - id: b49-ambibox
+        title: "B49 — Borne Ambibox (BiDi)"
+        widgets:
+          - type: timeseries
+            title: "Puissance AC Ambibox (− charge / + décharge)"
+            device: ambibox_b49
+            channels: [ac_power, target_power]
+            secondaryChannels: [vehicle_soc]
+            styles:
+              target_power: { stepped: true, dashed: [6, 4], fill: false }
+            defaultRange: day
+            yLabel: kW
+            y2Label: "%"
+          - type: table
+            title: "Dernières mesures"
+            device: ambibox_b49
+            rows:
+              - { channel: ac_power, label: "Puissance AC (− charge / + décharge)" }
+              - { channel: target_power, label: "Consigne target_power" }
+              - { channel: vehicle_soc, label: "SoC véhicule" }
+              - { channel: dc_voltage, label: "Tension DC" }
+              - { channel: dc_current, label: "Courant DC (+ décharge / − charge)" }
+              - { channel: current_l1, label: "Courant L1" }
+              - { channel: current_l2, label: "Courant L2" }
+              - { channel: current_l3, label: "Courant L3" }
+              - { channel: voltage_l1, label: "Tension L1" }
+              - { channel: voltage_l2, label: "Tension L2" }
+              - { channel: voltage_l3, label: "Tension L3" }
+              - { channel: session_energy_wh, label: "Énergie session" }
+              - { channel: energy_import_wh, label: "Énergie importée (vie)" }
+              - { channel: energy_export_wh, label: "Énergie exportée V2G (vie)" }
+              - { channel: session_state, label: "État session EVSE" }
+              - { channel: ev_connected, label: "Véhicule connecté" }
+      - id: b49-eem
+        title: "B49 — Compteur EEM-MA371"
+        widgets:
+          - type: table
+            title: "Dernières mesures"
+            device: eem_b49
+            rows:
+              - { channel: u1, label: "Tension L1" }
+              - { channel: u2, label: "Tension L2" }
+              - { channel: u3, label: "Tension L3" }
+              - { channel: i1, label: "Courant L1" }
+              - { channel: i2, label: "Courant L2" }
+              - { channel: i3, label: "Courant L3" }
+              - { channel: p, label: "Puissance active (+ import / − export)" }
+              - { channel: f, label: Fréquence }
+              - { channel: import_wh, label: "Énergie importée" }
+              - { channel: export_wh, label: "Énergie exportée" }
+      # `signals_b49` is a virtual device: the collector publishes the price and the
+      # simulated household as ordinary channels.
+      - id: b49-signals
+        title: "B49 — Signaux externes (prix, ménage simulé)"
+        widgets:
+          - type: timeseries
+            title: "Consommation simulée du ménage (profil 2 750 kWh/an)"
+            device: signals_b49
+            channels: [house_demand_w]
+            defaultRange: day
+            yLabel: W
+          - type: timeseries
+            title: "Prix day-ahead belge"
+            device: signals_b49
+            channels: [dayahead_eur_mwh, dayahead_next_eur_mwh]
+            styles:
+              dayahead_eur_mwh: { stepped: true }
+              dayahead_next_eur_mwh: { stepped: true, dashed: [6, 4], fill: false }
+            defaultRange: week
+            yLabel: "€/MWh"
+          - type: table
+            title: "Dernier relevé"
+            device: signals_b49
+            rows:
+              - { channel: dayahead_eur_mwh, label: "Prix du créneau courant" }
+              - { channel: dayahead_next_eur_mwh, label: "Prix du créneau suivant" }
+              - { channel: dayahead_day_min_eur_mwh, label: "Minimum du jour" }
+              - { channel: dayahead_day_max_eur_mwh, label: "Maximum du jour" }
+              - { channel: dayahead_age_s, label: "Ancienneté du relevé" }

@@ -1,22 +1,24 @@
 <?php
 /**
  * Smart Campus V2G — read model of the live overview pages
- * (/controlb49/overview.html, /controlb52/overview.html — docs/ems_overview.md).
+ * (/control<site>/overview.html — docs/ems_overview.md).
  *
  * Lives in control/ like api.php, so it is behind the same Basic Auth and
- * derives the site from the URL alias (/controlb49/ → b49, /controlb52/ →
- * b52). It only READS — except `burst`, which queues one `_ems` command
+ * derives the site from the URL. What the page shows is in the site's web
+ * configuration (web.<site>.yaml, docs/web_config.md).
+ * It only READS — except `burst`, which queues one `_ems` command
  * exactly like the strategy editor does. Setpoints and the pilot switch go
  * through control/api.php (action=set|clear|pilot): one write path, one
  * validation, one audit trail for the control page and the overview page.
  *
+ * GET  ?action=layout → what the page draws: nodes, controls, plot, texts.
  * GET  ?action=state[&since=T]
  *                     → everything one refresh of the page needs, in one
  *                       request: latest values (ems_latest) overlaid with the
  *                       EMS's `_live` block when a live burst runs, pilot +
  *                       applied setpoint of the page's controls, strategy
- *                       state, current day-ahead price (buy / sell), and on
- *                       B52 the chargers seen by OCPP (cached 10 s). In
+ *                       state, current day-ahead price (buy / sell), and what
+ *                       the host adds (`overview_extra`: chargers by OCPP). In
  *                       « Mode rapide », `fast`: the live samples newer than
  *                       T from the SHARED history (below), so every window
  *                       draws exactly the same points.
@@ -32,7 +34,7 @@
  *                       mode only on the EMS — docs/realtime.md).
  *
  * Cost: `state` = 2–3 indexed SELECTs (ems_setpoint row, ems_latest of the
- * site) + on B52 a 10 s file-cached OCPP summary; `day` = one bucketed range
+ * site) + the host's `overview_extra`; `day` = one bucketed range
  * scan per plotted channel, asked for once at load and every 10 minutes.
  * Nothing is written by a read; live values are never stored.
  */
@@ -43,36 +45,15 @@ require_once __DIR__ . '/../includes/ems_devices.php';
 
 header('Cache-Control: no-store');
 
-/** The controls each overview page shows (device, control id). */
-const OV_CONTROLS = [
-    'b49' => [['sma_b49', 'battery'], ['ambibox_b49', '']],
-    'b52' => [['sigen_b52_stack', 'ess']],
-];
+/** The `overview:` part of the site's web configuration. */
+function ov_layout(): array
+{
+    static $layout = null;
+    if ($layout === null) $layout = ems_overview_layout(ems_control_site());
+    if ($layout === null) ems_fail('ce site n’a pas de vue d’ensemble (web.' . ems_control_site() . '.yaml)', 404);
+    return $layout;
+}
 
-/** Channels plotted since midnight, per site. */
-const OV_DAY_SERIES = [
-    'b49' => [
-        ['sma_b49', 'ac_power'],
-        ['sma_b49', 'battery_power'],
-        ['ambibox_b49', 'ac_power'],
-        ['signals_b49', 'house_demand_w'],
-    ],
-    'b52' => [
-        ['sigen_b52_stack', 'ess_power'],
-    ],
-];
-
-/** Raw channels of the « Mode rapide » plot, per site: device => channels. */
-const OV_FAST_CHANNELS = [
-    'b49' => [
-        'sma_b49' => ['ac_power', 'battery_power'],
-        'ambibox_b49' => ['ac_power', 'ev_connected'],
-        'signals_b49' => ['house_demand_w'],
-    ],
-    'b52' => [
-        'sigen_b52_stack' => ['ess_power'],
-    ],
-];
 const OV_FAST_WINDOW_S = 600;
 const OV_FAST_KEEP_S = 900;
 
@@ -102,11 +83,9 @@ function ov_fast_history(string $site, ?array $blk, ?int $at, int $since, int $n
         $dirty = false;
         if ($blk !== null && $at !== null && $at > $last) {
             $v = [];
-            foreach (OV_FAST_CHANNELS[$site] ?? [] as $dev => $channels) {
-                foreach ($channels as $ch) {
-                    $x = $blk['values'][$dev][$ch] ?? null;
-                    if (is_numeric($x)) $v[$dev][$ch] = round((float)$x, 1);
-                }
+            foreach (ems_overview_channels(ov_layout(), true) as [$dev, $ch]) {
+                $x = $blk['values'][$dev][$ch] ?? null;
+                if (is_numeric($x)) $v[$dev][$ch] = round((float)$x, 1);
             }
             $samples[] = ['t' => $at, 'values' => $v ?: new stdClass()];
             $dirty = true;
@@ -126,12 +105,14 @@ function ov_fast_history(string $site, ?array $blk, ?int $at, int $since, int $n
     return array_values(array_filter($samples, static fn($x) => (int)$x['t'] > $since));
 }
 
-/** Live-burst full-cycle period asked per site (s): B52 polls ~15 devices
- *  through one Modbus gateway, so it is given more room (docs/realtime.md §4). */
-const OV_BURST_INTERVAL = ['b49' => 5, 'b52' => 10];
 const OV_BURST_SECONDS = 300;
 const OV_DAY_STEP_S = 120;
-const OV_INJECTION_COST = 5.0;          // €/MWh, c_inj — docs/B52_marginal_price.md
+
+/** What the grid operator keeps of an exported kWh (€/MWh). */
+function ov_injection_cost(): float
+{
+    return (float)(ov_layout()['injection_cost_eur_mwh'] ?? 0.0);
+}
 
 /** The mirror row: [setpoints array, updated_at epoch] (empty when absent). */
 function ov_mirror(PDO $pdo): array
@@ -193,7 +174,7 @@ function ov_price_row(float $eurMwh, array $cost): ?array
     return [
         'eur_mwh' => round($eurMwh, 2),
         'buy_ct'  => round((float)$buy, 2),
-        'sell_ct' => round(($eurMwh - OV_INJECTION_COST) / 10, 2),
+        'sell_ct' => round(($eurMwh - ov_injection_cost()) / 10, 2),
     ];
 }
 
@@ -248,7 +229,7 @@ function action_state(): void
     $strategy = is_array($setpoints['_strategy'] ?? null) ? $setpoints['_strategy'] : null;
     $pilotMap = is_array($strategy['pilot'] ?? null) ? $strategy['pilot'] : [];
     $controls = [];
-    foreach (OV_CONTROLS[$site] ?? [] as [$dkey, $cid]) {
+    foreach (ems_overview_controls(ov_layout()) as [$dkey, $cid]) {
         $key = $cid === '' ? $dkey : "{$dkey}/{$cid}";
         $mode = $pilotMap[$key] ?? ($pilotMap[$dkey] ?? 'manual');
         $controls[$key] = [
@@ -262,8 +243,9 @@ function action_state(): void
     $price = null;
     if (is_array($cost)) {
         $price = ov_price_now(ems_hook('price_dayahead_slots', $cost, $now), $cost, $now);
-        if ($price === null && isset($values["signals_{$site}"]['dayahead_eur_mwh'])) {
-            $price = ov_price_row((float)$values["signals_{$site}"]['dayahead_eur_mwh'], $cost);
+        [$dev, $ch] = ems_channel_ref((string)(ov_layout()['price_channel'] ?? ''));
+        if ($price === null && isset($values[$dev][$ch])) {
+            $price = ov_price_row((float)$values[$dev][$ch], $cost);
         }
     }
 
@@ -318,7 +300,7 @@ function action_day(): void
     // ems_readings.ts is naive UTC: FROM_UNIXTIME/UNIX_TIMESTAMP only mean
     // the same thing as PHP's epoch in a UTC session.
     $pdo->exec("SET time_zone = '+00:00'");
-    foreach (OV_DAY_SERIES[$site] ?? [] as [$dev, $ch]) {
+    foreach (ems_overview_channels(ov_layout(), false) as [$dev, $ch]) {
         $arr = array_fill(0, max(0, $count), null);
         $stmt->execute([$t0, $dev, $ch, $t0]);
         foreach ($stmt->fetchAll() as $r) {
@@ -347,7 +329,7 @@ function action_day(): void
         'prices' => $prices,
         'tariff' => is_array($cost)
             ? ['vat' => $cost['vat'], 'tau_vol' => $cost['tau_vol'],
-               'lambda' => $cost['lambda'], 'c_inj' => OV_INJECTION_COST]
+               'lambda' => $cost['lambda'], 'c_inj' => ov_injection_cost()]
             : null,
     ]);
 }
@@ -363,13 +345,11 @@ function action_recent(): void
         'SELECT UNIX_TIMESTAMP(ts) AS t, channel, value FROM ems_readings
           WHERE device = ? AND channel = ? AND ts >= FROM_UNIXTIME(?) ORDER BY ts'
     );
-    foreach (OV_FAST_CHANNELS[$site] ?? [] as $dev => $channels) {
-        foreach ($channels as $ch) {
-            $stmt->execute([$dev, $ch, $since]);
-            foreach ($stmt->fetchAll() as $r) {
-                if ($r['value'] === null) continue;
-                $rows[(int)$r['t']][$dev][$ch] = round((float)$r['value'], 2);
-            }
+    foreach (ems_overview_channels(ov_layout(), true) as [$dev, $ch]) {
+        $stmt->execute([$dev, $ch, $since]);
+        foreach ($stmt->fetchAll() as $r) {
+            if ($r['value'] === null) continue;
+            $rows[(int)$r['t']][$dev][$ch] = round((float)$r['value'], 2);
         }
     }
     ksort($rows);
@@ -380,12 +360,11 @@ function action_recent(): void
 
 function action_burst(array $body): void
 {
-    $site = ems_control_site();
     $on = !empty($body['on']);
     $params = ['full' => true, 'reason' => 'vue d’ensemble'];
     if ($on) {
         $params['seconds'] = OV_BURST_SECONDS;
-        $params['interval_s'] = OV_BURST_INTERVAL[$site] ?? 10;
+        $params['interval_s'] = (int)(ov_layout()['fast']['interval_s'] ?? 10);
     } else {
         $params['stop'] = true;
     }
@@ -396,7 +375,9 @@ function action_burst(array $body): void
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $action = $_GET['action'] ?? '';
 try {
-    if ($method === 'GET' && $action === 'state') {
+    if ($method === 'GET' && $action === 'layout') {
+        sc_json(['ok' => true, 'site' => ems_control_site(), 'overview' => ov_layout()]);
+    } elseif ($method === 'GET' && $action === 'state') {
         action_state();
     } elseif ($method === 'GET' && $action === 'day') {
         action_day();

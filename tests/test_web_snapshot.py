@@ -63,7 +63,7 @@ class CanonicalTests(unittest.TestCase):
 
 
 class PairTests(unittest.TestCase):
-    def run_pair(self, body_a, body_b, urls):
+    def run_pair(self, body_a, body_b, urls, **more):
         sa, base_a = serve(body_a)
         sb, base_b = serve(body_b)
         self.addCleanup(sa.shutdown)
@@ -72,7 +72,7 @@ class PairTests(unittest.TestCase):
         with mock.patch.object(ws, "read_urls", return_value=urls), \
                 mock.patch.object(ws.time, "sleep", lambda s: None), \
                 contextlib.redirect_stdout(io.StringIO()) as log:
-            rc = ws.pair(base_a, base_b, out)
+            rc = ws.pair(base_a, base_b, out, **more)
         return rc, log.getvalue(), out
 
     def test_identical_servers_pass(self):
@@ -108,6 +108,22 @@ class PairTests(unittest.TestCase):
         )
         self.assertEqual(rc, 0, log)
         self.assertIn("after 2 rounds", log)
+
+    def test_files_changed_on_purpose(self):
+        old, new = (lambda p, n: (200, b"old")), (lambda p, n: (200, b"new" if p != "/same.js" else b"old"))
+        urls = [("exact", "/a.js"), ("exact", "/b.js"), ("exact", "/same.js")]
+        rc, log, _ = self.run_pair(old, new, urls, rewritten=("/a.js", "/b.js"))
+        self.assertEqual(rc, 0, log)
+        rc, log, _ = self.run_pair(old, new, urls, rewritten=("/a.js",))
+        self.assertIn("DIFF /b.js", log)
+        self.assertEqual(rc, 1)
+        rc, log, _ = self.run_pair(old, new, urls, rewritten=("/a.js", "/b.js", "/same.js"))
+        self.assertIn("listed as rewritten, but it is the same", log)
+        self.assertEqual(rc, 1)
+        rc, log, _ = self.run_pair(old, lambda p, n: (500, b""), urls[:1], rewritten=("/a.js",))
+        self.assertIn("status 200 vs 500", log)
+        with self.assertRaises(SystemExit):
+            self.run_pair(old, new, urls, rewritten=("/gone.js",))
 
 
 class TakeTests(unittest.TestCase):

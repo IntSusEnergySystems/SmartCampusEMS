@@ -11,8 +11,9 @@
   <link rel="stylesheet" href="/assets/css/ems-overview.css" />
 </head>
 <!--
-  Live overview page — one per site, served at /controlb49/overview.html and
-  /controlb52/overview.html (control/ symlinks; site from the URL, like api.php).
+  Live overview page — one per site, served at /control<site>/overview.html
+  (symlinks to control/; site from the URL, like api.php). Its content and logos
+  come from the site's web configuration (docs/web_config.md).
   Kiosk layout for a 1920×1080 screen: no site menu, a compact header that
   still carries the funding logos (RRF visibility). Everything below the
   header is drawn by assets/js/ems-overview.js. Reference: docs/ems_overview.md.
@@ -40,12 +41,7 @@
         </span>
       </button>
       <nav class="ov-nav" id="ov-nav"></nav>
-      <div class="ov-funders" aria-label="Financement">
-        <img src="/assets/img/logos/uliege_ises.svg" alt="ULiège — ISES" />
-        <img src="/assets/img/logos/eu_nextgen.svg" alt="Financé par l'Union européenne — NextGenerationEU" />
-        <img class="ov-funders--spf" src="/assets/img/logos/spf_economie.svg" alt="SPF Économie — Fonds de Transition énergétique" />
-        <img src="/assets/img/logos/fwb_horizontal.svg" alt="Fédération Wallonie-Bruxelles" />
-      </div>
+      <div class="ov-funders" aria-label="Financement"></div>
     </header>
 
     <main class="ov-main">

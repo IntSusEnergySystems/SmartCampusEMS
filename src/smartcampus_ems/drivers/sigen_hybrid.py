@@ -71,7 +71,7 @@ class SigenHybridDriver(Driver):
         # ESS discharge mode written to 40031. 6 (« ESS first ») is the B49
         # choice of 2026-08-31 and the default; the B52 Sigenstack runs 5 —
         # field-proven there (−15,0 kW for every 15 kW order, 2026-10-19) —
-        # via `options.ess_discharge_mode: 5` in devices.b52.yaml.
+        # via `options.ess_discharge_mode: 5` in its registry.
         self._ess_discharge_mode = int((device.options or {}).get("ess_discharge_mode", 6))
         # True once the current DC order has asked for a session (41000=0);
         # cleared by a pause or a release. The setpoint hold re-sends the order

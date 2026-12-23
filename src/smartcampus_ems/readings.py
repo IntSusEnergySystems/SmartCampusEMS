@@ -96,7 +96,7 @@ def device_health(
 def apply_aggregates(
     readings: list[dict[str, Any]], aggregates: list[AggregateConfig]
 ) -> list[dict[str, Any]]:
-    """Inject cross-device derived channels (e.g. eniris_b52.charger_dc = Σ DC chargers).
+    """Inject cross-device derived channels (e.g. site.charger_dc = Σ DC chargers).
 
     Aggregates are evaluated in file order and may reference the output of
     earlier aggregates (chained sums — e.g. ``building_demand`` builds on the

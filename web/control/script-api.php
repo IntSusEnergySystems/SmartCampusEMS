@@ -5,7 +5,7 @@
  * Lives inside the Basic-Auth protected control directory (see the root
  * .htaccess), so every request is already authenticated. Like api.php it
  * serves EVERY site from one codebase: the site comes from the URL alias
- * (/controlb49/script-api.php, /controlb52/script-api.php), so each site
+ * (/control<site>/script-api.php), so each site
  * edits its own script (EMS/data/strategy.<site>.py on its own EMS host).
  *
  * WHO OWNS WHAT
@@ -43,7 +43,7 @@
 
 const EMS_CONTROL_TZ = 'Europe/Brussels';
 
-// Site resolution (from the /controlb49/ · /controlb52/ URL alias), the device
+// Site resolution (from the /control<site>/ URL), the device
 // registry, ems_enqueue() and the strategy-status readers.
 require_once __DIR__ . '/../includes/ems_devices.php';
 
@@ -122,7 +122,7 @@ function ems_store_version(PDO $pdo, string $body, ?string $note, ?int $commandI
  * device actually publishes (from `ems_latest`, labelled by `ems_channels`).
  *
  * This is what makes the editor usable without memorising names: each entry
- * carries the exact snippet to insert (`ems.read("sma_b49", "battery_soc")`).
+ * carries the exact snippet to insert (`ems.read("inverter", "battery_soc")`).
  */
 function ems_script_components(): array
 {

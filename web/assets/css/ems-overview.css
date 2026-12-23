@@ -1,12 +1,11 @@
 /* ============================================================
-   Smart Campus V2G — live overview pages (/controlb49/overview.html,
-   /controlb52/overview.html). Kiosk layout for a 1920×1080 screen in
+   Smart Campus V2G — live overview pages (/control<site>/overview.html). Kiosk layout for a 1920×1080 screen in
    a browser: everything fits in one viewport above ~880 px of
    height, and falls back to a scrolling single column on small
    screens. Every rule is namespaced .ov-* / .dn / .dl / .dc so
    nothing leaks into the other pages (the control bar itself reuses
    the .ems-track / .ems-soc / .ems-val / .ems-icon classes of
-   ems-control.css — the same control as on /controlb49/).
+   ems-control.css — the same control as on the control page).
    ============================================================ */
 
 .ov-body {

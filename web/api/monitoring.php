@@ -9,30 +9,37 @@
  * While tables or data are missing, each action returns
  * {"available": false, "reason": "..."} and the UI shows a graceful offline state.
  *
- * GET ?action=devices&site=b49
+ * GET ?action=layout[&site=…]
+ *   The dashboards of one site, or of every site in menu order, from
+ *   web.<site>.yaml (docs/web_config.md). Needs no database.
+ *   {"available": true, "sites": [ {"site":"…","label":"…","pages":[…]} ]}
+ *
+ * The examples below use a site named `home`.
+ *
+ * GET ?action=devices&site=home
  *   {
  *     "available": true,
  *     "devices": [
- *       {"site":"b49","dkey":"sma_b49","name":"…","type":"…","ip":"…","description":null}
+ *       {"site":"home","dkey":"inverter","name":"…","type":"…","ip":"…","description":null}
  *     ]
  *   }
  *
- * GET ?action=latest&site=b49
+ * GET ?action=latest&site=home
  *   {
  *     "available": true,
  *     "ts": "2026-06-22T14:30:00Z",
- *     "data": { "sma_b49": { "ac_power": {"value": 1234.5, "unit": "W", "ts": "…Z"} } },
+ *     "data": { "inverter": { "ac_power": {"value": 1234.5, "unit": "W", "ts": "…Z"} } },
  *     "alerts": [ {"id":"devices","severity":"warning","message":"…"} ]
  *   }
  *
- * GET ?action=stats&device=sigen_b52_stack[&days=30]
+ * GET ?action=stats&device=battery[&days=30]
  *   A stationary battery's operation over the last N complete days, from the
  *   daily rows of ems_daily_stats (migration 032, includes/ems_stats.php):
  *   energy, round-trip efficiency, own consumption, average prices, benefit,
  *   one row per day and the average 15-min profile. A missing recent day is
  *   computed on the spot (the daily cron normally did it).
  *
- * GET ?action=series&device=sma_b49&channels=ac_power,dc_power&range=day[&maxpoints=500]
+ * GET ?action=series&device=inverter&channels=ac_power,dc_power&range=day[&maxpoints=500]
  *   range: day (24 h) | week (168 h) | month (720 h) | all (full history).
  *   Legacy: &hours=24 when range is omitted (response echoes "range":"hours:24").
  *   maxpoints: target point count, clamped 50..2000 (default 500).
@@ -50,15 +57,15 @@
  *     "range": "day"
  *   }
  *
- * GET ?action=ocpp_latest&site=b52
- *   The ten B52 Autel AC chargers, read live from SteVe (`stevedb`) rather
- *   than from ems_readings, through the badge module's account (config
+ * GET ?action=ocpp_latest&site=<site>
+ *   Host hook `monitoring_action`. On B52: the ten Autel AC chargers, read live
+ *   from SteVe (`stevedb`) rather than from ems_readings, through the badge module's account (config
  *   `ocpp.db`). Same shape as `latest` above. With that account missing or
  *   SteVe's database unreachable it degrades to
  *   {"available":false,"reason":"ocpp_db_unavailable"} rather than a 500.
  *   See includes/ocpp_monitoring.php.
  *
- * GET ?action=ocpp_series&device=autel_b52_01&channels=power_active&range=day[&maxpoints=500]
+ * GET ?action=ocpp_series&device=<charger>&channels=power_active&range=day[&maxpoints=500]
  *   range: day | week | month | all ('all' capped to a month — see
  *   sc_ocpp_series_payload()). Same shape as `series` above, plus
  *   "requestedRange" (what the caller asked for, vs. "range" which is the
@@ -100,8 +107,19 @@ function ems_ts_iso_utc(?string $ts): ?string
 }
 
 try {
-    $pdo = sc_db();
     $action = $_GET['action'] ?? '';
+
+    if ($action === 'layout') {        // the pages of one site, or of all of them
+        require_once __DIR__ . '/../includes/ems_web.php';
+        $site = $_GET['site'] ?? '';
+        $sites = $site === '' ? ems_sites() : [$site];
+        if (array_diff($sites, ems_sites())) {
+            ems_fail('invalid_site');
+        }
+        sc_json(['available' => true, 'sites' => array_map('ems_monitoring_layout', $sites)]);
+    }
+
+    $pdo = sc_db();
 
     if ($action === 'devices') {
         $site = $_GET['site'] ?? '';
@@ -442,7 +460,7 @@ try {
     if ($action === 'stats') {
         require_once __DIR__ . '/../includes/ems_stats.php';
         $device = $_GET['device'] ?? '';
-        if (!isset(EMS_STATS_BATTERIES[$device])) {
+        if (!isset(ems_stats_batteries()[$device])) {
             ems_fail('invalid_device');
         }
         if (!ems_stats_ready($pdo)) {

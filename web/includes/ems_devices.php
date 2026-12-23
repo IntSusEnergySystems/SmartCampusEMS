@@ -8,11 +8,7 @@
  * script-api.php (site strategy editor).
  *
  * Contents:
- *   - EMS_SITES / ems_control_site() / ems_site_meta()
- *        which site this request serves, derived from the URL alias
  *   - ems_fail() / ems_utc_iso()          response + timestamp helpers
- *   - a minimal YAML-subset parser (no PHP extension needed on the shared
- *     host) for the EMS device registry
  *   - ems_control_devices()               the controllable devices of the
  *        site, built from the SAME YAML the matching Pi collector reads, so
  *        the web UI can never offer a control the hardware does not have
@@ -20,50 +16,12 @@
  *   - ems_strategy_status() / ems_pilot_mode()
  *        the site strategy's state, read from the EMS setpoint mirror
  *
+ * Which site a request serves and what its pages show: ems_web.php.
  * The including page must define EMS_CONTROL_TZ.
  */
 
 require_once __DIR__ . '/db.php';
-
-/** Per-site chrome served to the UI (?action=devices). */
-const EMS_SITES = [
-    'b49' => [
-        'label' => 'B49',
-        'title' => 'Contrôle EMS — B49',
-        'warning' => 'désactivez le contrôle Eniris de l’appareil visé (et la charge manuelle sid-os pour l’Ambibox) avant d’appliquer une consigne, sinon elle est écrasée en quelques secondes.',
-    ],
-    'b52' => [
-        'label' => 'B52',
-        'title' => 'Contrôle EMS — B52',
-        'warning' => 'Eniris (SmartgridOne) pilote la batterie Sigenstack et les onduleurs PV — désactivez son contrôle sur l’appareil visé avant d’appliquer une consigne. Les bornes DC Sigen ne sont pas pilotées par Eniris.',
-    ],
-];
-
-/** EMS site served by this request, derived from the URL alias
- *  (/controlb49/ or /controlb52/ — symlinks to this directory; the legacy
- *  /control/ path is 308-redirected to /controlb49/ before PHP runs). */
-function ems_control_site(): string
-{
-    static $site = null;
-    if ($site !== null) {
-        return $site;
-    }
-    $path = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
-    foreach (array_keys(EMS_SITES) as $s) {
-        if (strpos($path, "/control{$s}") === 0) {
-            return $site = $s;
-        }
-    }
-    return $site = 'b49'; // direct /control/… access (pre-redirect edge case)
-}
-
-function ems_site_meta(): array
-{
-    $site = ems_control_site();
-    $meta = EMS_SITES[$site];
-    $meta['site'] = $site;
-    return $meta;
-}
+require_once __DIR__ . '/ems_web.php';
 
 function ems_fail(string $msg, int $status = 400): void
 {
@@ -77,161 +35,6 @@ function ems_utc_iso(?string $ts): ?string
         return null;
     }
     return (new DateTime($ts, new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z');
-}
-
-/* ---------------------------------------------------------------
-   Minimal YAML-subset parser (mappings, flat lists, scalars) —
-   enough for the devices.*.yaml `control:` blocks. The file format
-   is ours (see the header comment of devices.b49.yaml); anything
-   unexpected is skipped rather than fatal.
-   --------------------------------------------------------------- */
-
-function ems_yaml_scalar(string $v)
-{
-    $v = trim($v);
-    // Trailing inline comment ("value  # note") — but never inside a quoted
-    // string, so only strip when the value does not start with a quote.
-    if ($v !== '' && $v[0] !== '"' && $v[0] !== "'"
-        && preg_match('/^(.*?)\s+#/', $v, $m)) {
-        $v = trim($m[1]);
-    }
-    if ($v !== '' && $v[0] === '[' && substr($v, -1) === ']') {
-        // Flow list: [a, b, c] → list of scalars (no nesting needed here).
-        $inner = trim(substr($v, 1, -1));
-        return $inner === ''
-            ? []
-            : array_map('ems_yaml_scalar', array_map('trim', explode(',', $inner)));
-    }
-    if ($v !== '' && $v[0] === '{' && substr($v, -1) === '}') {
-        // Flow map: { key: value, key2: value2 } → flat scalar mapping.
-        $out = [];
-        $inner = trim(substr($v, 1, -1));
-        if ($inner !== '') {
-            foreach (explode(',', $inner) as $pair) {
-                if (preg_match('/^([A-Za-z0-9_.-]+)\s*:\s*(.*)$/', trim($pair), $pm)) {
-                    $out[$pm[1]] = ems_yaml_scalar($pm[2]);
-                }
-            }
-        }
-        return $out;
-    }
-    if ($v !== '' && ($v[0] === '"' || $v[0] === "'") && substr($v, -1) === $v[0]) {
-        return substr($v, 1, -1);
-    }
-    if (preg_match('/^-?\d+$/', $v)) {
-        return (int)$v;
-    }
-    if (preg_match('/^-?\d+\.\d+$/', $v)) {
-        return (float)$v;
-    }
-    $lower = strtolower($v);
-    if ($lower === 'true') return true;
-    if ($lower === 'false') return false;
-    if ($lower === 'null' || $v === '') return null;
-    return $v;
-}
-
-/**
- * @return array<string,mixed> nested mapping
- */
-function ems_yaml_parse(string $text): array
-{
-    // Tokenise: one entry per significant line. List items ("- key: value")
-    // get their content re-anchored 2 columns right ("- " width) so item
-    // content and continuation keys share one effective indent; the `item`
-    // flag marks the first line of a list entry.
-    $toks = [];
-    foreach (preg_split('/\r\n|\r|\n/', $text) as $line) {
-        if (trim($line) === '' || preg_match('/^\s*#/', $line)) {
-            continue;
-        }
-        $indent = strlen($line) - strlen(ltrim($line, ' '));
-        $body = ltrim($line);
-        if (preg_match('/^-\s+(.*)$/', $body, $m)) {
-            $toks[] = ['i' => $indent + 2, 'body' => $m[1], 'item' => true];
-        } else {
-            $toks[] = ['i' => $indent, 'body' => $body, 'item' => false];
-        }
-    }
-
-    $pos = 0;
-    $n = count($toks);
-
-    // Split "key: rest" — returns [key, rest] or null when not a key line.
-    $keyLine = function (string $body): ?array {
-        return preg_match('/^([A-Za-z0-9_.-]+):(.*)$/', $body, $m)
-            ? [$m[1], trim($m[2])]
-            : null;
-    };
-
-    $parseMap = function (int $indent) use (&$parseMap, &$parseSeq, $keyLine, &$toks, &$pos, $n): array {
-        $map = [];
-        while ($pos < $n) {
-            $t = $toks[$pos];
-            if ($t['i'] < $indent || $t['item']) {
-                break; // dedent or list boundary → caller decides
-            }
-            $kl = $keyLine($t['body']);
-            if ($kl === null) {
-                $pos++;
-                continue; // stray line — skip
-            }
-            [$key, $rest] = $kl;
-            $pos++;
-            if ($rest !== '') {
-                $map[$key] = ems_yaml_scalar($rest);
-                continue;
-            }
-            if ($pos < $n && $toks[$pos]['i'] > $indent) {
-                $next = $toks[$pos];
-                $map[$key] = $next['item']
-                    ? $parseSeq($next['i'])
-                    : $parseMap($next['i']);
-            } else {
-                $map[$key] = null;
-            }
-        }
-        return $map;
-    };
-
-    $parseSeq = function (int $indent) use (&$parseMap, &$parseSeq, $keyLine, &$toks, &$pos, $n): array {
-        $seq = [];
-        while ($pos < $n) {
-            $t = $toks[$pos];
-            if ($t['i'] < $indent || !$t['item']) {
-                break;
-            }
-            if ($t['i'] > $indent) {
-                $pos++;
-                continue; // stray deeper line — skip
-            }
-            $kl = $keyLine($t['body']);
-            $pos++;
-            if ($kl === null) {
-                $seq[] = ems_yaml_scalar($t['body']); // plain scalar item
-                continue;
-            }
-            [$key, $rest] = $kl;
-            $item = [];
-            if ($rest !== '') {
-                $item[$key] = ems_yaml_scalar($rest);
-            } elseif ($pos < $n && $toks[$pos]['i'] > $indent) {
-                $next = $toks[$pos];
-                $item[$key] = $next['item']
-                    ? $parseSeq($next['i'])
-                    : $parseMap($next['i']);
-            } else {
-                $item[$key] = null;
-            }
-            // Continuation keys of the same list entry sit at its effective
-            // indent and are plain map lines.
-            $item = array_merge($item, $parseMap($indent));
-            $seq[] = $item;
-        }
-        return $seq;
-    };
-
-    return $n ? $parseMap($toks[0]['i']) : [];
 }
 
 /**

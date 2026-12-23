@@ -82,7 +82,7 @@ class DeviceConfig:
     ip: str
     port: int = 502
     unit_id: int = 1
-    site: str = "b49"
+    site: str = ""
     channels: str | list[str] = "all"
     # Optional hardware MAC. When set, the collector resolves it to the device's
     # current IPv4 at startup (and again if reads go silent) via raw ARP — so a
@@ -148,7 +148,7 @@ class AggregateSource:
 class AggregateConfig:
     """Cross-device derived channel published into a virtual aggregate device.
 
-    e.g. eniris_b52.charger_dc = Σ sigen_b52_dc_*.dc_output_power — the Eniris
+    e.g. charger_dc = Σ dc_output_power of the five DC chargers — the Eniris
     controller does not see the locally-modbus'd DC chargers, so the collector
     sums them itself each cycle (root README §6b / EMS README "B52 aggregates").
     """
@@ -228,7 +228,9 @@ def load_config(config_path: Path | None = None) -> AppConfig:
         )
 
     raw = _load_yaml(cfg_path)
-    site = str(raw.get("site", "b49"))
+    site = str(raw.get("site") or "")
+    if not site:
+        raise ValueError(f"{cfg_path}: `site:` is missing (the name its data are published under)")
     realtime = bool(raw.get("realtime", False))
     devices_file = raw.get("devices_file", f"devices.{site}.yaml")
     devices_path = root / "config" / devices_file

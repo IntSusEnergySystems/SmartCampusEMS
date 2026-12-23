@@ -1116,5 +1116,8 @@
   "  B49 — Compteur EEM-MA371",
   " <a class=\"monitoring__link\" data-page=\"b49-signals\" href=\"#b49-signals\">",
   "  B49 — Signaux externes (prix, ménage simulé)"
+ ],
+ "stats": [
+  " <div class=\"card monitoring-widget bstats\" id=\"bstats-sigen_b52_stack\"> <h3 class=\"mt-0\">Bilan d'exploitation — 30 derniers jours</h3> <p class=\"bstats__window\" id=\"bstats-sigen_b52_stack-win\">Chargement…</p> <div class=\"bstats__grid\" id=\"bstats-sigen_b52_stack-kpi\"></div> <div class=\"bstats__plots\"> <div> <h4 class=\"bstats__h\">Profil journalier moyen</h4> <div class=\"monitoring-chart-wrap\" id=\"bstats-sigen_b52_stack-profile\"></div> </div> <div> <h4 class=\"bstats__h\">Résultat par jour</h4> <div class=\"monitoring-chart-wrap\" id=\"bstats-sigen_b52_stack-daily\"></div> </div> </div> <p class=\"bstats__note\">Énergies côté réseau (TGBT). Prix = coût ULiège d'un kWh soutiré, 1,21 × (prix day-ahead + 91,07 €/MWh) : un kWh restitué évite un achat (B52 n'injecte pas). Consommation propre = ce que la batterie consomme au repos (auxiliaires, chauffage) — elle existe que la stratégie tourne ou non. Variation du stock valorisée au prix d'achat moyen. Calcul quotidien.</p> </div>"
  ]
 }

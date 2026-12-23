@@ -18,7 +18,7 @@ File format (device-keyed YAML; see ``config/override.sample.yaml``).
 **Single-control devices** (one controllable subsystem — e.g. the Ambibox
 wallbox) keep the original flat form::
 
-    ambibox_b49:
+    charger:
       mode: charge        # generic mode — each driver maps it to a command
       value: 5000         # watts or percent; omit for value-less modes (e.g. wake)
       target_soc:         # optional SoC stop target (%) — EMS clears when reached
@@ -29,7 +29,7 @@ wallbox) keep the original flat form::
 the SMA hybrid inverter has a *battery* and a *PV limit*; the SigenStor has an
 *ESS* and a *DC EV charger*) use one nested entry per control::
 
-    sma_b49:
+    inverter:
       battery:
         mode: charge
         value: 1000

@@ -2,7 +2,9 @@
    Smart Campus V2G — EMS monitoring (config-driven)
    ------------------------------------------------------------
    Render model
-   - MONITORING.pages defines pages (id, title, site, widgets).
+   - The pages of every site come from GET ?action=layout, i.e. from the
+     `monitoring:` part of web.<site>.yaml. Widget types, bindings and options:
+     docs/web_config.md.
    - Hash routing: /monitoring/#<pageId>. Default hash is set via
      history.replaceState (no duplicate hashchange). renderPage() uses
      a sequence guard (_renderSeq) so concurrent/stale async renders
@@ -17,67 +19,6 @@
       with their timestamp ("HH:MM*") in table/pivot widgets, and as "—" plus
       "Dernière mesure …" in flow widgets, so a device that stopped publishing
       (crashed driver, dead collector, Eniris) never looks live.
-
-   STRUCTURE — mirror of the control pages
-   - MONITORING.pages follows the same device hierarchy as /controlb49/ and
-     /controlb52/, which is defined by EMS/config/devices.<site>.yaml:
-       · nav is grouped per site (B52 first, B49 last — same split as the two
-         control sites, /controlb49/ + /controlb52/);
-       · one page per control level-1 tab (a `group:` of devices, or an
-         ungrouped controllable device), in the same order, plus the
-         overview/meter pages the control page does not need;
-       · on a device page, one widget block per SUBUNIT (= a `control.items[]`
-         entry, level-2 pills on the control page), titled with the control's
-         label and in the same order — e.g. the SMA page exposes Batterie
-         (battery_power/battery_soc) and Onduleur PV (ac_power/dc_power)
-         separately, like the control pills "Batterie" / "Limite PV".
-     Monitoring stays deliberately simpler: no submenu — several plots per
-     page, and pivot/table widgets summarising whole groups (5 DC chargers,
-     3 SolarEdge inverters) on a single page.
-   - When a device/control/group is added or renamed in the device YAML,
-     update the matching page here so both interfaces keep telling the same
-     story.
-
-   Widget types
-   - flow: instant energy schematic (bindings below).
-   - timeseries: Chart.js line chart + range toolbar.
-   - table: latest channel readings for one device.
-
-    Flow bindings (per widget.bindings)
-    - Device channel: { device, channel, unit?, scale? }
-    - Static placeholder: { static: <number>, unit: "W" } (always shown);
-      { static: null } → no value (displays "—")
-    - battery.soc: nested { device, channel } for SoC sub-label
-    - compute "sum": { compute: "sum", terms: [ {device,channel}, … ], unit? }
-      sums same-type sources (e.g. several DC chargers, two meters); null if none
-    - The grid node reads the site meter directly (+ import / − export); both
-      B49 (`eem_b49.p`) and B52 (Σ TGBT meters) meter the grid connection
-      point, so no correction term applies — generation behind the meter is
-      already netted out by the meter itself.
-    - The "Maison" (house) node is always a server-side residual aggregate
-      (collector.apply_aggregates, EMS/config/devices.<site>.yaml
-      `aggregates:` block), never computed in the browser — e.g. B52's
-      `eniris_b52.building_demand` and B49's `ems_b49.building_demand`
-      (meter + inverter − chargerDc − chargerAc, since 2026-09-27). This
-      keeps the two sites' flow widgets on the same binding shape and lets
-      the aggregate's `required:` sources null the value instead of
-      silently defaulting a missing sensor to 0.
-    - compute "ac_plus_grid" (legacy): ac + grid
-    - Optional node labels: { …, label: "Bâtiment B52" } override the default.
-    - widget.generation !== false shows the PV/inverter/battery row (default true);
-      set generation: false only for sites without measured generation.
-    - page.showAlerts: true → render active ems_alerts below the widgets
-      (B52 État du système). YAML rules live in EMS/config/devices.<site>.yaml;
-      extra banners can be injected from EMS/data/alerts.yaml.
-
-   Timeseries config
-   - defaultRange: key from MONITORING.ranges (default "day")
-   - maxpoints: optional (default 500)
-   - MONITORING.ranges: [{ key, label }, …] shared by all plots
-   - labels: { channel: "Nom lisible" } — legend override (defaults come from
-     CHANNEL_LABELS; raw channel names are never shown if a label exists)
-   - styles: { channel: { color?, fill?, dashed?, stepped? } } — per-curve
-     override, e.g. a setpoint channel drawn stepped + dashed
 
    Plot look & feel
    - All plots (here, on the landing page and on /control/) share ONE visual
@@ -107,626 +48,9 @@ const MONITORING = {
    *  muted with their timestamp instead of looking live. */
   staleAfterMin: 10,
 
-  /** Nav group headings, in page order (same site split as /controlb49/ +52). */
-  siteLabels: {
-    b52: "B52 — Site universitaire",
-    b49: "B49 — Site domestique",
-  },
-
-  pages: [
-    // ============================================================
-    // B52 (main installation) — shown FIRST.
-    // ============================================================
-    {
-      id: "b52-flow",
-      title: "B52 — État du système",
-      site: "b52",
-      enabled: true,
-      showAlerts: true,
-      widgets: [
-        {
-          type: "flow",
-          title: "Schéma de flux instantané (agrégé)",
-          bindings: {
-            pv: { device: "eniris_b52", channel: "pv", unit: "W", label: "PV SolarEdge" },
-            battery: { device: "eniris_b52", channel: "battery", unit: "W", label: "Sigenstack" },
-            meter: {
-              compute: "sum",
-              terms: [
-                { device: "eem_b52_main", channel: "p" },
-                { device: "eem_b52_branch", channel: "p" },
-              ],
-              label: "Compteurs TGBT (somme)",
-              unit: "W",
-            },
-            grid: {
-              compute: "sum",
-              terms: [
-                { device: "eem_b52_main", channel: "p" },
-                { device: "eem_b52_branch", channel: "p" },
-              ],
-              label: "Réseau",
-              unit: "W",
-              importLabel: "Import",
-              exportLabel: "Export",
-            },
-            chargerDc: {
-              device: "eniris_b52", channel: "charger_dc", unit: "W",
-              label: "Bornes DC (×5)",
-            },
-            chargerAc: { device: "eniris_b52", channel: "charger_ac", unit: "W", label: "Bornes AC (×10)" },
-            house: { device: "eniris_b52", channel: "building_demand", unit: "W", label: "Bâtiment B52" },
-          },
-        },
-        {
-          // Weekly energy balance. All channels are direct-Modbus aggregates
-          // on eniris_b52 since 2026-08-24: pv = SolarEdge sum, grid = Σ TGBT
-          // meters, battery = Sigenstack ess_power, building_demand = residual
-          // (grid + pv − battery − chargers); only charger_ac still comes from
-          // the Eniris local dashboard.
-          type: "balance",
-          title: "Bilan énergétique — 7 jours",
-          device: "eniris_b52",
-          range: "week",
-          yLabel: "kW",
-          grid:    { channel: "grid",             label: "Réseau",   color: "#94a8ba" },
-          pv:      { channel: "pv",               label: "PV",       color: "#e9a23b" },
-          battery: { channel: "battery",          label: "Batterie", color: "#2a9d8f" },
-          consumption: [
-            { channel: "charger_dc", label: "Bornes DC", color: "#1d4e89" },
-            { channel: "charger_ac", label: "Bornes AC", color: "#6baed6" },
-          ],
-          demand:  { channel: "building_demand", label: "Demande bâtiment", color: "#1c2733" },
-        },
-      ],
-    },
-    {
-      // Control tab: group `evdc` — "Bornes DC Sigen (P52)" (devices.b52.yaml).
-      id: "b52-dc-chargers",
-      title: "B52 — Bornes DC Sigen (P52)",
-      site: "b52",
-      enabled: true,
-      widgets: [
-        {
-          // One lean line chart: charging power of all 5 DC chargers overlaid
-          // (no markers, lines only). Offline units show a legend entry but no
-          // curve until they are commissioned.
-          type: "multiseries",
-          title: "Puissance de charge — 5 bornes DC",
-          channel: "dc_output_power",
-          defaultRange: "day",
-          yLabel: "kW",
-          // DC n = the physical order along P52, established 2026-10-07 by
-          // plugging a car into each one (docs/B52_local_network.md). The dkey
-          // suffix is NOT that number — it dates from the June IP leases — so
-          // these pairs must be read from that table, never inferred.
-          devices: [
-            { device: "sigen_b52_dc_152", label: "DC 1" },
-            { device: "sigen_b52_dc_156", label: "DC 2" },
-            { device: "sigen_b52_dc_153", label: "DC 3" },
-            { device: "sigen_b52_dc_154", label: "DC 4" },
-            { device: "sigen_b52_dc_155", label: "DC 5" },
-          ],
-        },
-        {
-          // Real-time comparison: rows = measurements (unit shown in the label
-          // to save a column), columns = the 5 chargers. The charging power is
-          // already on the chart above, so the table carries every other value.
-          type: "pivot",
-          title: "Mesures temps réel — 5 bornes DC",
-          // DC n = the physical order along P52, established 2026-10-07 by
-          // plugging a car into each one (docs/B52_local_network.md). The dkey
-          // suffix is NOT that number — it dates from the June IP leases — so
-          // these pairs must be read from that table, never inferred.
-          devices: [
-            { device: "sigen_b52_dc_152", label: "DC 1" },
-            { device: "sigen_b52_dc_156", label: "DC 2" },
-            { device: "sigen_b52_dc_153", label: "DC 3" },
-            { device: "sigen_b52_dc_154", label: "DC 4" },
-            { device: "sigen_b52_dc_155", label: "DC 5" },
-          ],
-          rows: [
-            { channel: "dc_current",         label: "Courant DC" },
-            { channel: "vehicle_voltage",    label: "Tension vé." },
-            { channel: "vehicle_soc",        label: "SoC vé." },
-            { channel: "session_energy_wh",  label: "Énergie session" },
-            { channel: "session_duration_s", label: "Durée session" },
-            { channel: "ac_power",           label: "Puissance AC" },
-            { channel: "running_state",      label: "État" },
-          ],
-        },
-      ],
-    },
-    {
-      // Control tab: device `sigen_b52_stack` — group `stack` "Sigenstack";
-      // its single control item is labelled "Batterie ESS" (devices.b52.yaml).
-      id: "b52-stack",
-      title: "B52 — Sigenstack (stockage)",
-      site: "b52",
-      enabled: true,
-      widgets: [
-        {
-          type: "timeseries",
-          title: "Batterie ESS — charge / décharge & SoC",
-          device: "sigen_b52_stack",
-          channels: ["ess_power"],
-          secondaryChannels: ["ess_soc"],
-          defaultRange: "day",
-          yLabel: "kW",
-          y2Label: "%",
-        },
-        {
-          // How the price-arbitrage strategy has fared: daily rows of
-          // ems_daily_stats (includes/ems_stats.php), summed over 30 days.
-          type: "battery_stats",
-          title: "Bilan d'exploitation — 30 derniers jours",
-          device: "sigen_b52_stack",
-          days: 30,
-        },
-        {
-          type: "table",
-          title: "Dernières mesures — Sigenstack Hybride",
-          device: "sigen_b52_stack",
-          rows: [
-            { channel: "ac_power", label: "Puissance AC onduleur" },
-            { channel: "ess_power", label: "Puissance batterie (+ charge / − décharge)" },
-            { channel: "ess_soc", label: "SoC batterie" },
-            { channel: "ess_soh", label: "SoH batterie" },
-            { channel: "ess_capacity_kwh", label: "Capacité batterie" },
-            { channel: "running_state", label: "État de fonctionnement" },
-          ],
-        },
-      ],
-    },
-    {
-      // Control tab: group `pv` — "Onduleurs PV SolarEdge" (devices.b52.yaml);
-      // the per-inverter control item "Limite PV" is Eniris-owned (⚠ non
-      // testé), so production is what gets monitored here.
-      id: "b52-solaredge",
-      title: "B52 — Onduleurs PV SolarEdge",
-      site: "b52",
-      enabled: true,
-      widgets: [
-        {
-          type: "multiseries",
-          title: "Puissance AC — 3 onduleurs",
-          channel: "ac_power",
-          defaultRange: "day",
-          yLabel: "kW",
-          devices: [
-            { device: "solaredge_b52_inv_1", label: "#1 leader" },
-            { device: "solaredge_b52_inv_2", label: "#2" },
-            { device: "solaredge_b52_inv_3", label: "#3" },
-          ],
-        },
-        {
-          type: "pivot",
-          title: "Mesures temps réel",
-          devices: [
-            { device: "solaredge_b52_inv_1", label: "#1 leader" },
-            { device: "solaredge_b52_inv_2", label: "#2" },
-            { device: "solaredge_b52_inv_3", label: "#3" },
-          ],
-          rows: [
-            { channel: "ac_power",    label: "Puissance AC" },
-            { channel: "dc_power",    label: "Puissance DC" },
-            { channel: "lifetime_wh", label: "Énergie AC vie" },
-            { channel: "status",      label: "État (4 = prod.)" },
-          ],
-        },
-      ],
-    },
-    {
-      id: "b52-eem",
-      title: "B52 — Compteurs TGBT (×2)",
-      site: "b52",
-      enabled: true,
-      widgets: [
-        {
-          type: "table",
-          title: "Transfo 2 / TGBT principal — 10.0.0.12",
-          device: "eem_b52_main",
-          rows: [
-            { channel: "u1", label: "Tension L1" },
-            { channel: "u2", label: "Tension L2" },
-            { channel: "u3", label: "Tension L3" },
-            { channel: "i1", label: "Courant L1" },
-            { channel: "i2", label: "Courant L2" },
-            { channel: "i3", label: "Courant L3" },
-            { channel: "p",  label: "Puissance active (+ import / − export)" },
-            { channel: "f",  label: "Fréquence" },
-            { channel: "import_wh", label: "Énergie importée" },
-            { channel: "export_wh", label: "Énergie exportée" },
-          ],
-        },
-        {
-          type: "table",
-          title: "Transfo 1 / branch — 10.0.0.11",
-          device: "eem_b52_branch",
-          rows: [
-            { channel: "u1", label: "Tension L1" },
-            { channel: "u2", label: "Tension L2" },
-            { channel: "u3", label: "Tension L3" },
-            { channel: "i1", label: "Courant L1" },
-            { channel: "i2", label: "Courant L2" },
-            { channel: "i3", label: "Courant L3" },
-            { channel: "p",  label: "Puissance active (+ import / − export)" },
-            { channel: "f",  label: "Fréquence" },
-            { channel: "import_wh", label: "Énergie importée" },
-            { channel: "export_wh", label: "Énergie exportée" },
-          ],
-        },
-      ],
-    },
-    {
-      // Same virtual device as B49: the collector publishes the day-ahead
-      // price as ordinary telemetry channels (`signals.dayahead.publish_device`
-      // in the EMS config), so it plots next to power with no extra API.
-      // B52 needs its own page rather than sharing B49's: the two sites run
-      // independent strategies, and the B52 Sigenstack arbitrage
-      // (EMS/config/strategy.b52.arbitrage.py) is read against these prices.
-      // Publishing was switched on 2026-10-06 — before that the prices drove
-      // the strategy but were never recorded.
-      id: "b52-signals",
-      title: "B52 — Signaux externes (prix)",
-      site: "b52",
-      enabled: true,
-      widgets: [
-        {
-          type: "timeseries",
-          title: "Prix day-ahead belge",
-          device: "signals_b52",
-          channels: ["dayahead_eur_mwh", "dayahead_next_eur_mwh"],
-          // A price is a step function over its market slot, not a ramp.
-          styles: {
-            dayahead_eur_mwh: { stepped: true },
-            dayahead_next_eur_mwh: { stepped: true, dashed: [6, 4], fill: false },
-          },
-          defaultRange: "week",
-          yLabel: "€/MWh",
-        },
-        {
-          type: "table",
-          title: "Dernier relevé",
-          device: "signals_b52",
-          rows: [
-            { channel: "dayahead_eur_mwh", label: "Prix du créneau courant" },
-            { channel: "dayahead_next_eur_mwh", label: "Prix du créneau suivant" },
-            { channel: "dayahead_day_min_eur_mwh", label: "Minimum du jour" },
-            { channel: "dayahead_day_max_eur_mwh", label: "Maximum du jour" },
-            { channel: "dayahead_age_s", label: "Ancienneté du relevé" },
-          ],
-        },
-      ],
-    },
-    {
-      // Ten Autel AC chargers, via OCPP (SteVe) rather than Modbus — they
-      // report only while a transaction is open, so the idle time is filled
-      // server-side from connector state and presence. See
-      // docs/B52_ac_chargers_monitoring.md
-      id: "b52-ac-chargers",
-      title: "B52 — Bornes AC (Autel)",
-      site: "b52",
-      enabled: true,
-      source: "ocpp",
-      widgets: [
-        {
-          type: "multiseries",
-          title: "Puissance de charge — 10 bornes AC",
-          channel: "power_active",
-          defaultRange: "day",
-          yLabel: "kW",
-          // AC n comes from SteVe's description. Only Borne 1 and Borne 7 are
-          // confirmed against the signage (they charged a car on 2026-10-08);
-          // the other eight are unverified — see B52_charging_tests.md § 1.
-          devices: [
-            { device: "autel_b52_01", label: "AC 1" },
-            { device: "autel_b52_02", label: "AC 2" },
-            { device: "autel_b52_03", label: "AC 3" },
-            { device: "autel_b52_04", label: "AC 4" },
-            { device: "autel_b52_05", label: "AC 5" },
-            { device: "autel_b52_06", label: "AC 6" },
-            { device: "autel_b52_07", label: "AC 7" },
-            { device: "autel_b52_08", label: "AC 8" },
-            { device: "autel_b52_09", label: "AC 9" },
-            { device: "autel_b52_10", label: "AC 10" },
-          ],
-        },
-        {
-          type: "pivot",
-          title: "Mesures temps réel — 10 bornes AC",
-          devices: [
-            { device: "autel_b52_01", label: "AC 1" },
-            { device: "autel_b52_02", label: "AC 2" },
-            { device: "autel_b52_03", label: "AC 3" },
-            { device: "autel_b52_04", label: "AC 4" },
-            { device: "autel_b52_05", label: "AC 5" },
-            { device: "autel_b52_06", label: "AC 6" },
-            { device: "autel_b52_07", label: "AC 7" },
-            { device: "autel_b52_08", label: "AC 8" },
-            { device: "autel_b52_09", label: "AC 9" },
-            { device: "autel_b52_10", label: "AC 10" },
-          ],
-          rows: [
-            { channel: "connector_state",    label: "État connecteur" },
-            { channel: "power_active",       label: "Puissance active" },
-            { channel: "power_offered",      label: "Puissance offerte" },
-            { channel: "current_import",     label: "Courant L1/L2/L3" },
-            { channel: "current_offered",    label: "Courant offert" },
-            { channel: "voltage_avg",        label: "Tension moy. 3φ" },
-            { channel: "session_energy_wh",  label: "Énergie session" },
-            { channel: "session_duration_s", label: "Durée session" },
-          ],
-        },
-      ],
-    },
-
-    // ============================================================
-    // B49 (domestic lab) — shown LAST.
-    // ============================================================
-    {
-      id: "b49-flow",
-      title: "B49 — Flux énergétiques",
-      site: "b49",
-      enabled: true,
-      widgets: [
-        {
-          type: "flow",
-          title: "Schéma de flux instantané",
-          bindings: {
-            pv: { device: "sma_b49", channel: "dc_power", unit: "W" },
-            inverter: { device: "sma_b49", channel: "ac_power", unit: "W" },
-            battery: {
-              device: "sma_b49", channel: "battery_power", unit: "W",
-              soc: { device: "sma_b49", channel: "battery_soc" },
-            },
-            meter: { device: "eem_b49", channel: "p", unit: "W" },
-            grid: {
-              device: "eem_b49", channel: "p",
-              unit: "W",
-              importLabel: "Import",
-              exportLabel: "Export",
-            },
-            house: { device: "ems_b49", channel: "building_demand", unit: "W" },
-            chargerDc: { device: "sigen_b49", channel: "dc_output_power", unit: "W" },
-            chargerAc: {
-              device: "ambibox_b49",
-              channel: "ac_power",
-              unit: "W",
-              label: "Borne Ambibox (BiDi)",
-            },
-          },
-        },
-      ],
-    },
-    {
-      // Control tab: device `sma_b49` — "SMA Tripower — onduleur PV +
-      // batterie" (devices.b49.yaml). Its two hardware-exclusive controls
-      // (control.items) get one widget block each, in the same order:
-      // `battery` (measure: battery_power, soc: battery_soc) then `pv`
-      // (measure: ac_power).
-      id: "b49-sma",
-      title: "B49 — SMA Tripower (PV + batterie)",
-      site: "b49",
-      enabled: true,
-      widgets: [
-        {
-          // Subunit `battery` — the SMA battery charge/discharge, the same
-          // channel the "Maintenant" slider of the control page parks on.
-          type: "timeseries",
-          title: "Batterie — charge / décharge & SoC",
-          device: "sma_b49",
-          channels: ["battery_power"],
-          secondaryChannels: ["battery_soc"],
-          defaultRange: "day",
-          yLabel: "kW",
-          y2Label: "%",
-          batteryCapacityKwh: null,
-        },
-        {
-          // Subunit `pv` — inverter production (the pv control's measure
-          // channel is ac_power; dc_power shows the raw PV string side).
-          type: "timeseries",
-          title: "Onduleur PV — production AC / DC",
-          device: "sma_b49",
-          channels: ["ac_power", "dc_power"],
-          defaultRange: "day",
-          yLabel: "kW",
-        },
-        {
-          // Latest readings across BOTH subunits — the charge/discharge
-          // registers are split out so the battery state reads at a glance.
-          type: "table",
-          title: "Dernières mesures",
-          device: "sma_b49",
-          rows: [
-            { channel: "battery_charge_w",  label: "Batterie — charge" },
-            { channel: "battery_discharge_w", label: "Batterie — décharge" },
-            { channel: "battery_power",     label: "Batterie — net (+ charge / − décharge)" },
-            { channel: "battery_soc",       label: "Batterie — SoC" },
-            { channel: "ac_power",          label: "Onduleur — puissance AC" },
-            { channel: "dc_power",          label: "Onduleur — puissance DC (PV)" },
-            { channel: "daily_yield_wh",    label: "Production du jour" },
-            { channel: "wmod",              label: "Mode WMod (1079 = consigne externe)" },
-          ],
-        },
-      ],
-    },
-    {
-      // Control tab: device `sigen_b49` — "Sigenergy SigenStor — ESS + borne
-      // DC" (devices.b49.yaml). Its two INDEPENDENT controls get one widget
-      // block each, in the same order: `ess` (measure: ess_power, soc:
-      // ess_soc) then `ev` (measure: dc_output_power, soc: vehicle_soc).
-      id: "b49-sigen",
-      title: "B49 — SigenStor (ESS + borne DC)",
-      site: "b49",
-      enabled: true,
-      widgets: [
-        {
-          // Subunit `ess` — integrated battery.
-          type: "timeseries",
-          title: "Batterie ESS — charge / décharge & SoC",
-          device: "sigen_b49",
-          channels: ["ess_power"],
-          secondaryChannels: ["ess_soc"],
-          defaultRange: "day",
-          yLabel: "kW",
-          y2Label: "%",
-        },
-        {
-          // Subunit `ev` — DC charger.
-          type: "timeseries",
-          title: "Borne DC — puissance de charge & SoC véhicule",
-          device: "sigen_b49",
-          channels: ["dc_output_power"],
-          secondaryChannels: ["vehicle_soc"],
-          defaultRange: "day",
-          yLabel: "kW",
-          y2Label: "%",
-        },
-        {
-          type: "table",
-          title: "Dernières mesures",
-          device: "sigen_b49",
-          rows: [
-            { channel: "ess_power", label: "Batterie ESS — puissance (+ charge / − décharge)" },
-            { channel: "ess_soc", label: "Batterie ESS — SoC" },
-            { channel: "ess_capacity_kwh", label: "Batterie ESS — capacité" },
-            { channel: "dc_output_power", label: "Borne DC — puissance (charge véhicule)" },
-            { channel: "dc_current", label: "Borne DC — courant" },
-            { channel: "vehicle_voltage", label: "Borne DC — tension véhicule" },
-            { channel: "vehicle_soc", label: "Borne DC — SoC véhicule" },
-            { channel: "session_energy_wh", label: "Énergie session en cours" },
-            { channel: "session_duration_s", label: "Durée session (s)" },
-            { channel: "ac_power", label: "Onduleur Sigen — puissance AC" },
-          ],
-        },
-      ],
-    },
-    {
-      // Control tab: device `ambibox_b49` — "Ambibox ambiCHARGE — borne DC
-      // V2G" (devices.b49.yaml, flat v1 single-control form: measure
-      // ac_power scale −1, soc vehicle_soc, action wake).
-      id: "b49-ambibox",
-      title: "B49 — Borne Ambibox (BiDi)",
-      site: "b49",
-      enabled: true,
-      widgets: [
-        {
-          type: "timeseries",
-          title: "Puissance AC Ambibox (− charge / + décharge)",
-          device: "ambibox_b49",
-          channels: ["ac_power", "target_power"],
-          secondaryChannels: ["vehicle_soc"],
-          // target_power is a setpoint: stepped + dashed, like the /control/ plot.
-          styles: { target_power: { stepped: true, dashed: [6, 4], fill: false } },
-          defaultRange: "day",
-          yLabel: "kW",
-          y2Label: "%",
-        },
-        {
-          type: "table",
-          title: "Dernières mesures",
-          device: "ambibox_b49",
-          rows: [
-            { channel: "ac_power", label: "Puissance AC (− charge / + décharge)" },
-            { channel: "target_power", label: "Consigne target_power" },
-            { channel: "vehicle_soc", label: "SoC véhicule" },
-            { channel: "dc_voltage", label: "Tension DC" },
-            { channel: "dc_current", label: "Courant DC (+ décharge / − charge)" },
-            { channel: "current_l1", label: "Courant L1" },
-            { channel: "current_l2", label: "Courant L2" },
-            { channel: "current_l3", label: "Courant L3" },
-            { channel: "voltage_l1", label: "Tension L1" },
-            { channel: "voltage_l2", label: "Tension L2" },
-            { channel: "voltage_l3", label: "Tension L3" },
-            { channel: "session_energy_wh", label: "Énergie session" },
-            { channel: "energy_import_wh", label: "Énergie importée (vie)" },
-            { channel: "energy_export_wh", label: "Énergie exportée V2G (vie)" },
-            { channel: "session_state", label: "État session EVSE" },
-            { channel: "ev_connected", label: "Véhicule connecté" },
-          ],
-        },
-      ],
-    },
-    {
-      // No control equivalent — grid meter (read-only apparatus, absent from
-      // the control tabs like the B52 EEM meters).
-      id: "b49-eem",
-      title: "B49 — Compteur EEM-MA371",
-      site: "b49",
-      enabled: true,
-      widgets: [
-        {
-          type: "table",
-          title: "Dernières mesures",
-          device: "eem_b49",
-          rows: [
-            { channel: "u1", label: "Tension L1" },
-            { channel: "u2", label: "Tension L2" },
-            { channel: "u3", label: "Tension L3" },
-            { channel: "i1", label: "Courant L1" },
-            { channel: "i2", label: "Courant L2" },
-            { channel: "i3", label: "Courant L3" },
-            { channel: "p",  label: "Puissance active (+ import / − export)" },
-            { channel: "f",  label: "Fréquence" },
-            { channel: "import_wh", label: "Énergie importée" },
-            { channel: "export_wh", label: "Énergie exportée" },
-          ],
-        },
-      ],
-    },
-    {
-      // External variables the site strategy reads (docs/ems_strategy.md).
-      // `signals_b49` is a VIRTUAL device: the collector publishes the
-      // day-ahead price as ordinary telemetry channels, so it plots next to
-      // power with no extra API. Enable it once
-      // `signals.dayahead.enabled: true` is set on the EMS (until then the
-      // page shows "données non disponibles", like any other page).
-      id: "b49-signals",
-      title: "B49 — Signaux externes (prix, ménage simulé)",
-      site: "b49",
-      enabled: true,
-      widgets: [
-        {
-          // The household the B49 self-consumption strategy serves: a measured
-          // yearly profile replayed by the EMS (signals/household.py) — the
-          // « Maison » of /controlb49/overview.html.
-          type: "timeseries",
-          title: "Consommation simulée du ménage (profil 2 750 kWh/an)",
-          device: "signals_b49",
-          channels: ["house_demand_w"],
-          defaultRange: "day",
-          yLabel: "W",
-        },
-        {
-          type: "timeseries",
-          title: "Prix day-ahead belge",
-          device: "signals_b49",
-          channels: ["dayahead_eur_mwh", "dayahead_next_eur_mwh"],
-          // A price is a step function over its market slot, not a ramp.
-          styles: {
-            dayahead_eur_mwh: { stepped: true },
-            dayahead_next_eur_mwh: { stepped: true, dashed: [6, 4], fill: false },
-          },
-          defaultRange: "week",
-          yLabel: "€/MWh",
-        },
-        {
-          type: "table",
-          title: "Dernier relevé",
-          device: "signals_b49",
-          rows: [
-            { channel: "dayahead_eur_mwh", label: "Prix du créneau courant" },
-            { channel: "dayahead_next_eur_mwh", label: "Prix du créneau suivant" },
-            { channel: "dayahead_day_min_eur_mwh", label: "Minimum du jour" },
-            { channel: "dayahead_day_max_eur_mwh", label: "Maximum du jour" },
-            { channel: "dayahead_age_s", label: "Ancienneté du relevé" },
-          ],
-        },
-      ],
-    },
-  ],
+  /** Filled at start-up from ?action=layout. */
+  siteLabels: {},           // nav group headings
+  pages: [],                // of every site, in menu order
 };
 
 /* ---------- helpers ---------- */
@@ -847,6 +171,16 @@ function reading(data, device, channel) {
 
 function readingUnit(data, device, channel) {
   return data?.[device]?.[channel]?.unit ?? "";
+}
+
+/** The dashboards of every site of this host. */
+async function loadLayout() {
+  const r = await fetch(MONITORING.api + "?action=layout", { cache: "no-store" });
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  const d = await r.json();
+  if (!d.available) throw new Error(d.reason);
+  MONITORING.siteLabels = Object.fromEntries(d.sites.map(s => [s.site, s.label]));
+  MONITORING.pages = d.sites.flatMap(s => s.pages);
 }
 
 /** Reference "now" for staleness = ts of the newest reading in the last
@@ -1037,7 +371,7 @@ function showLive(ts) {
   }
 }
 
-// Several pages can share the same `site` (e.g. every b52-* page) while
+// Several pages can share the same `site` (e.g. all those of a site) while
 // fetching from different backends via `source` (EMS "latest" vs OCPP
 // "ocpp_latest", differently-shaped payloads) — key the cache on both so
 // switching between such pages can't serve one page's cached blob to
@@ -1092,9 +426,8 @@ function renderNav() {
   const nav = document.getElementById("monitoring-nav");
   if (!nav) return;
 
-  // Nav grouped per site (B52 first, B49 last — the same split as the two
-  // /control*/ sites); within a site the page order mirrors the control tabs
-  // of EMS/config/devices.<site>.yaml. No sub-levels: monitoring stays flat.
+  // Nav grouped per site, in the order of the layout. No sub-levels:
+  // monitoring stays flat.
   const sites = [];
   const bySite = {};
   MONITORING.pages.forEach(p => {
@@ -1257,7 +590,7 @@ function renderTableWidget(widget, data) {
 
 /**
  * Real-time table comparing the same channels across several devices of the
- * same kind (e.g. the 5 B52 DC chargers). Rows are measurements (label carries
+ * same kind (e.g. five DC chargers). Rows are measurements (label carries
  * the unit in parentheses to save a column); columns are devices. Reads the
  * `latest` payload only — refreshed every 60 s by refreshLatest(). Offline
  * devices show "—" in every cell but keep their column, so commissioning new
@@ -1486,7 +819,7 @@ async function drawTimeseriesWidget(widget, range) {
 
 /**
  * Line chart of a single channel overlaid for several devices of the same kind
- * (e.g. the 5 B52 DC chargers' dc_output_power). One fetch per device via the
+ * (e.g. the dc_output_power of five DC chargers). One fetch per device via the
  * existing /api/monitoring.php?device=&channels= endpoint; results are merged
  * onto a union time axis. Because the API bucket boundaries are absolute
  * (FROM_UNIXTIME(FLOOR(UNIX_TIMESTAMP(ts)/bucketSec)*bucketSec)), devices with
@@ -1627,7 +960,7 @@ async function drawMultiseriesWidget(widget, range, source) {
  * the correct side of the axis depending on its sign (battery discharging →
  * generation, charging → consumption; same for grid import/export).
  *
- * Config (see the `b52-flow` page widget for the reference instance):
+ * Config:
  *   { type:"balance", device, range:"week", yLabel:"kW",
  *     grid:     { channel, label, color },          // split: import(+gen) / export(−con)
  *     pv:       { channel, label, color },          // generation stack
@@ -1797,7 +1130,7 @@ async function drawBalanceWidget(widget) {
  *   consumption, prices paid / avoided, round-trip efficiency, own
  *   consumption, use), the average 15-min daily profile (charge, discharge,
  *   buy price) and the result per day.
- *   { type:"battery_stats", device, days, title }
+ *   { type:"battery_stats", device, days, title, note }   note: how energy is priced here
  */
 function batteryStatsHostId(widget) {
   return "bstats-" + widget.device;
@@ -1820,8 +1153,7 @@ function renderBatteryStatsPlaceholder(widget) {
         <div class="monitoring-chart-wrap" id="${id}-daily"></div>
       </div>
     </div>
-    <p class="bstats__note">Énergies côté réseau (TGBT). Prix = coût ULiège d'un kWh soutiré,
-      1,21 × (prix day-ahead + 91,07 €/MWh) : un kWh restitué évite un achat (B52 n'injecte pas).
+    <p class="bstats__note">${escapeHtml(widget.note || "")}
       Consommation propre = ce que la batterie consomme au repos (auxiliaires, chauffage) — elle
       existe que la stratégie tourne ou non. Variation du stock valorisée au prix d'achat moyen.
       Calcul quotidien.</p>
@@ -2133,8 +1465,14 @@ function onHashChange() {
   if (page) renderPage(page);
 }
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
   ensureChartTheme();                 // warm up the shared plot template
+  try {
+    await loadLayout();
+  } catch (e) {
+    showOffline("configuration des pages illisible (" + escapeHtml(e.message) + ")");
+    return;
+  }
   if (!location.hash) {
     const first = MONITORING.pages.find(p => p.enabled !== false);
     if (first) history.replaceState(null, "", "#" + first.id);

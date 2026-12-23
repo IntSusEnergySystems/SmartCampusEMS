@@ -30,16 +30,15 @@ function browser({ html, url, now, answer }) {
     static now() { return now * 1000; }
   }
   const location = new URL(url, "http://ems.test");
-  const asked = [];
+  const timers = [];
   const ctx = {
     document, Chart, console, URLSearchParams, URL, Date: FixedDate,
     location, history: { replaceState: (a, b, u) => { location.hash = u; } },
     localStorage: { getItem: () => null, setItem() {} },
     Path2D: class {}, requestAnimationFrame() {}, getComputedStyle: () => ({ fontFamily: "sans" }),
-    setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {},
+    setTimeout: (f, ms) => timers.push(ms), clearTimeout() {}, setInterval: () => 0, clearInterval() {},
     fetch: async (u) => {
       const q = new URL(u, location);
-      asked.push(q.pathname + q.search);
       const body = answer(q);
       return { ok: body !== undefined, status: body === undefined ? 404 : 200, json: async () => body };
     },
@@ -47,7 +46,7 @@ function browser({ html, url, now, answer }) {
   };
   ctx.window = ctx;
   ctx.globalThis = ctx;
-  return { ctx: vm.createContext(ctx), document, charts, asked };
+  return { ctx: vm.createContext(ctx), document, charts, timers };
 }
 
 async function boot(b, root, scripts) {
@@ -67,6 +66,7 @@ async function overview(root, scenarios) {
       title: b.document.title,
       page: serialize(b.document.getElementById("ov")).split("\n").filter(Boolean),
       toast: b.document.getElementById("ov-toast").textContent,
+      timers: b.timers,
       charts: b.charts.map((c) => plain({ data: c.data, options: c.options })),
     };
   }
@@ -81,6 +81,8 @@ async function monitoring(root, layout) {
   return {
     dashboards: plain(vm.runInContext("({siteLabels: MONITORING.siteLabels, pages: MONITORING.pages})", b.ctx)),
     nav: serialize(b.document.getElementById("monitoring-nav")).split("\n").filter(Boolean),
+    stats: vm.runInContext("MONITORING.pages.flatMap(p => p.widgets).filter(w => w.type === 'battery_stats')" +
+                           ".map(renderBatteryStatsPlaceholder)", b.ctx).map((h) => h.replace(/\s+/g, " ").replace(/&#39;/g, "'")),
   };
 }
 

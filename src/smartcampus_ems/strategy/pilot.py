@@ -23,10 +23,10 @@ The map lives in its own tiny file (``data/pilot.yaml``) rather than inside
 
 File format (both shapes accepted)::
 
-    sma_b49:
+    inverter:
       battery: auto
       pv: manual
-    ambibox_b49: auto        # single-control device — flat string
+    charger: auto            # single-control device — flat string
 
 Three write paths, like the override file: ``nano`` on the Pi, the web control
 page (MQTT ``pilot`` command → :meth:`PilotManager.set`), and this module's

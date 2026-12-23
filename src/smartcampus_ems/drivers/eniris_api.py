@@ -156,10 +156,10 @@ def _client_for(credentials_file: str | Path) -> EnirisClient:
 
 @register("eniris_api")
 class EnirisApiDriver(Driver):
-    """Reads Eniris site-level telemetry into the ``eniris_b52`` virtual device.
+    """Reads Eniris site-level telemetry into one virtual device.
 
     Configured entirely through the device's ``eniris:`` block
-    (see ``EMS/config/devices.b52.yaml``). One query per ``read()``: the latest
+    (see its entry in ``EMS/config/devices.<site>.yaml``). One query per ``read()``: the latest
     point of the configured measurement (default ``submeteringMetrics``,
     retention ``rp_one_s``) for the configured site node, mapped to channels via
     ``fields:`` (channel -> Eniris field).

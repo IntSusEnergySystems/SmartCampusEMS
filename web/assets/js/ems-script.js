@@ -295,7 +295,7 @@ async function loadState(first) {
   S.components = data.components || [];
   S.site = data.site || S.site;
   // Site chrome, exactly like ems-control.js: one codebase serves
-  // /controlb49/script.html and /controlb52/script.html.
+  // every /control<site>/script.html.
   if (data.site) {
     const title = `Stratégie du site — ${String(data.site).toUpperCase()}`;
     document.title = `${title} — Contrôle EMS`;

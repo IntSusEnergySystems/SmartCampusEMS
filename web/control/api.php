@@ -8,10 +8,9 @@
  * smartcampus/<site>/command and the Pi patches its override file
  * (docs/ems_control.md). Feedback flows back via ems_commands.status.
  *
- * ONE codebase serves every site: the URLs /controlb49/ and /controlb52/
- * are git-tracked symlinks to this directory, and the site is derived from
- * the request path (legacy /control/ is 308-redirected to /controlb49/ by
- * .htaccess). The control items (slider range, SoC stop target, action
+ * ONE codebase serves every site: the URLs /control<site>/ are git-tracked
+ * symlinks to this directory in the site repository, and the site is derived
+ * from the request path (includes/ems_web.php). The control items (slider range, SoC stop target, action
  * buttons) are defined per device in the SAME YAML the matching Pi
  * collector reads — EMS/config/devices.<site>.yaml `control:` blocks —
  * parsed here by a small YAML-subset parser (no PHP extension needed on

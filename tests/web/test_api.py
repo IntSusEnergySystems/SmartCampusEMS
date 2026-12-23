@@ -276,6 +276,23 @@ class PhpApiContractTests(unittest.TestCase):
                 self.assertNotIn("Cannot redeclare", body)
                 assert_works(self, path, json.loads(body))
 
+    def test_layouts(self) -> None:
+        """What the pages show, from web.<site>.yaml; the browser part: test_web_pages.py."""
+        for site in ("b49", "b52"):
+            for base in (BASE_TEST, BASE_NOHOOKS, BASE_PROD):
+                with self.subTest(site=site, base=base):
+                    status, body = http_get(f"{base}/control{site}/overview-api.php?action=layout")
+                    data = json.loads(body)
+                    self.assertEqual((status, data["ok"], data["site"]), (200, True, site))
+                    self.assertTrue(all(n["power"] for n in data["overview"]["nodes"]))
+        for query, sites in (("", ["b52", "b49"]), ("&site=b49", ["b49"])):
+            _, body = http_get(f"{BASE_TEST}/api/monitoring.php?action=layout{query}")
+            data = json.loads(body)
+            self.assertEqual([s["site"] for s in data["sites"]], sites)
+            self.assertTrue(all(p["site"] == s["site"] for s in data["sites"] for p in s["pages"]))
+        _, body = http_get(f"{BASE_TEST}/api/monitoring.php?action=layout&site=nowhere")
+        self.assertEqual(json.loads(body), {"available": False, "reason": "invalid_site"})
+
     def test_t_web_5_production_layout(self) -> None:
         """8083: the smartcampus layout after the split (make_docroots.sh): the
         core in EMS/core, the symlinks, the example adapter found by its

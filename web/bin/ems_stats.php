@@ -24,11 +24,11 @@ require_once dirname(__DIR__) . '/includes/ems_stats.php';
 
 $opts = getopt('', ['all', 'day:', 'print', 'summary::', 'device:', 'help']);
 if (isset($opts['help'])) {
-    echo "Usage : php bin/ems_stats.php [--all] [--day=AAAA-MM-JJ --print] [--summary[=30]] [--device=sigen_b52_stack]\n";
+    echo "Usage : php bin/ems_stats.php [--all] [--day=AAAA-MM-JJ --print] [--summary[=30]] [--device=<batterie>]\n";
     exit(0);
 }
 $pdo = sc_db();
-$dkey = (string)($opts['device'] ?? array_key_first(EMS_STATS_BATTERIES));
+$dkey = (string)($opts['device'] ?? array_key_first(ems_stats_batteries()));
 
 if (isset($opts['day'])) {
     $stats = ems_stats_compute_day($pdo, $dkey, (string)$opts['day']);

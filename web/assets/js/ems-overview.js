@@ -1,22 +1,22 @@
 /* ============================================================
    Smart Campus V2G — live overview pages
-   (/controlb49/overview.html, /controlb52/overview.html — docs/ems_overview.md)
+   (/control<site>/overview.html — docs/ems_overview.md)
    ------------------------------------------------------------
-   One script, two sites: everything site-specific (the nodes of the
-   diagram, how raw telemetry becomes flows, which controls the side
-   panel offers, what the plot shows) lives in SITES below; the rest
-   is shared machinery.
+   One script for every site: the nodes of the diagram, how readings
+   become flows, which controls it offers and what the plot shows come
+   from the site's web configuration (docs/web_config.md).
 
    DATA (all same-origin, behind the control pages' Basic Auth)
+     overview-api.php?action=layout once: the page of this site
      overview-api.php?action=state  every 15 s, every 2–3 s in burst mode:
                                 latest values (+ the EMS `_live` block
                                 in burst), pilot + applied setpoints,
-                                price, B52 chargers seen by OCPP
+                                price, chargers seen by OCPP
      overview-api.php?action=day    once, then every 10 min: today's
                                 2-min series + day-ahead prices
      api.php?action=devices     once: slider bounds, modes, SoC window
                                 of each control — the device YAML, the
-                                SAME spec /controlb49/ uses
+                                SAME spec the control page uses
      api.php?action=set|clear|pilot   the control bar and the
                                 Automatique/Manuel switch — the SAME
                                 write path and validation as the
@@ -47,7 +47,7 @@
      sites, so the two screens line up); the DB series (2-min
      buckets) is refined client-side by the live samples of the
      current bucket. In « Mode rapide »: the last 10 minutes, one
-     marked point per EMS sample (every 5 s on B49, 10 s on B52) —
+     marked point per EMS sample (`fast: interval_s`) —
      the stored ~60-s rows (?action=recent) as a start, then the live
      samples from the SHARED history the server keeps in a temp file
      (state&since=T returns the ones a window does not have yet), so
@@ -187,30 +187,154 @@ const ICON = {
 const BOLT = "M13.5 2 5 13.5h6.2L10 22l9-12.2h-6.4z";
 
 /* ============================================================
-   Site definitions
+   Formulas: how a node's power follows from the readings
+   ------------------------------------------------------------
+   Written in web.<site>.yaml (docs/web_config.md):
+     meter/p            a reading: device/channel
+     house              another node of the drawing
+     ocpp.ac.power_w    a figure of the server's answer
+     + - * ( ) 12.5     usual meaning; max(), min()
+     a ?? b             b when a is missing
+     sum(a, b, …)       ignores what is missing
+   Anything else that is missing makes the result missing: a figure is
+   shown whole or not at all.
    ============================================================ */
 
-/** House residual of B49: what the inverter feeds, the car and the grid. */
-function modelB49(v) {
-  const ac = val(v, "sma_b49", "ac_power");
-  const bat = val(v, "sma_b49", "battery_power");
-  const dc = val(v, "sma_b49", "dc_power");
-  const house = val(v, "signals_b49", "house_demand_w");
-  const plugged = val(v, "ambibox_b49", "ev_connected") === 1;
-  const ambAc = val(v, "ambibox_b49", "ac_power");
-  // PV in AC terms = inverter output + battery charge: the balance then closes
-  // exactly (the inverter's own losses stay on the PV side).
-  const pv = ac !== null && bat !== null ? Math.max(0, ac + bat) : (dc !== null ? Math.max(0, dc) : null);
-  const car = ambAc === null ? 0 : -ambAc;                 // + charge / − V2G
-  const grid = house !== null && ac !== null ? house + car - ac : null;   // + import
-  return { pv, bat, house, car, grid, ac, plugged,
-           soc: val(v, "sma_b49", "battery_soc"),
-           carSoc: val(v, "ambibox_b49", "vehicle_soc") };
+const TOKEN = /\s*(?:(\?\?|[-+*(),])|(\d+(?:\.\d+)?)|([A-Za-z_]\w*\/\w+)|([A-Za-z_]\w*(?:\.\w+)+)|([A-Za-z_]\w*))/y;
+
+const whole = (f) => (...a) => (a.some((x) => x === null) ? null : f(...a));
+const FUNCTIONS = {
+  max: whole(Math.max),
+  min: whole(Math.min),
+  sum: (...a) => { const got = a.filter((x) => x !== null); return got.length ? got.reduce((x, y) => x + y, 0) : null; },
+};
+
+/** Text → function of {values, data, node(id)} giving a number or null. */
+function formula(text, nodeIds) {
+  text = String(text);
+  const tokens = [];
+  TOKEN.lastIndex = 0;
+  while (text.slice(TOKEN.lastIndex).trim()) {
+    const at = TOKEN.lastIndex;
+    const m = TOKEN.exec(text);
+    if (!m) throw new Error(`formule « ${text} » : « ${text.slice(at).trim()} » incompris`);
+    tokens.push(m);
+  }
+  let i = 0;
+  const is = (s) => tokens[i] !== undefined && tokens[i][1] === s;
+  const need = (s) => { if (!is(s)) throw new Error(`formule « ${text} » : « ${s} » attendu`); i += 1; };
+
+  const fallback = () => {
+    const parts = [sum()];
+    while (is("??")) { i += 1; parts.push(sum()); }
+    return (e) => { let v = null; for (const p of parts) { v = p(e); if (v !== null) break; } return v; };
+  };
+  const chain = (next, ops) => () => {
+    let left = next();
+    for (;;) {
+      const op = Object.keys(ops).find(is);
+      if (!op) return left;
+      i += 1;
+      const a = left, b = next(), f = whole(ops[op]);
+      left = (e) => f(a(e), b(e));
+    }
+  };
+  const unary = () => {
+    if (!is("-")) return primary();
+    i += 1;
+    const a = unary();
+    return (e) => { const v = a(e); return v === null ? null : -v; };
+  };
+  const product = chain(unary, { "*": (a, b) => a * b });
+  const sum = chain(product, { "+": (a, b) => a + b, "-": (a, b) => a - b });
+  const primary = () => {
+    if (is("(")) { i += 1; const a = fallback(); need(")"); return a; }
+    const t = tokens[i];
+    if (t === undefined || t[1]) throw new Error(`formule « ${text} » : une valeur manque`);
+    i += 1;
+    if (t[2]) return () => Number(t[2]);
+    if (t[3]) { const [dev, ch] = t[3].split("/"); return (e) => val(e.values, dev, ch); }
+    if (t[4]) return (e) => { const v = at(e.data, t[4]); return v === null ? null : Number(v); };
+    if (is("(") && FUNCTIONS[t[5]]) {
+      const args = [];
+      do { i += 1; args.push(fallback()); } while (is(","));
+      need(")");
+      return (e) => FUNCTIONS[t[5]](...args.map((a) => a(e)));
+    }
+    if (!nodeIds.includes(t[5])) throw new Error(`formule « ${text} » : « ${t[5]} » n'est ni un nœud ni « appareil/canal »`);
+    return (e) => e.node(t[5]);
+  };
+  const f = fallback();
+  if (i < tokens.length) throw new Error(`formule « ${text} » : « ${tokens[i][0].trim()} » en trop`);
+  return f;
 }
 
+/** "ocpp.ac" in the server's answer, or null. */
+const at = (data, path) => path.split(".").reduce((o, k) => (o === null || o === undefined ? null : o[k] ?? null), data);
+
+/* ============================================================
+   What the script knows of any site: scenes, kinds of node
+   ============================================================ */
+
+/** Per scene: where each place is (centre and size), its link to the hub, and
+    where the control of its node goes (scene coordinates; controls: root). */
+const HUB = { x: 500, y: 300 };
+const SCENES = {
+  house: {
+    "top": { x: 500, y: 68, w: 236, h: 100, d: "M500,118 L500,281" },
+    "left": { x: 116, y: 300, w: 212, h: 150, d: "M222,300 L480,300" },
+    "right": { x: 884, y: 300, w: 212, h: 128, d: "M778,300 L520,300", control: [1128, 384, 480, 130] },
+    "bottom-left": { x: 362, y: 466, w: 206, h: 128, d: "M362,407 C362,352 455,336 486,314", control: [110, 410, 480, 130] },
+    "bottom-right": { x: 638, y: 466, w: 206, h: 128, d: "M638,407 C638,352 545,336 514,314" },
+  },
+  building: {
+    "top": { x: 500, y: 68, w: 236, h: 100, d: "M500,118 L500,281" },
+    "left": { x: 116, y: 300, w: 212, h: 150, d: "M222,300 L480,300" },
+    // the parking feeder: two parallel lanes leaving the hub to the right
+    "right-top": { x: 876, y: 178, w: 236, h: 150, d: "M758,178 C726,178 740,293 690,293 L519,293", control: [1362, 134, 320, 110] },
+    "right-bottom": { x: 876, y: 424, w: 236, h: 150, d: "M758,424 C726,424 740,307 690,307 L519,307", control: [1362, 380, 320, 110] },
+    "bottom-left": { x: 360, y: 466, w: 206, h: 128, d: "M360,407 C360,352 455,336 486,314", control: [110, 410, 480, 130] },
+    "bottom-right": { x: 600, y: 466, w: 206, h: 128, d: "M600,407 C600,356 540,338 512,316" },
+  },
+};
+
+const NO_READING = "pas de mesure";
+const signText = (p, idle, pos, neg, zero) => (p === null ? NO_READING : Math.abs(p) < idle ? zero : p > 0 ? pos : neg);
+
+/** Kinds of node. `supplies`: a positive power flows to the hub (grid import,
+    PV); for the others it flows from the hub (consumption, charge). `text`
+    gets the node, its state {p, soc, kwh, plugged} and the server's answer. */
+const KINDS = {
+  pv: { color: "pv", icon: "sun", supplies: true,
+        text: (n, s) => ({ p: s.p, cap: s.p === null ? NO_READING : s.p < n.idle ? "pas de soleil" : "production" }) },
+  grid: { color: "grid", icon: "pylon", supplies: true, extra: "price",
+          text: (n, s, data) => ({ p: s.p, cap: signText(s.p, n.idle, "soutirage", "injection", "≈ équilibre"),
+                                   strong: true, price: data.price }) },
+  battery: { color: "battery", icon: "battery", extra: "soc",
+             text: (n, s) => ({ p: s.p, cap: signText(s.p, n.idle, "en charge", "en décharge", "au repos"),
+                                soc: s.soc, kwh: s.kwh }) },
+  house: { color: "house", icon: "home", text: (n, s) => ({ p: s.p, cap: "consommation" }) },
+  car: { color: "car", icon: "car", extra: "carsoc",
+         text: (n, s) => ({ p: s.plugged ? s.p : 0,
+                            cap: !s.plugged ? "non branchée"
+                              : signText(s.p, n.idle, "en charge", "restitue (V2G)", "branchée — en pause"),
+                            soc: s.plugged ? s.soc : null }) },
+  chargers: { color: "ac", icon: "charger", extra: "slots",
+              text(n, s, data) {
+                if (!n.fleet) return { p: s.p, cap: signText(s.p, n.idle, "en charge", "restituent (V2G)", "au repos") };
+                const f = at(data, n.fleet);
+                if (!f) return { p: s.p, cap: "état OCPP indisponible", slots: null };
+                const c = f.connected;
+                return { p: s.p, slots: f.boxes,
+                         cap: c === 0 ? "aucune voiture" : `${c} voiture${c > 1 ? "s" : ""} · ${f.charging} en charge` };
+              } },
+};
+
 /**
- * Why the car cannot follow a consigne right now, from the Ambibox telemetry
- * (docs/V2G_charging.md), or null. A session the car sets up as *direct
+ * Why a charger cannot follow a consigne right now, from its telemetry, or
+ * null. By charger type: `health:` of a control.
+ *
+ * ambibox (docs/V2G_charging.md): a session the car sets up as *direct
  * charge* — in ChargeLoop with no ISO 15118 limits (ev_max_* and
  * max_discharge_w all 0) — charges at the car's own rate whatever the
  * setpoint: the borne stores it and ignores it, a wake does not change that
@@ -218,173 +342,87 @@ function modelB49(v) {
  * mode is not « bidirectionnel » — set it in the car, then replug
  * (2026-11-26: the fix that worked).
  */
-function ambiboxHealth(v) {
-  const n = (ch) => val(v, "ambibox_b49", ch);
-  if (n("replug_required") === 1) return "borne en erreur : débrancher puis rebrancher la voiture";
-  if (n("ev_connected") === 1 && n("session_state") === 5 && n("ev_max_charge_w") === 0 &&
-      n("ev_max_discharge_w") === 0 && n("max_discharge_w") === 0) {
-    return "session non bidirectionnelle : la borne ignore toute consigne — " +
-           "mettre la voiture en charge bidirectionnelle, puis la rebrancher";
-  }
-  return null;
-}
-
-function modelB52(v, ocpp) {
-  const grid = val(v, "eniris_b52", "grid");
-  const pv = val(v, "eniris_b52", "pv");
-  const bat = val(v, "sigen_b52_stack", "ess_power") ?? val(v, "eniris_b52", "battery");
-  const dc = val(v, "eniris_b52", "charger_dc");
-  const ac = ocpp && ocpp.ac && ocpp.ac.power_w !== null && ocpp.ac.power_w !== undefined
-    ? Number(ocpp.ac.power_w) : val(v, "eniris_b52", "charger_ac");
-  const building = grid !== null && pv !== null && bat !== null && dc !== null
-    ? Math.max(0, grid + pv - bat - dc - (ac || 0)) : null;
-  return { grid, pv, bat, dc, ac, building,
-           soc: val(v, "sigen_b52_stack", "ess_soc"),
-           cap: val(v, "sigen_b52_stack", "ess_capacity_kwh") };
-}
-
-const SITES = {
-  b49: {
-    title: "Maison B49 — autoconsommation",
-    sub: "PV et batterie (onduleur SMA), voiture bidirectionnelle · ménage simulé de 2 750 kWh/an, le reste mesuré",
-    other: { label: "B52 — bâtiment →", href: "/controlb52/overview.html" },
-    controlHref: "/controlb49/",
-    monitoringHref: "/monitoring/#b49-flow",
-    kwOnly: false,
-    pref: 6000,          // W of the thickest link
-    idle: 50,            // W below which a flow is drawn (and named) as idle
-    stale: ["sma_b49", "signals_b49"],
-    liveMs: 2000,
-    burstText: "toutes les 5 s",
-    scene: "house",
-    hub: { x: 500, y: 300, label: "tableau" },
-    nodes: [
-      { id: "pv", x: 500, y: 68, w: 236, h: 100, color: C.pv, icon: "sun", label: "Panneaux PV",
-        href: "/monitoring/#b49-sma", title: "Production PV — page monitoring de l'onduleur SMA" },
-      { id: "grid", x: 116, y: 300, w: 212, h: 150, color: C.grid, icon: "pylon", label: "Réseau",
-        href: "/monitoring/#b49-eem", extra: "price", title: "Réseau — compteur de la maison (monitoring)" },
-      { id: "car", x: 884, y: 300, w: 212, h: 128, color: C.car, icon: "car", label: "Voiture",
-        href: "/controlb49/#ambibox_b49", extra: "carsoc", title: "Borne bidirectionnelle Ambibox — page de contrôle" },
-      { id: "battery", x: 362, y: 466, w: 206, h: 128, color: C.battery, icon: "battery", label: "Batterie",
-        href: "/controlb49/#sma_b49/battery", extra: "soc", title: "Batterie SMA — page de contrôle" },
-      { id: "house", x: 638, y: 466, w: 206, h: 128, color: C.house, icon: "home", label: "Maison",
-        href: "/monitoring/#b49-signals", extra: "note", note: "ménage simulé",
-        title: "Consommation simulée du ménage (monitoring)" },
-    ],
-    links: [
-      { id: "pv", d: "M500,118 L500,281", color: C.pv },
-      { id: "grid", d: "M222,300 L480,300", color: C.grid },
-      { id: "car", d: "M778,300 L520,300", color: C.car },
-      { id: "battery", d: "M362,407 C362,352 455,336 486,314", color: C.battery },
-      { id: "house", d: "M638,407 C638,352 545,336 514,314", color: C.house },
-    ],
-    model: (v) => modelB49(v),
-    flows: (m) => ({ pv: m.pv, grid: m.grid, car: -m.car, battery: m.bat === null ? null : -m.bat,
-                     house: m.house === null ? null : -m.house }),
-    nodeText(m, data) {
-      const st = (p, pos, neg, zero, idle) => (p === null ? "pas de mesure" : Math.abs(p) < idle ? zero : p > 0 ? pos : neg);
-      const plugged = m.plugged;
-      return {
-        pv: { p: m.pv, cap: m.pv === null ? "pas de mesure" : m.pv < 25 ? "pas de soleil" : "production" },
-        grid: { p: m.grid, cap: st(m.grid, "soutirage", "injection", "≈ équilibre", 50), strong: true,
-                price: data.price },
-        battery: { p: m.bat, cap: st(m.bat, "en charge", "en décharge", "au repos", 50), soc: m.soc, kwh: 6.4 },
-        house: { p: m.house, cap: "consommation" },
-        car: { p: plugged ? m.car : 0,
-               cap: !plugged ? "non branchée" : Math.abs(m.car) < 50 ? "branchée — en pause"
-                 : m.car > 0 ? "en charge" : "restitue (V2G)",
-               soc: plugged ? m.carSoc : null },
-      };
-    },
-    controls: [
-      { key: "sma_b49/battery", device: "sma_b49", control: "battery", title: "Pilotage",
-        color: C.battery, measure: (m) => m.bat, at: [110, 410, 480, 130],
-        // the setpoint is the battery's discharge power, PV comes on top
-        // (measured 2026-11-26, docs/ems_overview.md §4)
-        auto: "Autoconsommation : la batterie stocke le surplus PV (après la voiture) " +
-              "et fournit ce que le PV ne couvre pas (maison + voiture)." },
-      { key: "ambibox_b49", device: "ambibox_b49", control: "", title: "Pilotage de la borne",
-        color: C.car, measure: (m) => (m.plugged ? m.car : 0), at: [1128, 384, 480, 130],
-        health: ambiboxHealth,
-        auto: "Le surplus PV va d'abord à la voiture (dès 1,5 kW, par pas de 500 W) ; " +
-              "pas de charge sur le réseau, pas de V2G automatique." },
-    ],
-    plot: "balance",
-    plotTitle: "Aujourd'hui — puissances de la maison",
-  },
-
-  b52: {
-    title: "Bâtiment B52 — arbitrage de prix",
-    sub: "Batterie Sigenstack de 193 kWh, 15 bornes de recharge, PV SolarEdge · mesures en direct",
-    other: { label: "← B49 — maison", href: "/controlb49/overview.html" },
-    controlHref: "/controlb52/",
-    monitoringHref: "/monitoring/#b52-flow",
-    kwOnly: true,
-    pref: 150000,
-    idle: 500,
-    stale: ["eniris_b52"],
-    liveMs: 3000,
-    burstText: "toutes les 10 s",
-    scene: "building",
-    hub: { x: 500, y: 300, label: "TGBT" },
-    nodes: [
-      { id: "pv", x: 500, y: 68, w: 236, h: 100, color: C.pv, icon: "sun", label: "PV SolarEdge",
-        href: "/monitoring/#b52-solaredge", title: "3 onduleurs SolarEdge (monitoring)" },
-      { id: "grid", x: 116, y: 300, w: 212, h: 150, color: C.grid, icon: "pylon", label: "Réseau",
-        href: "/monitoring/#b52-eem", extra: "price", title: "Compteurs TGBT (monitoring)" },
-      { id: "ac", x: 876, y: 178, w: 236, h: 150, color: C.ac, icon: "charger", label: "Bornes AC",
-        href: "/monitoring/#b52-ac-chargers", extra: "slots", slots: 10, title: "10 bornes Autel AC (monitoring)" },
-      { id: "dc", x: 876, y: 424, w: 236, h: 150, color: C.dc, icon: "charger", label: "Bornes DC",
-        href: "/monitoring/#b52-dc-chargers", extra: "slots", slots: 5, title: "5 bornes Sigen DC (monitoring)" },
-      { id: "battery", x: 360, y: 466, w: 206, h: 128, color: C.battery, icon: "battery", label: "Batterie",
-        href: "/controlb52/#sigen_b52_stack/ess", extra: "soc", title: "Sigenstack — page de contrôle" },
-      { id: "building", x: 600, y: 466, w: 206, h: 128, color: C.house, icon: "building", label: "Bâtiment",
-        href: "/monitoring/#b52-flow", extra: "note", note: "bureaux et labos", title: "Bilan du bâtiment (monitoring)" },
-    ],
-    links: [
-      { id: "pv", d: "M500,118 L500,281", color: C.pv },
-      { id: "grid", d: "M222,300 L480,300", color: C.grid },
-      // the parking feeder: two parallel lanes leaving the TGBT to the right
-      { id: "ac", d: "M758,178 C726,178 740,293 690,293 L519,293", color: C.ac },
-      { id: "dc", d: "M758,424 C726,424 740,307 690,307 L519,307", color: C.dc },
-      { id: "battery", d: "M360,407 C360,352 455,336 486,314", color: C.battery },
-      { id: "building", d: "M600,407 C600,356 540,338 512,316", color: C.house },
-    ],
-    model: (v, data) => modelB52(v, data && data.ocpp),
-    flows: (m) => ({ pv: m.pv, grid: m.grid, ac: m.ac === null ? null : -m.ac, dc: m.dc === null ? null : -m.dc,
-                     battery: m.bat === null ? null : -m.bat, building: m.building === null ? null : -m.building }),
-    nodeText(m, data) {
-      const st = (p, pos, neg, zero, idle) => (p === null ? "pas de mesure" : Math.abs(p) < idle ? zero : p > 0 ? pos : neg);
-      const o = data.ocpp || {};
-      const cars = (f) => {
-        if (!f) return "état OCPP indisponible";
-        const n = f.connected;
-        return n === 0 ? "aucune voiture" : `${n} voiture${n > 1 ? "s" : ""} · ${f.charging} en charge`;
-      };
-      return {
-        pv: { p: m.pv, cap: m.pv === null ? "pas de mesure" : m.pv < 500 ? "pas de soleil" : "production" },
-        grid: { p: m.grid, cap: st(m.grid, "soutirage", "injection", "≈ équilibre", 500), strong: true, price: data.price },
-        battery: { p: m.bat, cap: st(m.bat, "en charge", "en décharge", "au repos", 1000), soc: m.soc, kwh: m.cap || 193 },
-        building: { p: m.building, cap: "consommation" },
-        ac: { p: m.ac, cap: cars(o.ac), slots: o.ac ? o.ac.boxes : null },
-        dc: { p: m.dc, cap: cars(o.dc), slots: o.dc ? o.dc.boxes : null },
-      };
-    },
-    controls: [
-      { key: "ac", locked: true, title: "Pilotage", color: C.ac, max: 220000,
-        measure: (m) => m.ac, at: [1362, 134, 320, 110],
-        lockedNote: "10 × 22 kW · plafond : Eniris / serveur OCPP" },
-      { key: "dc", locked: true, title: "Pilotage", color: C.dc, max: 125000,
-        measure: (m) => m.dc, at: [1362, 380, 320, 110],
-        lockedNote: "5 × 25 kW · plafond : Eniris / serveur OCPP" },
-      { key: "sigen_b52_stack/ess", device: "sigen_b52_stack", control: "ess", title: "Pilotage",
-        color: C.battery, measure: (m) => m.bat, at: [110, 410, 480, 130],
-        auto: "Arbitrage : charge ≤ 40 kW aux heures creuses, décharge ≤ 15 kW aux heures de pointe (SoC 40–60 %)." },
-    ],
-    plot: "price",
-    plotTitle: "Aujourd'hui — prix d'achat et batterie",
+const HEALTH = {
+  ambibox(v, dev) {
+    const n = (ch) => val(v, dev, ch);
+    if (n("replug_required") === 1) return "borne en erreur : débrancher puis rebrancher la voiture";
+    if (n("ev_connected") === 1 && n("session_state") === 5 && n("ev_max_charge_w") === 0 &&
+        n("ev_max_discharge_w") === 0 && n("max_discharge_w") === 0) {
+      return "session non bidirectionnelle : la borne ignore toute consigne — " +
+             "mettre la voiture en charge bidirectionnelle, puis la rebrancher";
+    }
+    return null;
   },
 };
+
+/** The page of one site, from the `overview:` part of web.<site>.yaml. A
+    mistake in the file throws a message that names it. */
+function buildSite(o) {
+  const pick = (table, key, what) => {
+    if (!Object.hasOwn(table, key)) throw new Error(`${what} « ${key} » inconnu (${Object.keys(table).join(", ")})`);
+    return table[key];
+  };
+  const places = pick(SCENES, o.scene, "scene");
+  const ids = o.nodes.map((n) => n.id);
+  const idle = o.idle_w ?? 50;
+  const nodes = o.nodes.map((n) => {
+    const kind = pick(KINDS, n.kind, "kind");
+    const place = pick(places, n.at, "at");
+    if (n.power === undefined) throw new Error(`${n.id} : ni power:, ni appareil avec ce rôle`);
+    const read = (text) => (text === undefined ? () => null : formula(text, ids));
+    return { ...n, ...place, kind: n.kind, text: kind.text, supplies: !!kind.supplies,
+             color: C[n.color || kind.color], icon: n.icon || kind.icon, idle: n.idle_w ?? idle,
+             extra: kind.extra === "slots" && !n.slots ? undefined : kind.extra || (n.note ? "note" : undefined),
+             read: { p: read(n.power), soc: read(n.soc), kwh: read(n.capacity), plugged: read(n.plugged) } };
+  });
+  const byId = Object.fromEntries(nodes.map((n) => [n.id, n]));
+
+  /** Readings → node id → {p, soc, kwh, plugged}. */
+  const model = (values, data) => {
+    const power = {};
+    const env = { values, data: data || {}, node(id) {
+      if (power[id] === "…") throw new Error(`power: de « ${id} » dépend de lui-même`);
+      if (power[id] === undefined) { power[id] = "…"; power[id] = byId[id].read.p(env); }
+      return power[id];
+    } };
+    return Object.fromEntries(nodes.map((n) => [n.id, {
+      p: env.node(n.id), soc: n.read.soc(env), kwh: n.read.kwh(env) || n.capacity_kwh || null,
+      plugged: n.plugged === undefined ? true : n.read.plugged(env) === 1 }]));
+  };
+  model({}, {});                                    // circular formulas show at once
+
+  return {
+    title: o.title, sub: o.sub || "", project: o.project || "", nav: o.links || [], logos: o.logos || [],
+    kwOnly: !!o.kw_only, pref: o.full_scale_w ?? 10000, idle, stale: o.stale || [],
+    liveMs: o.fast?.refresh_ms ?? 3000, fastS: o.fast?.interval_s ?? 10,
+    scene: o.scene, hub: { ...HUB, label: o.hub || "" }, nodes, model,
+    links: nodes.map((n) => ({ id: n.id, d: n.d, color: n.color })),
+    /** Signed towards the hub. */
+    flows: (m) => Object.fromEntries(nodes.map((n) => {
+      const p = m[n.id].p;
+      return [n.id, n.supplies || p === null ? p : -p];
+    })),
+    nodeText: (m, data) => Object.fromEntries(nodes.map((n) => [n.id, n.text(n, m[n.id], data)])),
+    controls: (o.controls || []).map((c) => {
+      const n = pick(byId, c.node, "node");
+      if (!n.control) throw new Error(`pas de place pour un contrôle à côté de « ${c.node} » (${n.at})`);
+      return { ...c, control: c.control || "", key: c.locked ? n.id : c.control ? `${c.device}/${c.control}` : c.device,
+               color: n.color, at: n.control, fleet: n.fleet, measure: (m) => n.text(n, m[n.id], {}).p,
+               health: c.health ? (v) => pick(HEALTH, c.health, "health")(v, c.device) : null };
+    }),
+    plot: o.plot?.type || "balance", plotTitle: o.plot?.title || "Aujourd'hui",
+    /** The powers of the plots, all nodes of a kind together; null = missing. */
+    totals(values) {
+      const m = model(values, {});
+      const of = (...kinds) => {
+        const all = nodes.filter((n) => kinds.includes(n.kind)).map((n) => m[n.id].p);
+        return all.length ? whole((...p) => p.reduce((a, b) => a + b, 0))(...all) : 0;
+      };
+      return { pv: of("pv"), bat: of("battery"), house: of("house"), grid: of("grid"), car: of("car", "chargers") };
+    },
+    has: (...kinds) => nodes.some((n) => kinds.includes(n.kind)),
+  };
+}
 
 /* ============================================================
    State
@@ -715,7 +753,7 @@ function buildControls() {
     const card = onDrawing(c.at, "dc" + (c.locked ? " dc--locked" : ""));
     const spec = c.locked ? null : controlSpec(c);
     const p = c.locked
-      ? { min: 0, max: c.max, step: 1000, unit: "W" }
+      ? { min: 0, max: c.max_w, step: 1000, unit: "W" }
       : (spec && spec.power) || { min: -1, max: 1, step: 1, unit: "W" };
     const soc = !c.locked && spec && spec.soc ? spec.soc : null;
     const ui = { c, spec, p, soc, card, value: 0, touchedAt: 0, socMin: soc ? soc.min : null,
@@ -733,7 +771,7 @@ function buildControls() {
       `<div class="dc__state"></div>`;
     if (c.locked) {
       card.querySelectorAll(".dc__pilot button").forEach((b) => {
-        b.title = "Non modifiable : la puissance des bornes est gérée par Eniris / le serveur OCPP.";
+        b.title = c.locked;
       });
     } else {
       card.querySelectorAll(".dc__pilot button").forEach((b) => {
@@ -908,8 +946,8 @@ function updateCard(ui) {
   // one state line under the bar
   const stateEl = ui.card.querySelector(".dc__state");
   if (ui.c.locked) {
-    const f = st.data && st.data.ocpp ? st.data.ocpp[ui.c.key] : null;
-    setHtml(stateEl, esc(ui.c.lockedNote) + (f ? "" : " · état OCPP indisponible"));
+    const seen = !ui.c.fleet || (st.data && at(st.data, ui.c.fleet));
+    setHtml(stateEl, esc(ui.c.note) + (seen ? "" : " · état OCPP indisponible"));
     return;
   }
   const a = ctl && ctl.applied;
@@ -917,9 +955,7 @@ function updateCard(ui) {
   let s = "";
   if (a && a.value !== null) {
     const who = a.source === "script" ? "stratégie" : "manuelle";
-    const words = Object.assign({ discharge: "décharge", charge: "charge" },
-      a.source === "script" ? ui.c.scriptVerb || {} : {});
-    const verb = words[a.mode] || a.mode;
+    const verb = { discharge: "décharge", charge: "charge" }[a.mode] || a.mode;
     s = `consigne ${who} : <b>${esc(verb)} ${esc(fmtPs(a.value, st.def.kwOnly))}</b>`;
   } else {
     s = auto ? "en attente de la stratégie" : "aucune consigne";
@@ -1050,7 +1086,7 @@ function renderBurst() {
   b.classList.toggle("is-pending", pending);
   b.classList.toggle("is-failed", failed);
   $("ov").classList.toggle("ov--live", !!live);
-  setText(sub, live ? `${st.def.burstText} · jusqu'à ${clock(live.until)}`
+  setText(sub, live ? `toutes les ${st.def.fastS} s · jusqu'à ${clock(live.until)}`
     : pending ? "activation…"
     : failed ? "refusée par l'EMS (temps réel coupé ?)"
     : "rafraîchi chaque minute");
@@ -1213,7 +1249,7 @@ function buildChart(mode) {
       Object.assign({ label: "Consommation de la maison", key: "house", stack: "line", order: -1, data: [] },
         SC_CHART.line({ color: C.ink, strong: true, unit: "kW" }),
         fast ? { pointRadius: 2.6, pointBackgroundColor: C.ink, cubicInterpolationMode: "default", tension: 0 } : {}),
-    ];
+    ].filter((x) => !((/^bat/.test(x.key) && !st.def.has("battery")) || (/^car/.test(x.key) && !st.def.has("car", "chargers"))));
     opts = SC_CHART.options({ yLabel: "kW", legend: { swatch: "box" }, stackedY: true,
       tooltip: { digits: 2, titleFor: (i) => tipTime(i) } });
   } else {
@@ -1242,7 +1278,7 @@ function buildChart(mode) {
   if (st.chart) st.chart.destroy();
   st.chart = new Chart(ctx, { type: "line", data: { datasets }, options: opts, plugins: [nowLine, SC_CHART.zeroLine] });
   setText($("ov-plot-title"), fast
-    ? `En direct — 10 dernières minutes, un point toutes les ${st.def.burstText.replace("toutes les ", "")}`
+    ? `En direct — 10 dernières minutes, un point toutes les ${st.def.fastS} s`
     : st.def.plotTitle);
 }
 
@@ -1253,20 +1289,20 @@ function tipTime(i) {
   return x === undefined ? "" : clock(tipT0 + x, st.plotMode === "fast");
 }
 
-/** B49 balance bands from rows of raw values ({x, values}) — the same model
-    as the diagram, for 2-min buckets and for 5-s samples alike. */
-function b49Columns(rows) {
+/** Balance bands from rows of raw values ({x, values}) — the same formulas as
+    the diagram, for 2-min buckets and for live samples alike. */
+function balanceColumns(rows) {
   const cols = { pv: [], batD: [], carD: [], imp: [], batC: [], carC: [], exp: [], house: [] };
   for (const r of rows) {
-    const x = modelB49(r.values);
-    const has = x.ac !== null && x.bat !== null;
+    const x = st.def.totals(r.values);
+    const has = x.pv !== null && x.bat !== null;
     const push = (k, w) => cols[k].push({ x: r.x, y: has ? kw(w) : null });
     push("pv", x.pv);
     push("batD", Math.max(0, -(x.bat || 0)));
-    push("carD", Math.max(0, -x.car));
+    push("carD", Math.max(0, -(x.car || 0)));
     push("imp", x.grid === null ? null : Math.max(0, x.grid));
     push("batC", -Math.max(0, x.bat || 0));
-    push("carC", -Math.max(0, x.car));
+    push("carC", -Math.max(0, x.car || 0));
     push("exp", x.grid === null ? null : -Math.max(0, -x.grid));
     cols.house.push({ x: r.x, y: kw(x.house) });
   }
@@ -1277,14 +1313,14 @@ function b49Columns(rows) {
     SCR = (PV − export) / PV, SSR = (house + car − import) / (house + car).
     Each row weighs the time to the next one (gaps over 5 min count as one
     step); `label` names the window the figures belong to. */
-function b49Rates(rows, step, label) {
+function balanceRates(rows, step, label) {
   const e = { pv: 0, load: 0, imp: 0, exp: 0 };
   for (let i = 0; i < rows.length; i++) {
     const gap = i + 1 < rows.length ? rows[i + 1].x - rows[i].x : step;
     const h = (gap > 0 && gap <= 300 ? gap : step) / 3600;
-    const x = modelB49(rows[i].values);
-    if (x.ac === null || x.bat === null || x.house === null) continue;
-    e.pv += (x.pv || 0) * h;
+    const x = st.def.totals(rows[i].values);
+    if (Object.values(x).some((p) => p === null)) continue;
+    e.pv += x.pv * h;
     e.load += (x.house + Math.max(0, x.car)) * h;
     e.imp += Math.max(0, x.grid) * h;
     e.exp += Math.max(0, -x.grid) * h;
@@ -1296,7 +1332,7 @@ function b49Rates(rows, step, label) {
     `<span class="ov-plot__win">sur la fenêtre affichée (${esc(label)})</span>`;
 }
 
-/** Buy-price step line of the day (c€/kWh), for the B52 plot. */
+/** Buy-price step line of the day (c€/kWh), for the price plot. */
 function pricePoints(d) {
   const t = d.tariff || { vat: 0.21, tau_vol: 91.07, lambda: 0 };
   const buy = (p) => (1 + t.lambda) * (1 + t.vat) * (p + t.tau_vol) / 10;
@@ -1321,12 +1357,12 @@ function updateFast() {
   tipXs = rows.map((r) => r.x);
   const by = Object.fromEntries(st.chart.data.datasets.map((x) => [x.key, x]));
   if (st.def.plot === "balance") {
-    const cols = b49Columns(rows);
+    const cols = balanceColumns(rows);
     for (const k of Object.keys(cols)) if (by[k]) by[k].data = cols[k];
     const shown = rows.filter((r) => r.x >= from - d.t0);
-    setHtml($("ov-plot-sub"), b49Rates(shown, 5, "10 dernières minutes"));
+    setHtml($("ov-plot-sub"), balanceRates(shown, 5, "10 dernières minutes"));
   } else {
-    by.bat.data = rows.map((r) => ({ x: r.x, y: kw(val(r.values, "sigen_b52_stack", "ess_power")) }));
+    by.bat.data = rows.map((r) => ({ x: r.x, y: kw(st.def.totals(r.values).bat) }));
     // a 10-min window may hold no 15-min slot start: give the step line its
     // value at both edges, or it would neither scale nor draw
     const { pts } = pricePoints(d);
@@ -1376,22 +1412,21 @@ function updateChart() {
   const ds = st.chart.data.datasets;
   const by = Object.fromEntries(ds.map((x) => [x.key, x]));
   const figs = $("ov-plot-sub");
-  if (st.def.plot === "balance") {
-    const S = m.series;
-    const rows = [];
-    for (let i = 0; i < m.count; i++) {
-      rows.push({ x: xs[i], values: {
-        sma_b49: { ac_power: S["sma_b49/ac_power"][i], battery_power: S["sma_b49/battery_power"][i] },
-        ambibox_b49: { ac_power: S["ambibox_b49/ac_power"][i], ev_connected: 1 },
-        signals_b49: { house_demand_w: S["signals_b49/house_demand_w"][i] },
-      } });
+  const rows = xs.map((x, i) => {
+    const values = {};
+    for (const [key, a] of Object.entries(m.series)) {
+      const [dev, ch] = key.split("/");
+      (values[dev] || (values[dev] = {}))[ch] = a[i];
     }
-    const cols = b49Columns(rows);
+    return { x, values };
+  });
+  if (st.def.plot === "balance") {
+    const cols = balanceColumns(rows);
     for (const k of Object.keys(cols)) if (by[k]) by[k].data = cols[k];
-    setHtml(figs, b49Rates(rows, m.step, "depuis minuit"));
+    setHtml(figs, balanceRates(rows, m.step, "depuis minuit"));
   } else {
-    const B = m.series["sigen_b52_stack/ess_power"] || [];
-    by.bat.data = B.slice(0, m.count).map((w, i) => ({ x: xs[i], y: kw(w) }));
+    const powers = rows.map((r) => st.def.totals(r.values).bat);
+    by.bat.data = powers.map((w, i) => ({ x: xs[i], y: kw(w) }));
     const { pts, buy, prices } = pricePoints(st.day);
     by.price.data = pts;
     // the day so far: energy in and out of the battery, at what average price
@@ -1402,7 +1437,7 @@ function updateChart() {
       for (const [ts, v] of prices) { if (ts <= m.t0 + sec) p = v; else break; }
       return p === null ? null : buy(p);
     };
-    B.slice(0, m.count).forEach((w, i) => {
+    powers.forEach((w, i) => {
       if (w === null) return;
       const pr = priceAt(i * m.step + half);
       const k = Math.abs(w) / 1000 * h;
@@ -1508,20 +1543,34 @@ function tickClock() {
    Boot
    ============================================================ */
 
+/** The page of this site. A kiosk screen may start before its network: wait. */
+async function loadLayout() {
+  for (;;) {
+    try {
+      const r = await getJson(`${OV.api}?action=layout`);
+      st.site = r.site;
+      st.def = buildSite(r.overview);
+      return;
+    } catch (err) {
+      $("ov-sub").textContent = `Configuration de la page indisponible (${err.message}).`;
+      await new Promise((again) => setTimeout(again, OV.pollMs));
+    }
+  }
+}
+
+const newTab = (l) => (l.new_tab ? ' target="_blank" rel="noopener"' : "");
+
 document.addEventListener("DOMContentLoaded", async () => {
-  const path = location.pathname;
-  st.site = /\/controlb52\//.test(path) ? "b52" : "b49";
-  st.def = SITES[st.site];
+  await loadLayout();
   const def = st.def;
   $("ov").dataset.site = st.site;
-  document.title = `${def.title} — vue d’ensemble Smart Campus V2G`;
+  document.title = `${def.title} — vue d’ensemble ${def.project}`.trim();
   $("ov-title").textContent = def.title;
   $("ov-sub").textContent = def.sub;
   $("ov-plot-title").textContent = def.plotTitle;
-  $("ov-nav").innerHTML =
-    `<a href="${def.other.href}">${esc(def.other.label)}</a>` +
-    `<a href="${def.controlHref}" target="_blank" rel="noopener">Contrôle détaillé ↗</a>` +
-    `<a href="${def.monitoringHref}" target="_blank" rel="noopener">Monitoring ↗</a>`;
+  $("ov-nav").innerHTML = def.nav.map((l) => `<a href="${esc(l.href)}"${newTab(l)}>${esc(l.label)}</a>`).join("");
+  document.querySelector(".ov-funders").innerHTML = def.logos.map((l) =>
+    `<img${l.class ? ` class="${esc(l.class)}"` : ""} src="${esc(l.src)}" alt="${esc(l.alt)}" />`).join("");
 
   buildScene();
   dots.canvas = $("ov-dots");

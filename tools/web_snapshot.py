@@ -20,7 +20,8 @@ state (no POST, no `burst`, no script `command`).
     # fields do not drift apart); bodies must be identical (JSON: after masking
     # the clock fields of MASK_KEYS). A difference is fetched again (up to 3
     # rounds) so that a reading inserted between two requests does not count.
-    python3 tools/web_snapshot.py pair http://127.0.0.1:8098 http://127.0.0.1:8099 snap/pair
+    # Paths given after the folder are files changed on purpose: they must differ.
+    python3 tools/web_snapshot.py pair http://127.0.0.1:8098 http://127.0.0.1:8099 snap/pair [/changed/file.js …]
 
 Modes in the URL list:
     exact      the body must be byte-identical (HTML, JS, CSS, static JSON)
@@ -217,24 +218,32 @@ def first_difference(a, b, path="$") -> str:
     return f"{path}: {str(a)[:60]!r} vs {str(b)[:60]!r}"
 
 
-def pair(base_a: str, base_b: str, out: Path, rounds: int = 3) -> int:
+def pair(base_a: str, base_b: str, out: Path, rounds: int = 3, rewritten: tuple[str, ...] = ()) -> int:
     auth = os.environ.get("EMS_WEB_AUTH")
     out.mkdir(parents=True, exist_ok=True)
     bad = 0
     # The auth and `denied` probes test the Apache rules, which `php -S` does
     # not have; `compare` checks them on the real server.
     urls = [(m, p) for m, p in read_urls() if m not in NO_AUTH]
+    if set(rewritten) - {p for _, p in urls}:
+        raise SystemExit(f"rewritten, but not in {URLS}: {sorted(set(rewritten) - {p for _, p in urls})}")
     with ThreadPoolExecutor(max_workers=2) as pool:
         for mode, path in urls:
-            for attempt in range(1, rounds + 1):
+            # A file does not change between two requests: no second round.
+            static = mode == "exact" and "?" not in path
+            for attempt in range(1, 2 if static else rounds + 1):
                 fa = pool.submit(fetch, base_a.rstrip("/") + path, auth)
                 fb = pool.submit(fetch, base_b.rstrip("/") + path, auth)
                 sa, ba = fa.result()
                 sb, bb = fb.result()
                 if sa == sb and canonical(ba) == canonical(bb):
                     break
-                time.sleep(1)
+                if not static:
+                    time.sleep(1)
             else:
+                if path in rewritten and sa == sb == 200:
+                    print(f"rewritten  {path}")
+                    continue
                 bad += 1
                 (out / f"{key(mode, path)}.a").write_bytes(ba)
                 (out / f"{key(mode, path)}.b").write_bytes(bb)
@@ -247,6 +256,10 @@ def pair(base_a: str, base_b: str, out: Path, rounds: int = 3) -> int:
                         why = f"body differs ({len(ba)} vs {len(bb)} bytes)"
                 print(f"DIFF {path}: {why}  (bodies: {out}/{key(mode, path)}.a/.b)")
                 continue
+            if path in rewritten:
+                bad += 1
+                print(f"DIFF {path}: listed as rewritten, but it is the same")
+                continue
             print(f"same {sa}  {path}" + (f"  (after {attempt} rounds)" if attempt > 1 else ""))
     print(f"pair: {len(urls)} URLs, {bad} differ")
     return 1 if bad else 0
@@ -257,8 +270,8 @@ def main() -> int:
         return take(sys.argv[2], Path(sys.argv[3]))
     if len(sys.argv) == 4 and sys.argv[1] == "compare":
         return compare(Path(sys.argv[2]), Path(sys.argv[3]))
-    if len(sys.argv) == 5 and sys.argv[1] == "pair":
-        return pair(sys.argv[2], sys.argv[3], Path(sys.argv[4]))
+    if len(sys.argv) >= 5 and sys.argv[1] == "pair":
+        return pair(sys.argv[2], sys.argv[3], Path(sys.argv[4]), rewritten=tuple(sys.argv[5:]))
     print(__doc__)
     return 2
 

@@ -21,16 +21,16 @@ Quick reference (the same table is reproduced in the sample script header)
 Measurements — device and channel names are exactly the ones in
 ``EMS/config/devices.<site>.yaml`` and on the monitoring pages::
 
-    ems.read("sma_b49", "battery_soc")        # → float | None
-    ems.read("eem_b49", "p_total", default=0) # → float
-    ems.age("sma_b49", "ac_power")            # → seconds since that reading
-    ems.devices                               # → ("sma_b49", "eem_b49", …)
-    ems.channels("sma_b49")                   # → ("ac_power", "battery_soc", …)
+    ems.read("inverter", "battery_soc")       # → float | None
+    ems.read("meter", "p_total", default=0)   # → float
+    ems.age("inverter", "ac_power")           # → seconds since that reading
+    ems.devices                               # → ("inverter", "meter", …)
+    ems.channels("inverter")                  # → ("ac_power", "battery_soc", …)
 
 Controls — one per controllable subsystem, named after the device dkey and the
-control id of the same YAML file (``sma_b49`` / ``battery``)::
+control id of the same YAML file (``inverter`` / ``battery``)::
 
-    bat = ems.control("sma_b49", "battery")
+    bat = ems.control("inverter", "battery")
     bat.auto            # True when the operator handed this control to the script
     bat.measured        # last measured power, slider convention (+ = charge)
     bat.soc             # last SoC of that control, in %
@@ -38,8 +38,8 @@ control id of the same YAML file (``sma_b49`` / ``battery``)::
     bat.discharge(1500)                 # W
     bat.power(-1500)                    # signed: >0 charge, <0 discharge, 0 release
     bat.release()                       # hand the control back to the base logic
-    ems.control("sma_b49", "pv").limit(60)          # curtailment, %
-    ems.control("ambibox_b49").action("wake")       # value-less action
+    ems.control("inverter", "pv").limit(60)         # curtailment, %
+    ems.control("charger").action("wake")            # value-less action
 
 Prices (day-ahead, €/MWh — see signals/dayahead.py)::
 
@@ -481,10 +481,10 @@ class StrategyContext:
         """Last value of ``device.channel``; ``default`` when absent or null.
 
         Names are exactly those of the device YAML and the monitoring pages —
-        e.g. ``ems.read("sma_b49", "battery_soc")``.
+        e.g. ``ems.read("inverter", "battery_soc")``.
 
         A name the EMS has never seen is reported once, in the journal and in
-        the web console: ``ems.read("eem_b49", "p_total")`` on a meter that
+        the web console: ``ems.read("meter", "p_total")`` on a meter that
         publishes ``p`` would otherwise just be ``None`` forever, and a
         strategy silently doing nothing is the worst failure mode there is.
         """

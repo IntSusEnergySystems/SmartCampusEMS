@@ -196,5 +196,22 @@ class DriverContract(unittest.TestCase):
         self.each_driver(check)
 
 
+class EnirisLocalAnswers(unittest.TestCase):
+    def test_a_page_that_is_not_json_is_a_missing_reading(self):
+        """The controller answers its login page in HTML when a session ends."""
+        with tempfile.NamedTemporaryFile("w", suffix=".yaml") as secret:
+            secret.write("username: u\npassword: p\n")
+            secret.flush()
+            driver = create_driver(DeviceConfig(
+                dkey="controller", type="eniris_local", enabled=True, ip="192.0.2.9",
+                eniris={"controller_ip": "192.0.2.9", "credentials_file": secret.name}))
+        answer = requests.Response()
+        answer.status_code = 200
+        answer._content = b"<html>login</html>"
+        with self.assertLogs("smartcampus_ems", "WARNING") as logs:
+            self.assertIsNone(driver._json(answer))
+        self.assertIn("controller: non-JSON", logs.output[0])
+
+
 if __name__ == "__main__":
     unittest.main()

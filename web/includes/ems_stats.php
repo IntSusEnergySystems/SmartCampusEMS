@@ -2,11 +2,12 @@
 /**
  * Smart Campus V2G — daily operation statistics of a stationary battery.
  *
- * First (and for now only) battery: the B52 Sigenstack, driven by its
- * price-arbitrage strategy since 2026-10-06 (EMS/config/strategy.b52.arbitrage.py).
+ * Which batteries: the `stats:` list of each site's web configuration
+ * (web.<site>.yaml). The figures below were established on the B52 Sigenstack,
+ * driven by its price-arbitrage strategy since 2026-10-06.
  * One row per local day in `ems_daily_stats` (migration 032), computed once
  * from the raw 60-s telemetry, then summed over any window by
- * ems_stats_summary() for the Monitoring page « B52 — Sigenstack ».
+ * ems_stats_summary() for the `battery_stats` widget of the Monitoring page.
  * Reference: docs/ems_battery_stats.md.
  *
  * WHY THE AC SIDE. The plant reports two powers: the battery's DC power
@@ -39,20 +40,25 @@
 
 declare(strict_types=1);
 
-require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/ems_web.php';
 
 const EMS_STATS_TZ = 'Europe/Brussels';
 const EMS_STATS_VERSION = 1;
-const EMS_STATS_BATTERIES = [
-    'sigen_b52_stack' => [
-        'site'  => 'b52',
-        'price' => ['signals_b52', 'dayahead_eur_mwh'],
-        'since' => '2026-10-06',          // the strategy's first day
-    ],
-];
 const EMS_STATS_ACTIVE_W = 100;           // |AC| above: charging / discharging
 const EMS_STATS_MAX_GAP_S = 300;          // a longer gap is missing data
 const EMS_STATS_SLOTS = 96;               // 15-min profile slots per local day
+
+/** The batteries followed: device => {site, price: [device, channel], since}. */
+function ems_stats_batteries(): array
+{
+    $out = [];
+    foreach (ems_sites() as $site) {
+        foreach (ems_web($site)['stats'] ?? [] as $b) {
+            $out[$b['device']] = ['site' => $site, 'price' => ems_channel_ref($b['price']), 'since' => $b['since']];
+        }
+    }
+    return $out;
+}
 
 function ems_stats_ready(PDO $pdo): bool
 {
@@ -94,7 +100,7 @@ function ems_stats_buy_ct(float $eurMwh): ?float
  */
 function ems_stats_compute_day(PDO $pdo, string $dkey, string $day): ?array
 {
-    $cfg = EMS_STATS_BATTERIES[$dkey] ?? null;
+    $cfg = ems_stats_batteries()[$dkey] ?? null;
     if (!$cfg) throw new InvalidArgumentException("pas de statistiques pour {$dkey}");
     [$t0, $t1] = ems_stats_day_bounds($day);
     $pdo->exec("SET time_zone = '+00:00'");     // ems_readings.ts is naive UTC
@@ -215,7 +221,7 @@ function ems_stats_update(PDO $pdo, int $maxNew = 400, bool $all = false, bool $
     $tz = new DateTimeZone(EMS_STATS_TZ);
     $yesterday = (new DateTimeImmutable('yesterday', $tz))->format('Y-m-d');
     $report = [];
-    foreach (EMS_STATS_BATTERIES as $dkey => $cfg) {
+    foreach (ems_stats_batteries() as $dkey => $cfg) {
         $have = [];
         $q = $pdo->prepare('SELECT day FROM ems_daily_stats WHERE device = ?');
         $q->execute([$dkey]);

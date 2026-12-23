@@ -1,5 +1,5 @@
 /* ============================================================
-   Smart Campus V2G — EMS control interface (/controlb49/, /controlb52/)
+   Smart Campus V2G — EMS control interface (/control<site>/)
    ------------------------------------------------------------
     ONE IDEA: a consigne timeline. Every line is a power setpoint —
     the first one ("Maintenant") applies immediately, the following
@@ -10,8 +10,7 @@
     SITE: one codebase serves every site — the site (and the device
     catalogue, page title, Eniris warning, telemetry site) comes
     from ?action=devices, which derives it from the URL alias
-    (/controlb49/ → b49, /controlb52/ → b52 — symlinks to the same
-    control/ directory).
+    (/control<site>/, symlinks to the same control/ directory).
 
     HIERARCHY: the device tabs (level 1) select the apparatus; when
     a device bundles several CONTROLS (independent subsystems — the
@@ -52,8 +51,7 @@
 const EMS_CONTROL = {
   api: "api.php",
   monitoringApi: "/api/monitoring.php",
-  site: null,             // set from ?action=devices (URL-alias derived:
-                          // /controlb49/ → b49, /controlb52/ → b52)
+  site: null,             // set from ?action=devices (from the URL)
   timeZone: "Europe/Brussels",
   locale: "fr-BE",
   historyFastMs: 2000,   // while pending/sent rows exist
@@ -466,7 +464,7 @@ function summarize(dkey, mode, params) {
  * Level 1 = one tab per controllable TYPE, in registry order. Devices may
  * declare a `group:` in the registry ({id, label}): every member of a group
  * collapses into a single tab ("Bornes DC Sigen (P52)" for the five EVDC).
- * Ungrouped devices get their own tab — B49 behaviour is unchanged.
+ * Ungrouped devices get their own tab.
  * Level 2 = one pill per reachable (device, control) pair of the selected
  * tab — the sub-devices inside a group ("Borne DC 1"…), or the controls of
  * one multi-control device (SMA Batterie / Limite PV). Hidden when there is
@@ -1773,8 +1771,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const cfg = await getJson(`${EMS_CONTROL.api}?action=devices`);
     state.devices = cfg.devices || {};
     // Site chrome (title, warning banner, telemetry site) comes from the API —
-    // the same codebase serves /controlb49/ and /controlb52/.
-    EMS_CONTROL.site = cfg.site || "b49";
+    // the same codebase serves every /control<site>/.
+    EMS_CONTROL.site = cfg.site;
     if (cfg.title) {
       document.title = cfg.title;
       const h1 = el("ems-page-title");

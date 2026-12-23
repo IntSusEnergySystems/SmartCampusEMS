@@ -1,6 +1,7 @@
 """T-R3-pages: what the overview and monitoring pages of B49 and B52 show.
 
-The page scripts run in node on a small simulated browser (tests/web/pages/).
+The page scripts run in node on a small simulated browser (tests/web/pages/),
+with the layouts PHP makes of config/web.<site>.yaml.
 The references in tests/fixtures/pages/ were recorded on 2026-12-23 from the
 code that still held the two sites in its scripts (ROADMAP R3d): the pages must
 not change when their definitions move elsewhere.
@@ -43,11 +44,17 @@ def render(what: str, given: Any = None) -> Any:
     return json.loads(done.stdout)
 
 
+def layouts() -> dict[str, Any]:
+    done = subprocess.run(["php", str(PAGES / "layout.php"), str(ROOT / "config")],
+                          capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
+    return json.loads(done.stdout)
+
+
 def lines(value: Any) -> list[str]:
     return json.dumps(value, ensure_ascii=False, indent=1, sort_keys=True).splitlines()
 
 
-@unittest.skipUnless(shutil.which("node"), "node is not installed")
+@unittest.skipUnless(shutil.which("node") and shutil.which("php"), "needs node and php")
 class PagesTest(unittest.TestCase):
     maxDiff = None
 
@@ -57,7 +64,11 @@ class PagesTest(unittest.TestCase):
             self.fail(f"{name} changed:\n" + "\n".join(diff[:60]))
 
     def test_overview_pages(self) -> None:
-        now = render("overview", scenarios.build())
+        overview = layouts()["overview"]
+        given = scenarios.build()
+        for s in given:
+            s["answers"]["layout"] = {"ok": True, "site": s["site"], "overview": overview[s["site"]]}
+        now = render("overview", given)
         path = REFERENCE / "overview.json.gz"
         if RECORD:
             path.write_bytes(gzip.compress(json.dumps(now, ensure_ascii=False).encode(), mtime=0))
@@ -68,7 +79,13 @@ class PagesTest(unittest.TestCase):
                 self.assert_same(name, reference[name], now[name])
 
     def test_monitoring_dashboards(self) -> None:
-        now = render("monitoring")
+        now = render("monitoring", {"available": True, "sites": layouts()["monitoring"]})
+        # The first sentences of the statistics card were in the script; they are
+        # now a `note:` of its widget. `stats` checks that the card reads the same.
+        for page in now["dashboards"]["pages"]:
+            for widget in page["widgets"]:
+                if widget["type"] == "battery_stats":
+                    self.assertTrue(widget.pop("note"))
         path = REFERENCE / "monitoring.json"
         if RECORD:
             path.write_text(json.dumps(now, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")

@@ -33,7 +33,7 @@ _BURST_INTERVAL_S = 10.0
 _BURST_DEFAULT_S = 120.0
 _BURST_MAX_S = 600.0
 # Live burst (real-time mode, `_ems`/`burst` with ``params.full``) — asked for
-# by the overview pages (/controlb49/overview.html, docs/ems_overview.md): the FULL cycle
+# by the overview pages (/control<site>/overview.html, docs/ems_overview.md): the FULL cycle
 # (every device, aggregates, the strategy) runs every `interval_s` for a
 # bounded window, and a compact snapshot of each cycle's readings rides the
 # setpoint mirror under the reserved `_live` key — ONE UPSERTed row on the

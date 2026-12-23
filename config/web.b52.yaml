@@ -1,0 +1,326 @@
+# B52: what the web pages show (docs/web_config.md). Read by the web server only,
+# never by the collector: a change here needs no restart of the EMS.
+web:
+  label: B52
+  title: "Contrôle EMS — B52"
+  warning: "Eniris (SmartgridOne) pilote la batterie Sigenstack et les onduleurs PV — désactivez son contrôle sur l’appareil visé avant d’appliquer une consigne. Les bornes DC Sigen ne sont pas pilotées par Eniris."
+  order: 1                          # in the menus: the main installation first
+
+  overview:
+    title: "Bâtiment B52 — arbitrage de prix"
+    sub: "Batterie Sigenstack de 193 kWh, 15 bornes de recharge, PV SolarEdge · mesures en direct"
+    project: "Smart Campus V2G"
+    links:
+      - { label: "← B49 — maison", href: "/controlb49/overview.html" }
+      - { label: "Contrôle détaillé ↗", href: "/controlb52/", new_tab: true }
+      - { label: "Monitoring ↗", href: "/monitoring/#b52-flow", new_tab: true }
+    logos:
+      - { src: "/assets/img/logos/uliege_ises.svg", alt: "ULiège — ISES" }
+      - { src: "/assets/img/logos/eu_nextgen.svg", alt: "Financé par l'Union européenne — NextGenerationEU" }
+      - { src: "/assets/img/logos/spf_economie.svg", alt: "SPF Économie — Fonds de Transition énergétique", class: "ov-funders--spf" }
+      - { src: "/assets/img/logos/fwb_horizontal.svg", alt: "Fédération Wallonie-Bruxelles" }
+    scene: building
+    hub: TGBT
+    kw_only: true
+    full_scale_w: 150000            # the thickest link
+    idle_w: 500                     # below, a flow is drawn and named as idle
+    stale: [eniris_b52]             # no recent reading of these = no figures
+    price_channel: signals_b52/dayahead_eur_mwh   # when the site has no price table
+    injection_cost_eur_mwh: 5.0     # docs/B52_marginal_price.md
+    # B52 polls ~15 devices through one Modbus gateway: more room than B49.
+    fast: { interval_s: 10, refresh_ms: 3000 }
+
+    # Explicit powers rather than the roles of devices.b52.yaml: the page falls
+    # back on the site controller when the battery is silent, and reads the AC
+    # chargers through OCPP first.
+    nodes:
+      - id: pv
+        kind: pv
+        at: top
+        label: "PV SolarEdge"
+        href: "/monitoring/#b52-solaredge"
+        title: "3 onduleurs SolarEdge (monitoring)"
+        power: eniris_b52/pv
+      - id: grid
+        kind: grid
+        at: left
+        label: Réseau
+        href: "/monitoring/#b52-eem"
+        title: "Compteurs TGBT (monitoring)"
+        power: eniris_b52/grid
+      - id: ac
+        kind: chargers
+        at: right-top
+        color: ac
+        label: "Bornes AC"
+        href: "/monitoring/#b52-ac-chargers"
+        title: "10 bornes Autel AC (monitoring)"
+        power: "ocpp.ac.power_w ?? eniris_b52/charger_ac"
+        fleet: ocpp.ac
+        slots: 10
+      - id: dc
+        kind: chargers
+        at: right-bottom
+        color: dc
+        label: "Bornes DC"
+        href: "/monitoring/#b52-dc-chargers"
+        title: "5 bornes Sigen DC (monitoring)"
+        power: eniris_b52/charger_dc
+        fleet: ocpp.dc
+        slots: 5
+      - id: battery
+        kind: battery
+        at: bottom-left
+        label: Batterie
+        href: "/controlb52/#sigen_b52_stack/ess"
+        title: "Sigenstack — page de contrôle"
+        power: "sigen_b52_stack/ess_power ?? eniris_b52/battery"
+        idle_w: 1000
+        soc: sigen_b52_stack/ess_soc
+        capacity: sigen_b52_stack/ess_capacity_kwh
+        capacity_kwh: 193           # until the battery reports its own
+      - id: building
+        kind: house
+        at: bottom-right
+        icon: building
+        label: Bâtiment
+        href: "/monitoring/#b52-flow"
+        title: "Bilan du bâtiment (monitoring)"
+        power: "max(0, grid + pv - battery - dc - (ac ?? 0))"
+        note: "bureaux et labos"
+
+    controls:
+      - node: ac
+        locked: "Non modifiable : la puissance des bornes est gérée par Eniris / le serveur OCPP."
+        title: Pilotage
+        max_w: 220000
+        note: "10 × 22 kW · plafond : Eniris / serveur OCPP"
+      - node: dc
+        locked: "Non modifiable : la puissance des bornes est gérée par Eniris / le serveur OCPP."
+        title: Pilotage
+        max_w: 125000
+        note: "5 × 25 kW · plafond : Eniris / serveur OCPP"
+      - node: battery
+        device: sigen_b52_stack
+        control: ess
+        title: Pilotage
+        auto: "Arbitrage : charge ≤ 40 kW aux heures creuses, décharge ≤ 15 kW aux heures de pointe (SoC 40–60 %)."
+
+    plot:
+      type: price
+      title: "Aujourd'hui — prix d'achat et batterie"
+      channels: [sigen_b52_stack/ess_power]
+
+  # Daily operation statistics (docs/ems_battery_stats.md).
+  stats:
+    - device: sigen_b52_stack
+      price: signals_b52/dayahead_eur_mwh
+      since: "2026-10-06"           # the strategy's first day
+
+  monitoring:
+    label: "B52 — Site universitaire"
+    # Named here, used by several widgets below (`devices: dc_chargers`).
+    lists:
+      # DC n = the physical order along P52, established 2026-10-07 by plugging a car
+      # into each one (docs/B52_local_network.md). The number in the device key is NOT
+      # that order (it dates from the June addresses): read the table, never infer.
+      dc_chargers:
+        - { device: sigen_b52_dc_152, label: "DC 1" }
+        - { device: sigen_b52_dc_156, label: "DC 2" }
+        - { device: sigen_b52_dc_153, label: "DC 3" }
+        - { device: sigen_b52_dc_154, label: "DC 4" }
+        - { device: sigen_b52_dc_155, label: "DC 5" }
+      inverters:
+        - { device: solaredge_b52_inv_1, label: "#1 leader" }
+        - { device: solaredge_b52_inv_2, label: "#2" }
+        - { device: solaredge_b52_inv_3, label: "#3" }
+      # AC n comes from SteVe's description. Only 1 and 7 are confirmed against the
+      # signage; the other eight are not (B52_charging_tests.md § 1).
+      ac_chargers:
+        - { device: autel_b52_01, label: "AC 1" }
+        - { device: autel_b52_02, label: "AC 2" }
+        - { device: autel_b52_03, label: "AC 3" }
+        - { device: autel_b52_04, label: "AC 4" }
+        - { device: autel_b52_05, label: "AC 5" }
+        - { device: autel_b52_06, label: "AC 6" }
+        - { device: autel_b52_07, label: "AC 7" }
+        - { device: autel_b52_08, label: "AC 8" }
+        - { device: autel_b52_09, label: "AC 9" }
+        - { device: autel_b52_10, label: "AC 10" }
+      meter:
+        - { channel: u1, label: "Tension L1" }
+        - { channel: u2, label: "Tension L2" }
+        - { channel: u3, label: "Tension L3" }
+        - { channel: i1, label: "Courant L1" }
+        - { channel: i2, label: "Courant L2" }
+        - { channel: i3, label: "Courant L3" }
+        - { channel: p, label: "Puissance active (+ import / − export)" }
+        - { channel: f, label: Fréquence }
+        - { channel: import_wh, label: "Énergie importée" }
+        - { channel: export_wh, label: "Énergie exportée" }
+    pages:
+      # The house node is a residual computed by the collector (`aggregates:` of
+      # devices.b52.yaml), never in the browser.
+      - id: b52-flow
+        title: "B52 — État du système"
+        showAlerts: true
+        widgets:
+          - type: flow
+            title: "Schéma de flux instantané (agrégé)"
+            bindings:
+              pv: { device: eniris_b52, channel: pv, unit: W, label: "PV SolarEdge" }
+              battery: { device: eniris_b52, channel: battery, unit: W, label: Sigenstack }
+              meter:
+                compute: sum
+                terms:
+                  - { device: eem_b52_main, channel: p }
+                  - { device: eem_b52_branch, channel: p }
+                label: "Compteurs TGBT (somme)"
+                unit: W
+              grid:
+                compute: sum
+                terms:
+                  - { device: eem_b52_main, channel: p }
+                  - { device: eem_b52_branch, channel: p }
+                label: Réseau
+                unit: W
+                importLabel: Import
+                exportLabel: Export
+              chargerDc: { device: eniris_b52, channel: charger_dc, unit: W, label: "Bornes DC (×5)" }
+              chargerAc: { device: eniris_b52, channel: charger_ac, unit: W, label: "Bornes AC (×10)" }
+              house: { device: eniris_b52, channel: building_demand, unit: W, label: "Bâtiment B52" }
+          - type: balance
+            title: "Bilan énergétique — 7 jours"
+            device: eniris_b52
+            range: week
+            yLabel: kW
+            grid: { channel: grid, label: Réseau, color: "#94a8ba" }
+            pv: { channel: pv, label: PV, color: "#e9a23b" }
+            battery: { channel: battery, label: Batterie, color: "#2a9d8f" }
+            consumption:
+              - { channel: charger_dc, label: "Bornes DC", color: "#1d4e89" }
+              - { channel: charger_ac, label: "Bornes AC", color: "#6baed6" }
+            demand: { channel: building_demand, label: "Demande bâtiment", color: "#1c2733" }
+      - id: b52-dc-chargers
+        title: "B52 — Bornes DC Sigen (P52)"
+        widgets:
+          - type: multiseries
+            title: "Puissance de charge — 5 bornes DC"
+            channel: dc_output_power
+            defaultRange: day
+            yLabel: kW
+            devices: dc_chargers
+          - type: pivot
+            title: "Mesures temps réel — 5 bornes DC"
+            devices: dc_chargers
+            rows:
+              - { channel: dc_current, label: "Courant DC" }
+              - { channel: vehicle_voltage, label: "Tension vé." }
+              - { channel: vehicle_soc, label: "SoC vé." }
+              - { channel: session_energy_wh, label: "Énergie session" }
+              - { channel: session_duration_s, label: "Durée session" }
+              - { channel: ac_power, label: "Puissance AC" }
+              - { channel: running_state, label: "État" }
+      - id: b52-stack
+        title: "B52 — Sigenstack (stockage)"
+        widgets:
+          - type: timeseries
+            title: "Batterie ESS — charge / décharge & SoC"
+            device: sigen_b52_stack
+            channels: [ess_power]
+            secondaryChannels: [ess_soc]
+            defaultRange: day
+            yLabel: kW
+            y2Label: "%"
+          - type: battery_stats
+            title: "Bilan d'exploitation — 30 derniers jours"
+            device: sigen_b52_stack
+            days: 30
+            note: "Énergies côté réseau (TGBT). Prix = coût ULiège d'un kWh soutiré, 1,21 × (prix day-ahead + 91,07 €/MWh) : un kWh restitué évite un achat (B52 n'injecte pas)."
+          - type: table
+            title: "Dernières mesures — Sigenstack Hybride"
+            device: sigen_b52_stack
+            rows:
+              - { channel: ac_power, label: "Puissance AC onduleur" }
+              - { channel: ess_power, label: "Puissance batterie (+ charge / − décharge)" }
+              - { channel: ess_soc, label: "SoC batterie" }
+              - { channel: ess_soh, label: "SoH batterie" }
+              - { channel: ess_capacity_kwh, label: "Capacité batterie" }
+              - { channel: running_state, label: "État de fonctionnement" }
+      # The "Limite PV" control belongs to Eniris (not tested): production only here.
+      - id: b52-solaredge
+        title: "B52 — Onduleurs PV SolarEdge"
+        widgets:
+          - type: multiseries
+            title: "Puissance AC — 3 onduleurs"
+            channel: ac_power
+            defaultRange: day
+            yLabel: kW
+            devices: inverters
+          - type: pivot
+            title: "Mesures temps réel"
+            devices: inverters
+            rows:
+              - { channel: ac_power, label: "Puissance AC" }
+              - { channel: dc_power, label: "Puissance DC" }
+              - { channel: lifetime_wh, label: "Énergie AC vie" }
+              - { channel: status, label: "État (4 = prod.)" }
+      - id: b52-eem
+        title: "B52 — Compteurs TGBT (×2)"
+        widgets:
+          - type: table
+            title: "Transfo 2 / TGBT principal — 10.0.0.12"
+            device: eem_b52_main
+            rows: meter
+          - type: table
+            title: "Transfo 1 / branch — 10.0.0.11"
+            device: eem_b52_branch
+            rows: meter
+      # B52 has its own price page: its arbitrage strategy is read against these
+      # prices, recorded since 2026-10-06.
+      - id: b52-signals
+        title: "B52 — Signaux externes (prix)"
+        widgets:
+          - type: timeseries
+            title: "Prix day-ahead belge"
+            device: signals_b52
+            channels: [dayahead_eur_mwh, dayahead_next_eur_mwh]
+            styles:
+              dayahead_eur_mwh: { stepped: true }
+              dayahead_next_eur_mwh: { stepped: true, dashed: [6, 4], fill: false }
+            defaultRange: week
+            yLabel: "€/MWh"
+          - type: table
+            title: "Dernier relevé"
+            device: signals_b52
+            rows:
+              - { channel: dayahead_eur_mwh, label: "Prix du créneau courant" }
+              - { channel: dayahead_next_eur_mwh, label: "Prix du créneau suivant" }
+              - { channel: dayahead_day_min_eur_mwh, label: "Minimum du jour" }
+              - { channel: dayahead_day_max_eur_mwh, label: "Maximum du jour" }
+              - { channel: dayahead_age_s, label: "Ancienneté du relevé" }
+      # Ten Autel chargers, through OCPP (SteVe) rather than Modbus: they report only
+      # while a transaction is open; the server fills the idle time from the connector
+      # state (docs/B52_ac_chargers_monitoring.md).
+      - id: b52-ac-chargers
+        title: "B52 — Bornes AC (Autel)"
+        source: ocpp
+        widgets:
+          - type: multiseries
+            title: "Puissance de charge — 10 bornes AC"
+            channel: power_active
+            defaultRange: day
+            yLabel: kW
+            devices: ac_chargers
+          - type: pivot
+            title: "Mesures temps réel — 10 bornes AC"
+            devices: ac_chargers
+            rows:
+              - { channel: connector_state, label: "État connecteur" }
+              - { channel: power_active, label: "Puissance active" }
+              - { channel: power_offered, label: "Puissance offerte" }
+              - { channel: current_import, label: "Courant L1/L2/L3" }
+              - { channel: current_offered, label: "Courant offert" }
+              - { channel: voltage_avg, label: "Tension moy. 3φ" }
+              - { channel: session_energy_wh, label: "Énergie session" }
+              - { channel: session_duration_s, label: "Durée session" }

@@ -10,13 +10,17 @@ command -v php >/dev/null || { echo "T-HOST: php not found" >&2; exit 1; }
 
 ALLOWED="web/api/monitoring.php: require_once __DIR__ . '/../includes/db.php';
 web/api/monitoring.php: require_once __DIR__ . '/../includes/ems_stats.php';
+web/api/monitoring.php: require_once __DIR__ . '/../includes/ems_web.php';
 web/bin/ems_stats.php: require_once dirname(__DIR__) . '/includes/ems_stats.php';
 web/control/api.php: require_once __DIR__ . '/../includes/ems_devices.php';
 web/control/overview-api.php: require_once __DIR__ . '/../includes/ems_devices.php';
 web/control/script-api.php: require_once __DIR__ . '/../includes/ems_devices.php';
 web/includes/db.php: require_once __DIR__ . '/host.php';
 web/includes/ems_devices.php: require_once __DIR__ . '/db.php';
-web/includes/ems_stats.php: require_once __DIR__ . '/db.php';
+web/includes/ems_devices.php: require_once __DIR__ . '/ems_web.php';
+web/includes/ems_stats.php: require_once __DIR__ . '/ems_web.php';
+web/includes/ems_web.php: require_once __DIR__ . '/db.php';
+web/includes/ems_web.php: require_once __DIR__ . '/ems_yaml.php';
 web/includes/host.php: require \$file;"
 
 mapfile -t files < <(find web -name '*.php' | LC_ALL=C sort)

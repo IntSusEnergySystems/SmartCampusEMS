@@ -15,9 +15,9 @@ the first time); the resulting session cookie is cached to disk so daemon
 restarts reuse it without re-logging in, and a redirect to ``/login`` triggers a
 transparent re-authentication.
 
-Channel mapping (``eniris: fields:``) maps ``eniris_b52`` channels to the keys of
+Channel mapping (``eniris: fields:``) maps the channels to the keys of
 the ``values`` object returned by ``/dataAnalysis/live``. Sign conventions match
-migration ``012_eniris_b52.sql`` and the cloud driver:
+the cloud driver:
   grid +import/−export · battery +charge/−discharge · pv/loads/ev ≥ 0.
 
 Full methodology and verified responses: ``docs/B52_eniris_api.md`` §10.
@@ -50,9 +50,9 @@ _QUERY_TIMEOUT = 15.0
 @register("eniris_local")
 class EnirisLocalDriver(Driver):
     """Reads the SmartgridOne local ``/dataAnalysis/live`` aggregate into the
-    ``eniris_b52`` virtual device. LAN-only — no internet required on the Pi."""
+    virtual device. LAN-only — no internet required on the Pi."""
 
-    # eniris_b52 channel -> key in the response `values` object.
+    # channel -> key in the response `values` object.
     DEFAULT_FIELDS = {
         "grid": "grid",
         "pv": "pv",
@@ -217,12 +217,11 @@ class EnirisLocalDriver(Driver):
             log.warning("%s: request error: %s", self.device.dkey, exc)
             return None
 
-    @staticmethod
-    def _json(r: requests.Response) -> dict[str, Any] | None:
+    def _json(self, r: requests.Response) -> dict[str, Any] | None:
         try:
             return r.json()
         except ValueError as exc:
-            log.warning("eniris_b52: non-JSON /dataAnalysis/live response: %s", exc)
+            log.warning("%s: non-JSON /dataAnalysis/live response: %s", self.device.dkey, exc)
             return None
 
     def _parse(self, payload: dict[str, Any]) -> list[Reading]:
