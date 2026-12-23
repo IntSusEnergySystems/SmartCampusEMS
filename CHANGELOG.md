@@ -9,6 +9,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 - `ems-top`, a live console in the terminal, and the snapshot file it reads
   (`snapshot_path:`, off by default). While open it asks for « Mode rapide ».
   [docs/ems_top.md](docs/ems_top.md).
+- Every driver declares its channels: unit, label, kind and sign convention
+  (`CHANNELS`, `channels.py`). Same readings as before; only `ems-top` uses it so far.
 
 ### Fixed
 - The collector stops at once on SIGTERM. It used to finish its sleep first, up to a

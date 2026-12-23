@@ -26,6 +26,7 @@ import logging
 import struct
 from typing import Any
 
+from smartcampus_ems.channels import Channel
 from smartcampus_ems.config import DeviceConfig
 from smartcampus_ems.drivers.base import Driver, Reading, register
 from smartcampus_ems import modbus
@@ -68,6 +69,13 @@ def _u32(hi: int, lo: int) -> int:
 @register("solaredge")
 class SolarEdgeDriver(Driver):
     """SunSpec FC3 on port 1502 (not 502)."""
+
+    CHANNELS = {
+        "ac_power": Channel("W", "Puissance AC", "power"),
+        "dc_power": Channel("W", "Puissance DC", "power"),
+        "lifetime_wh": Channel("Wh", "Énergie AC vie", "energy"),
+        "status": Channel("code", "État SunSpec (4 = prod.)", "state"),
+    }
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)

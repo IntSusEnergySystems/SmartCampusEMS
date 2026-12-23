@@ -164,7 +164,7 @@ def device_labels(snap: Snapshot) -> dict[str, str]:
 
 def powers(snap: Snapshot, st: State, now: float) -> Table:
     labels = device_labels(snap)
-    rows = [r for r in snap["readings"] if r["unit"] == "W"]
+    rows = [r for r in snap["readings"] if r["kind"] == "power"]
     key = {
         "puissance": lambda r: (r["value"] is None, -abs(r["value"] or 0)),
         "énergie": lambda r: -abs(r.get("today_kwh") or 0),
@@ -176,7 +176,7 @@ def powers(snap: Snapshot, st: State, now: float) -> Table:
         [("PUISSANCE", 0, False), ("P W", 8, True), (title, 10, True),
          ("10 min", 10, False), ("SOURCE", 34, False)],
         [(reading_style(snap, r, now),
-          [labels.get(r["device"], r["device"]) + " / " + r["channel"], number(r["value"]),
+          [labels.get(r["device"], r["device"]) + " / " + (r["label"] or r["channel"]), number(r["value"]),
            number(r.get("today_kwh"), 1), sparkline(r.get("trend") or []),
            f"{r['device']}.{r['channel']}"])
          for r in sorted(rows, key=key)])
@@ -187,10 +187,11 @@ def channels(snap: Snapshot, st: State, now: float) -> Table:
     if st.sort == "âge":
         rows.sort(key=lambda r: r["ts"] or 0)
     return Table(
-        [("APPAREIL", 24, False), ("CANAL", 0, False), ("VALEUR", 14, True),
-         ("UNITÉ", 6, False), ("ÂGE", 8, True)],
+        [("APPAREIL", 20, False), ("CANAL", 20, False), ("DESCRIPTION", 0, False),
+         ("VALEUR", 12, True), ("UNITÉ", 7, False), ("ÂGE", 7, True)],
         [(reading_style(snap, r, now),
-          [r["device"], r["channel"], reading_value(r["value"]), r["unit"],
+          [r["device"], r["channel"], r["label"] + (f" ({r['sign']})" if r["sign"] else ""),
+           reading_value(r["value"]), r["unit"],
            "jamais" if r["ts"] is None else ago(now - r["ts"])]) for r in rows])
 
 

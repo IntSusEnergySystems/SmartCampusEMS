@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from smartcampus_ems.channels import IMPORT, Channel
 from smartcampus_ems.config import DeviceConfig
 from smartcampus_ems.drivers.base import Driver, Reading, register
 from smartcampus_ems import modbus
@@ -17,6 +18,19 @@ TABLE_ENERGY = 0x8100
 @register("eem_ma371")
 class EemMa371Driver(Driver):
     """EEM-MA371 energy meter — docs/EEM_MA371_modbus.md."""
+
+    CHANNELS = {
+        "u1": Channel("V", "Tension phase L1", "voltage"),
+        "u2": Channel("V", "Tension phase L2", "voltage"),
+        "u3": Channel("V", "Tension phase L3", "voltage"),
+        "f": Channel("Hz", "Fréquence", "frequency"),
+        "i1": Channel("A", "Courant phase L1", "current"),
+        "i2": Channel("A", "Courant phase L2", "current"),
+        "i3": Channel("A", "Courant phase L3", "current"),
+        "p": Channel("W", "Puissance active totale", "power", IMPORT),
+        "import_wh": Channel("Wh", "Énergie importée", "energy"),
+        "export_wh": Channel("Wh", "Énergie exportée", "energy"),
+    }
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)

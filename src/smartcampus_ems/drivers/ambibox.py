@@ -8,6 +8,7 @@ import struct
 import time
 from typing import Any
 
+from smartcampus_ems.channels import DISCHARGE, Channel
 from smartcampus_ems.config import DeviceConfig
 from smartcampus_ems.drivers.base import Driver, Reading, register
 from smartcampus_ems import modbus
@@ -34,40 +35,40 @@ _WAKE_MIN_GAP_S = 60.0
 _WAKE_MAX = 3
 _WAKE_WINDOW_S = 900.0
 
-_CHANNELS = (
-    ("ac_power", "W"),
-    ("current_l1", "A"),
-    ("current_l2", "A"),
-    ("current_l3", "A"),
-    ("voltage_l1", "V"),
-    ("voltage_l2", "V"),
-    ("voltage_l3", "V"),
-    ("frequency", "Hz"),
-    ("energy_import_wh", "Wh"),
-    ("energy_export_wh", "Wh"),
-    ("dc_voltage", "V"),
-    ("dc_current", "A"),
-    ("vehicle_soc", "%"),
-    ("session_state", "code"),
-    ("ev_connected", ""),
-    ("session_energy_wh", "Wh"),
-    ("replug_required", ""),
-    ("target_power", "W"),
-    # Session capability window. These are the only way to tell a *BPT*
-    # (bidirectional) session from a *direct charge* one: in a direct-charge
-    # session the EV publishes no limits (both ev_max_* read 0) and
-    # max_discharge_w is 0 — target_power is then stored but never obeyed.
-    # See docs/V2G_charging.md.
-    ("max_charge_w", "W"),
-    ("max_discharge_w", "W"),
-    ("ev_max_charge_w", "W"),
-    ("ev_max_discharge_w", "W"),
-)
-
 
 @register("ambibox")
 class AmbiboxDriver(Driver):
     """Ambibox ambiCHARGE 11 kW Home BiDi DC — docs/B49_ambibox.md."""
+
+    CHANNELS = {
+        "ac_power": Channel("W", "Puissance AC", "power", DISCHARGE),
+        "current_l1": Channel("A", "Courant L1", "current"),
+        "current_l2": Channel("A", "Courant L2", "current"),
+        "current_l3": Channel("A", "Courant L3", "current"),
+        "voltage_l1": Channel("V", "Tension L1", "voltage"),
+        "voltage_l2": Channel("V", "Tension L2", "voltage"),
+        "voltage_l3": Channel("V", "Tension L3", "voltage"),
+        "frequency": Channel("Hz", "Fréquence réseau", "frequency"),
+        "energy_import_wh": Channel("Wh", "Énergie importée (vie)", "energy"),
+        "energy_export_wh": Channel("Wh", "Énergie exportée V2G (vie)", "energy"),
+        "dc_voltage": Channel("V", "Tension DC véhicule", "voltage"),
+        "dc_current": Channel("A", "Courant DC", "current", DISCHARGE),
+        "vehicle_soc": Channel("%", "SoC véhicule", "soc"),
+        "session_state": Channel("code", "État session EVSE", "state"),
+        "ev_connected": Channel("", "Véhicule connecté", "state"),
+        "session_energy_wh": Channel("Wh", "Énergie session (import)", "energy"),
+        "replug_required": Channel("", "Rebranchement requis", "state"),
+        "target_power": Channel("W", "Consigne target_power", "other", DISCHARGE),
+        # Session capability window. These are the only way to tell a *BPT*
+        # (bidirectional) session from a *direct charge* one: in a direct-charge
+        # session the EV publishes no limits (both ev_max_* read 0) and
+        # max_discharge_w is 0 — target_power is then stored but never obeyed.
+        # See docs/V2G_charging.md.
+        "max_charge_w": Channel("W", "Charge max autorisée (session)", "other"),
+        "max_discharge_w": Channel("W", "Décharge max autorisée (session)", "other"),
+        "ev_max_charge_w": Channel("W", "Limite charge annoncée par le véhicule", "other"),
+        "ev_max_discharge_w": Channel("W", "Limite décharge annoncée par le véhicule", "other"),
+    }
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)
@@ -221,8 +222,8 @@ class AmbiboxDriver(Driver):
                 readings.append((channel, value, unit))
 
         if inp is None:
-            for channel, unit in _CHANNELS:
-                add(channel, None, unit)
+            for channel, spec in self.CHANNELS.items():
+                add(channel, None, spec.unit)
             return readings
 
         target = self._i32(hold, 0) if hold is not None else None
@@ -264,8 +265,8 @@ class AmbiboxDriver(Driver):
             "ev_max_discharge_w": self._i32(inp, 94),
         }
         self._note_direct_session(session, ev, target, values)
-        for channel, unit in _CHANNELS:
-            add(channel, values[channel], unit)
+        for channel, spec in self.CHANNELS.items():
+            add(channel, values[channel], spec.unit)
         return readings
 
     def _note_direct_session(

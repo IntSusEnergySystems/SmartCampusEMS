@@ -6,6 +6,7 @@ from abc import ABC, abstractmethod
 from typing import Any, Callable, TypeVar
 
 from smartcampus_ems.buses import modbus_bus
+from smartcampus_ems.channels import Channel
 from smartcampus_ems.config import DeviceConfig
 
 Reading = tuple[str, float | int | None, str]
@@ -35,6 +36,9 @@ def register(type_name: str) -> Callable[[_D], _D]:
 class Driver(ABC):
     """Read telemetry and optionally execute control actions for one device."""
 
+    # Every channel read() may return: key -> unit, label, kind, sign.
+    CHANNELS: dict[str, Channel] = {}
+
     def __init__(self, device: DeviceConfig) -> None:
         self.device = device
         # The collector may replace it by one shared with other drivers
@@ -49,6 +53,11 @@ class Driver(ABC):
     @abstractmethod
     def read(self) -> list[Reading]:
         """Return list of (channel, value, unit). Use None for invalid reads."""
+
+    def channels(self) -> dict[str, Channel]:
+        """The declarations of this device; override when they depend on its
+        configuration."""
+        return self.CHANNELS
 
     def supports(self, command: str) -> bool:
         return command in self.control_commands()

@@ -1,7 +1,7 @@
 """Device drivers.
 
-To add a device type: write ``drivers/<name>.py`` with a ``Driver`` subclass
-decorated with ``@register("<type>")``, import the module below, and add a
+To add a device type: write ``drivers/<name>.py`` with a ``Driver`` subclass that
+declares its ``CHANNELS``, decorate it with ``@register("<type>")``, import the module below, and add a
 sample to ``tests/test_driver_contract.py``.
 """
 

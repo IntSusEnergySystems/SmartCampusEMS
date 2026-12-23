@@ -70,7 +70,7 @@ added; removing or renaming one changes `format`. Times are Unix seconds.
 | `transport` | `connected`, `spooled` (payloads waiting) |
 | `buses` | `name`, `devices`, `silent` (dkeys), `read_s` |
 | `devices` | `dkey`, `label`, `type`, `ok`, `interval_s` |
-| `readings` | `device`, `channel`, `value` (null = invalid now), `unit`, `ts` (last valid value); for powers in W: `today_kwh` (net), `trend` (last value of each of the last 10 minutes) |
+| `readings` | `device`, `channel`, `label`, `kind`, `sign` (channels.py), `value` (null = invalid now), `unit`, `ts` (last valid value); for the kind `power`: `today_kwh` (net), `trend` (last value of each of the last 10 minutes) |
 | `energy_since` | where `today_kwh` starts |
 | `controls` | every control: `device`, `control`, `label`, `pilot`, `applied` (null = free) |
 | `strategy` | `state`, `errors`, `last_error`; null when off |

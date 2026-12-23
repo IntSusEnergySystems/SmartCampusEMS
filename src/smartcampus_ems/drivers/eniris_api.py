@@ -19,6 +19,7 @@ import requests
 from smartcampus_ems.buses import Bus
 from smartcampus_ems.config import DeviceConfig, ems_root
 from smartcampus_ems.drivers.base import Driver, Reading, register
+from smartcampus_ems.drivers.eniris_channels import CHANNELS
 
 log = logging.getLogger(__name__)
 
@@ -171,6 +172,8 @@ class EnirisApiDriver(Driver):
         "charger_ac": "childrenEVPower_W",
         "building_demand": "childrenLoadsPower_W",
     }
+
+    CHANNELS = CHANNELS
 
     make_bus = Bus            # HTTP requests of its own, no Modbus
 

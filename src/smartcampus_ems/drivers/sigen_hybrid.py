@@ -6,6 +6,7 @@ import logging
 import time
 from typing import Any
 
+from smartcampus_ems.channels import CHARGE, SUPPLY, Channel
 from smartcampus_ems.config import DeviceConfig
 from smartcampus_ems.drivers.base import Driver, Reading, register
 from smartcampus_ems import modbus
@@ -35,6 +36,24 @@ _RATED_EVERY_S = 3600.0
 @register("sigen_hybrid")
 class SigenHybridDriver(Driver):
     """Sigenergy SigenStor hybrid + DC charger — docs/B49_sigen_modbus.md."""
+
+    CHANNELS = {
+        "dc_output_power": Channel("W", "Puissance DC borne", "power", CHARGE),
+        "dc_current": Channel("A", "Courant DC charge", "current"),
+        "vehicle_voltage": Channel("V", "Tension batterie véhicule", "voltage"),
+        "vehicle_soc": Channel("%", "SoC véhicule", "soc"),
+        "session_energy_wh": Channel("Wh", "Énergie session charge", "energy"),
+        "session_duration_s": Channel("s", "Durée session charge", "other"),
+        "dc_rated_charge_w": Channel("W", "Puissance DC max charge (nominale)", "other"),
+        "dc_rated_discharge_w": Channel("W", "Puissance DC max décharge (nominale)", "other"),
+        "ess_power": Channel("W", "Puissance batterie", "power", CHARGE),
+        "ess_soc": Channel("%", "SoC batterie", "soc"),
+        "ess_soh": Channel("%", "SoH batterie", "other"),
+        "ess_capacity_kwh": Channel("kWh", "Capacité batterie", "other"),
+        "ac_power": Channel("W", "Puissance AC onduleur", "power", SUPPLY),
+        "running_state": Channel("code", "État de fonctionnement", "state"),
+        "plant_ess_power": Channel("W", "Puissance batterie (plant)", "power", CHARGE),
+    }
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)

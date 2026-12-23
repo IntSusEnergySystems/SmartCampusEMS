@@ -24,6 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_collector_characterisation as fake  # noqa: E402  (stubs paho when missing)
 
 from smartcampus_ems import collector as collector_mod  # noqa: E402
+from smartcampus_ems.channels import Channel  # noqa: E402
 from smartcampus_ems.snapshot import ChannelLog, FastRequests, request_path  # noqa: E402
 
 # The contract with ems-top (docs/ems_top.md). Adding a key is fine; removing
@@ -34,7 +35,7 @@ KEYS = {
          "energy_since", "readings", "controls", "strategy", "alerts"},
     "buses": {"name", "devices", "silent", "read_s"},
     "devices": {"dkey", "label", "type", "ok", "interval_s"},
-    "readings": {"device", "channel", "value", "unit", "ts"},
+    "readings": {"device", "channel", "value", "unit", "ts", "label", "kind", "sign"},
     "controls": {"device", "control", "label", "pilot", "applied"},
     "alerts": {"id", "severity", "message"},
 }
@@ -147,6 +148,17 @@ class ChannelLogTest(unittest.TestCase):
             self.assertEqual(row["today_kwh"], 0)
             row = self.feed(ChannelLog(), clock, (noon, 1000.0), (noon + 60, float("nan")), (noon + 120, 0.0))
             self.assertEqual(row["today_kwh"], 0)
+
+    def test_declared_channels(self) -> None:
+        """A limit in W is not a power: no energy, no trend."""
+        log = ChannelLog({"m": {"max": Channel("W", "Limite", "other", "+ charge"), "p": Channel("W", "P", "power")}})
+        log.add([{"device": "m", "channel": c, "value": 1.0, "unit": u}
+                 for c, u in (("max", "W"), ("p", "W"), ("t", "°C"))])
+        rows = {r["channel"]: r for r in log.export()}
+        self.assertEqual((rows["max"]["label"], rows["max"]["kind"], rows["max"]["sign"]), ("Limite", "other", "+ charge"))
+        self.assertNotIn("trend", rows["max"])
+        self.assertIn("trend", rows["p"])
+        self.assertEqual((rows["t"]["label"], rows["t"]["kind"]), ("", "temperature"))
 
     def test_a_new_day_starts_at_zero(self) -> None:
         midnight = time.mktime((2026, 1, 16, 0, 0, 0, 0, 0, -1))

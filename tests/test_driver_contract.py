@@ -24,6 +24,7 @@ sys.path.insert(0, str(EMS_ROOT / "src"))
 import requests  # noqa: E402
 
 from smartcampus_ems import modbus  # noqa: E402
+from smartcampus_ems.channels import KINDS  # noqa: E402
 from smartcampus_ems.config import DeviceConfig  # noqa: E402
 from smartcampus_ems.drivers import DRIVER_TYPES, create_driver, register  # noqa: E402
 
@@ -132,6 +133,31 @@ class DriverContract(unittest.TestCase):
                     self.assertTrue(readings)
                     self.check_readings(readings)
             self.each_driver(check)
+
+    def test_channel_declarations(self):
+        """T-CAT: complete, and short enough for the ems_channels columns."""
+        def check(name, driver):
+            declared = driver.channels()
+            self.assertTrue(declared)
+            for key, spec in declared.items():
+                self.assertRegex(key, CHANNEL_KEY)
+                self.assertIn(spec.kind, KINDS, key)
+                self.assertTrue(spec.label, key)
+                self.assertLessEqual(len(spec.label), 120, key)
+                self.assertLessEqual(len(spec.unit), 16, key)
+                self.assertLessEqual(len(spec.sign), 32, key)
+                if spec.kind == "power":
+                    self.assertEqual(spec.unit, "W", key)
+        self.each_driver(check)
+
+    def test_every_channel_read_is_declared_and_the_reverse(self):
+        """With an unreachable device: every driver still lists its channels."""
+        def check(name, driver):
+            if name in FIXED_ENDPOINT:
+                return
+            self.assertEqual({c: unit for c, _, unit in driver.read()},
+                             {c: spec.unit for c, spec in driver.channels().items()})
+        self.each_driver(check)
 
     def check_readings(self, readings) -> None:
         for reading in readings:

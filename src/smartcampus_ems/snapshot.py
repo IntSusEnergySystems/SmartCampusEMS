@@ -27,6 +27,7 @@ from pathlib import Path
 from typing import Any
 
 from smartcampus_ems import __version__
+from smartcampus_ems.channels import Channel, undeclared
 
 log = logging.getLogger(__name__)
 
@@ -44,10 +45,11 @@ def request_path(snapshot: Path) -> Path:
 
 
 class ChannelLog:
-    """Last value of every channel; for powers (W), also the last ten minutes
+    """Last value of every channel; for the powers, also the last ten minutes
     and the energy since midnight (or since the start of the EMS)."""
 
-    def __init__(self) -> None:
+    def __init__(self, declared: dict[str, dict[str, Channel]] | None = None) -> None:
+        self._declared = declared or {}             # dkey -> its driver's channels
         self.rows: dict[tuple[str, str], dict[str, Any]] = {}
         self._power: dict[tuple[str, str], dict[str, Any]] = {}
         self._day: Any = None
@@ -67,10 +69,12 @@ class ChannelLog:
         for r in readings:
             key, value = (str(r["device"]), str(r["channel"])), r["value"]
             row = self.rows.setdefault(key, {"device": key[0], "channel": key[1], "ts": None})
-            row["value"], row["unit"] = value, r.get("unit") or ""
+            unit = r.get("unit") or ""
+            spec = self._declared.get(key[0], {}).get(key[1]) or undeclared(unit)
+            row.update(value=value, unit=unit, label=spec.label, kind=spec.kind, sign=spec.sign)
             if value is not None:
                 row["ts"] = round(now, 1)
-            if row["unit"] == "W":
+            if spec.kind == "power":
                 self._add_power(key, value, now)
 
     def _add_power(self, key: tuple[str, str], value: Any, now: float) -> None:
@@ -160,7 +164,7 @@ class SnapshotMixin:
         self._snapshot_path = self.config.snapshot_path
         if self._snapshot_path is None:
             return
-        self._channel_log = ChannelLog()
+        self._channel_log = ChannelLog({d.dkey: driver.channels() for d, driver in self._drivers})
         self._snapshot_cycle: dict[str, Any] | None = None
         self._snapshot_failed = False
         self._started_at = time.time()

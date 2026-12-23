@@ -40,7 +40,7 @@ One cycle: read the buses in parallel → aggregates, alerts → strategy → ov
 | `command_handler.py` | commands from the pages → `data/override.yaml` |
 | `publisher.py` | telemetry, feedback, setpoint mirror |
 | `readings.py`, `buses.py`, `modbus.py`, `arp.py` | reading devices; one bus per address; following IP changes |
-| `drivers/` | one file per device type: `read()`, `controls()`, `execute()` |
+| `drivers/` | one file per device type: `CHANNELS`, `read()`, `controls()`, `execute()` |
 | `override.py`, `setpoint_hold.py` | manual setpoints: file format, holding, expiry, release |
 | `strategy/`, `signals/` | the site script `step(ems)` and its inputs (prices, simulated house) |
 | `snapshot.py`, `top.py` | the local state file and the `ems-top` console that reads it |

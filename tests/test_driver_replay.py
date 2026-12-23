@@ -52,6 +52,15 @@ class ReplayTest(unittest.TestCase):
             with self.subTest(fixture=path.name):
                 tool.check(load(path))
 
+    def test_every_recorded_channel_is_declared_with_its_unit(self):
+        """T-CAT, against what the real devices answered."""
+        for path in FIXTURES:
+            fixture = load(path)
+            declared = DRIVER_TYPES[fixture["driver"]].CHANNELS
+            for channel, _, unit in fixture["readings"]:
+                with self.subTest(fixture=path.name, channel=channel):
+                    self.assertEqual(declared[channel].unit, unit)
+
     def test_every_driver_in_use_has_a_fixture(self):
         self.assertEqual({p.parent.name for p in FIXTURES}, set(DRIVER_TYPES) - NOT_IN_USE)
 

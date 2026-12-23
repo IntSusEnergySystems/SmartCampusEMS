@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from smartcampus_ems.channels import CHARGE, SUPPLY, Channel
 from smartcampus_ems.config import DeviceConfig
 from smartcampus_ems.drivers.base import Driver, Reading, register
 from smartcampus_ems import modbus
@@ -22,6 +23,30 @@ _MAX_POWER_W = 15_000
 @register("sma_tripower")
 class SmaTripowerDriver(Driver):
     """SMA Tripower 5.0 — docs/B49_local_network.md."""
+
+    CHANNELS = {
+        "ac_power": Channel("W", "Puissance AC", "power", SUPPLY),
+        "dc_power_a": Channel("W", "Puissance DC chaîne A", "power"),
+        "dc_power_b": Channel("W", "Puissance DC chaîne B", "power"),
+        "dc_power": Channel("W", "Puissance DC totale", "power"),
+        "battery_charge_w": Channel("W", "Charge batterie", "power"),
+        "battery_discharge_w": Channel("W", "Décharge batterie", "power"),
+        "battery_power": Channel("W", "Puissance batterie", "power", CHARGE),
+        "battery_soc": Channel("%", "État de charge batterie", "soc"),
+        "daily_yield_wh": Channel("Wh", "Production journalière", "energy"),
+        "dc_voltage_a": Channel("V", "Tension DC chaîne A", "voltage"),
+        "dc_voltage_b": Channel("V", "Tension DC chaîne B", "voltage"),
+        "grid_v_l1": Channel("V", "Tension réseau L1", "voltage"),
+        "grid_v_l2": Channel("V", "Tension réseau L2", "voltage"),
+        "grid_v_l3": Channel("V", "Tension réseau L3", "voltage"),
+        "grid_hz": Channel("Hz", "Fréquence réseau", "frequency"),
+        "int_temp_c": Channel("°C", "Température interne", "temperature"),
+        "health": Channel("code", "État de santé", "state"),
+        "interlock": Channel("code", "Interverrouillage", "state"),
+        "grid_relay": Channel("code", "Relais réseau", "state"),
+        "wmod": Channel("code", "Mode puissance", "state"),
+        "wmax": Channel("W", "Puissance max active", "other"),
+    }
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)
