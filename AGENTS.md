@@ -47,5 +47,9 @@ One cycle: read the buses in parallel → aggregates, alerts → strategy → ov
 | `channels.py`, `roles.py`, `catalogue.py` | what a channel is; what a device is for the site (`role:`, `parent:`); both, published for the database |
 | `config.py`, `alerts.py`, `spool.py`, `transport/` | site files, alerts, offline buffer, MQTT |
 
+On the web side, `web/includes/ems_web.php` reads what each site shows from
+`web.<site>.yaml` ([docs/web_config.md](docs/web_config.md)); no file of `src/` or `web/`
+names a site or one of its devices.
+
 Paths written `EMS/src/…`, `EMS/config/…` in `docs/` are those of an installed edge
 computer. In a site repository the code is in `EMS/core/src/…`.

@@ -10,7 +10,9 @@ They serve two purposes:
 - **tests**: many tests in `tests/` load them (`devices.b49.yaml`,
   `devices.b52.yaml`, the override samples, the sample strategies), so that a
   change to the core is checked against two real installations;
-- **examples**: they show what a site configuration looks like.
+- **examples**: they show what a site configuration looks like: the devices
+  (`devices.<site>.yaml`), and what the web pages show (`web.<site>.yaml`,
+  [docs/web_config.md](../docs/web_config.md)).
 
 They are **not** what runs on the sites. The authoritative site files live in
 each site's own repository (for B49 and B52: `smartcampus/EMS/config/`, private),

@@ -417,7 +417,7 @@ Nothing a script does may take the EMS down.
 | `control/script-api.php` | server | editor backend (state, save, pull, reload, versions) |
 | `control/script.html` · `assets/js/ems-script.js` · `assets/css/ems-script.css` | website | the editor (served at `/controlb49/script.html`, `/controlb52/…`) |
 | `assets/js/ems-control.js` · `assets/css/ems-control.css` | website | the pilot switch |
-| `assets/js/monitoring.js` | website | *B49 — Signaux externes (prix)* page |
+| `EMS/config/web.<site>.yaml` | website | *B49 — Signaux externes (prix)* page |
 | `sql/migrations/020_ems_scripts.sql` | server | script version history |
 | `sql/migrations/021_signals.sql` | server | virtual `signals_*` devices/channels |
 | `EMS/tests/test_strategy.py` · `test_strategy_collector.py` | both | unit + collector integration tests |

@@ -3,7 +3,8 @@
 Two live, self-explanatory pages for showing the installation to visitors
 (designed to sit on two 1920×1080 screens, one above the other), each with the
 few controls that matter on that site. Same Basic Auth as the control pages
-(configured by the host site).
+(configured by the host site). This page describes those two; what a page shows is
+configuration: [web_config.md](web_config.md).
 
 | Page | Story | Controls |
 |---|---|---|
@@ -207,8 +208,9 @@ EMS's own map, shared with `/controlb49/`.
 | File | Role |
 |---|---|
 | `control/overview.html` | page shell (kiosk header with the funding logos, the drawing — controls included — and the plot) |
-| `control/overview-api.php` | read model (`state`, `day`) + `burst` |
-| `assets/js/ems-overview.js` | everything else; per-site config in `SITES` (nodes, links, model, controls and where they sit, plot) |
+| `web.<site>.yaml` (site repository) | nodes, formulas, controls, plot, texts, logos ([web_config.md](web_config.md)) |
+| `control/overview-api.php` | read model (`layout`, `state`, `day`, `recent`) + `burst` |
+| `assets/js/ems-overview.js` | everything else: the scenes, the kinds of node, the formulas, the drawing |
 | `assets/css/ems-overview.css` | layout (namespaced `.ov-*`, `.dn`, `.dl`, `.dc`, `.dk`); the control bar reuses `ems-control.css` |
 | `assets/js/ems-control.js` | `#dkey/control` deep link (initial selection only) |
 | `EMS/src/smartcampus_ems/scheduler.py`, `command_handler.py` | live burst |

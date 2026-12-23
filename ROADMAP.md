@@ -32,7 +32,8 @@ Contents:
 | R2 buses, parallel reads (1.2.0) | released 2026-12-23; deployed as part of 1.3.0 |
 | `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
 | R3c catalogue (1.4.0) | released; **deployed 2026-12-23** (migration, web, bridge, both Pis) |
-| R3d–R5 | not started |
+| R3d pages from configuration | done 2026-12-23, not released; the campus side waits on its branch `r3d-web-config` |
+| R3e–R5 | not started |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
@@ -60,8 +61,8 @@ Rollback: bridge file `.bak-20261223-1225`, pin and Pis back to 1.3.0; the colum
    reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-5. R3d, then R3e.
-   Read "Before R3d" in § 7 first.
+5. R3e, then release 1.5.0 with R3d. ⛔ Deploying it is a web update only: the campus branch
+   `r3d-web-config` (its two `web.<site>.yaml`) goes in the same commit as the new pin.
 
 ---
 
@@ -189,7 +190,7 @@ SmartCampusEMS/
     control/                      index.html overview.html script.html api.php overview-api.php script-api.php
     monitoring/index.html
     api/monitoring.php
-    includes/                     ems_devices.php ems_stats.php  + host.php db.php (B4)
+    includes/                     ems_devices.php ems_stats.php  + host.php db.php (B4), ems_web.php ems_yaml.php (R3d)
     bin/ems_stats.php
     assets/js/                    ems-control.js ems-overview.js ems-script.js monitoring.js chart-theme.js
     assets/css/                   ems-control.css ems-overview.css ems-script.css
@@ -555,11 +556,19 @@ for a day.
 - **R3c:** T-SQL-3 used to expect that production lacks no migration. It now accepts
   new `ems-*` ones only, and T-SQL-4 runs those over the older schema, twice, and checks
   that the rows are intact. Add the name to `production_stamps.txt` once applied.
-- **Before R3d:** the overview of B49 shows a *simulated* house
-  (`signals_b49.house_demand_w`) and derives its grid from it, and takes PV as
-  AC output + battery charge. The roles describe the measured site. R3d must keep
-  the page as it is, so it needs a way to say "this page shows the simulated house"
-  in the `web:` section.
+- **R3d:** the `web:` section has its own file, `web.<site>.yaml`, found by its name: it is
+  read by the web server only, so changing a title touches neither the registry nor a
+  Pi, and the host adapter did not have to change.
+- **R3d:** both campus pages keep explicit formulas instead of the roles. B49 shows a
+  *simulated* house and one of its two batteries; B52 reads its battery and its AC
+  chargers from two sources each. Roles serve a node without a formula; R3e shows one.
+- **R3d:** the script keeps what belongs to no site: two scenes (house, building), six
+  kinds of node, two plots. The configuration picks and names; it does not hold coordinates.
+- **R3d:** the references are the whole pages as node draws them, not only the `state`
+  answers (which T-WEB-6 already compares with the old code, as it does all API
+  answers): 26 situations, and all the dashboards.
+- **R3d:** the web YAML reader was replaced: dashboards need commas inside quotes. A test
+  holds it to PyYAML on every site file.
 
 The largest step. Sub-steps, each committed with its tests:
 
@@ -778,7 +787,7 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-WEB-3 | no hooks → `price` null, no `ocpp` key, stats costs null, `unknown_action` | CI | every commit | B5 |
 | T-WEB-4 | host declaring `sc_*` without guards (like smartcampus) → every GET 200 and T-WEB-1 checks | CI | every commit | B5 |
 | T-WEB-5 | production layout (submodule dir, 16 symlinks, example adapter by default path, smartcampus stubs): GETs, hooks, static files | CI | every commit | B5 |
-| T-WEB-6 | parity: import's web code vs this checkout, same stubs and data, `web_snapshot.py pair` strict | CI | every commit | B5 |
+| T-WEB-6 | parity: import's web code vs this checkout, same stubs and data, `web_snapshot.py pair` strict; files rewritten since are listed in `run.sh` (T-R3-pages covers them) | CI | every commit | B5 |
 | T-HOST | `tests/web/check_host_deps.sh` (needs PHP): every require/include in an allowed list, only `sc_config/realtime/db/json`, no `SC_*` / `ov_ocpp_*` | CI | every commit | B4 |
 | T-SNAPT | `tests/test_web_snapshot.py`: pair mode, masking, retry, auth and `denied` probes | CI | every commit | B8 |
 | T-DEP-1 | `assemble.sh` produces the expected file list | CI | every commit | B6 |
@@ -797,7 +806,9 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-BUS | bus serialisation, concurrency, intervals, timeouts, endpoints | CI | every commit | R2 |
 | T-TOP | `ems-top`: snapshot format, fast-mode requests, screens, keys, prompt stop | CI | every commit | E |
 | T-CAT | channel declarations, roles validation, catalogue: content, upsert on MySQL | CI | every commit | R3 |
-| T-R3-grep | no site name in `src/` or `web/` | CI | every commit | R3 |
+| T-R3-pages | the overview (26 situations) and monitoring pages of B49 and B52, drawn in node, same as the 2026-12-23 references | local, CI | every commit | R3d |
+| T-R3-web | `web.<site>.yaml`: reader same as PyYAML, formulas, error messages, powers from roles, every named device, channel and control exists | local, CI | every commit | R3d |
+| T-R3-grep | no site name in `src/` or `web/` | local, CI | every commit | R3 |
 | T-DEMO | demo site end to end (collector + pages) | CI | every commit | R3 |
 | T-MAP | register maps: replay identical, schema valid | CI | every commit | R4 |
 | T-CTRL | control kinds: old blocks unchanged, new kinds, decimals end to end | CI | every commit | R5 |

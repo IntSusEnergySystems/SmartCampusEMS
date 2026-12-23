@@ -5,6 +5,34 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- `web.<site>.yaml`: what the web pages of a site show: titles, the overview (nodes,
+  formulas, controls, plot, logos), the monitoring dashboards, the batteries with daily
+  statistics. [docs/web_config.md](docs/web_config.md). A node of the overview without a
+  formula takes its power from the roles of the registry.
+- `overview-api.php?action=layout` and `/api/monitoring.php?action=layout[&site=…]`.
+
+### Changed
+- No site or device of B49 and B52 is named in the code any more. Their pages are drawn
+  as before (26 situations of the overview, all dashboards, all API answers compared).
+- A `config.yaml` without `site:` stops the collector with a message. It used to publish
+  as `b49`.
+
+### Fixed
+- The YAML reader of the web pages kept the quotes of a value followed by a comment, and
+  cut a quoted text at its commas inside `{…}`. No current site file was affected.
+
+### Production impact
+- DB migrations: none. Bridge: none.
+- Edge: no restart needed. If updated: check that `config.yaml` has `site:`.
+- Web: update, **with the site change below in the same pull**. Pages open during the
+  update go on working until they are reloaded.
+- Site changes required: add `web.b49.yaml` and `web.b52.yaml` to the site configuration.
+  Without them the overview pages say that they are not configured and the monitoring
+  menu is empty; the control pages work.
+- The before/after snapshot shows differences in the HTML, JavaScript and CSS files, and in no
+  API answer.
+
 ## 1.4.0 — 2026-12-23
 
 ### Added

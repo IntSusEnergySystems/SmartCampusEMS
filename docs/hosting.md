@@ -16,7 +16,7 @@ The file must return an associative array:
 
 ```php
 return [
-    'site_config_dir' => '/path/to/site/config',   // holds devices.<site>.yaml
+    'site_config_dir' => '/path/to/site/config',   // holds devices.<site>.yaml and web.<site>.yaml (docs/web_config.md)
     'db' => [
         'host'    => '127.0.0.1',
         'name'    => 'smartcampus',

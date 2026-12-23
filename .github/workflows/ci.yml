@@ -28,6 +28,12 @@ jobs:
       - run: find web examples tests/web -name '*.php' -print0 | xargs -0 -n1 php -l
       - run: for f in web/assets/js/*.js; do node --check "$f"; done
       - run: bash tests/web/check_host_deps.sh
+      - name: Pages drawn from the site configuration (T-R3-pages, T-R3-web)
+        run: |
+          set -o pipefail                 # tee must not hide a failure
+          pip install --break-system-packages -r requirements.txt
+          PYTHONPATH=src python3 -m unittest tests.test_web_pages tests.test_web_config 2>&1 | tee /tmp/pages.log
+          ! grep -q skipped /tmp/pages.log
   public:
     runs-on: ubuntu-24.04
     steps:

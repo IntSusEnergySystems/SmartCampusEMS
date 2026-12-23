@@ -63,5 +63,5 @@ a thin spread: worth checking whether the cabinet heating can be tuned.
 | API | `/api/monitoring.php?action=stats&device=sigen_b52_stack&days=30` — fills a missing recent day itself (≤ 3) |
 | Widget | `assets/js/monitoring.js` → `battery_stats`, styles in `assets/css/style.css` (`.bstats*`) |
 
-Another battery: add it to `EMS_STATS_BATTERIES` (device, site, price channel,
-first day) and a `battery_stats` widget on its page.
+Another battery: add it to `stats:` in `web.<site>.yaml` (device, price channel, first
+day) with a `battery_stats` widget on its page ([web_config.md](web_config.md)).
