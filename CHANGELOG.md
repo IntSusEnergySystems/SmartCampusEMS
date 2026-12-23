@@ -5,7 +5,7 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
-## 1.2.0 — not tagged yet
+## 1.2.0 — 2026-12-23
 
 ### Added
 - Buses (`buses.py`): the devices of one address (or of one RS485 line named
