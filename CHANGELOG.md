@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.4.0 — 2026-12-23
+
 ### Added
 - The device catalogue: at start, each collector publishes its devices (role, label,
   parent) and channels (label, unit, kind, sign) on `smartcampus/<site>/catalogue`,
