@@ -14,7 +14,8 @@ runs since 2026-12-23 (reading only). What is released, deployed and next: top o
 | I want to… | Go to |
 |---|---|
 | change the code, as a person or an AI agent | [AGENTS.md](AGENTS.md): rules, commands, code map |
-| add a device type | `src/smartcampus_ems/drivers/__init__.py` (three steps) and `drivers/eem_ma371.py`, the shortest example |
+| add a Modbus meter or sensor (reading only) | a register map, no code: `src/smartcampus_ems/maps/eem_ma371.yaml` is the example, `drivers/modbus_map.py` the format |
+| add another device type | `src/smartcampus_ems/drivers/__init__.py` (three steps) and `drivers/solaredge.py`; controls: `Driver.controls()` in `drivers/base.py` |
 | add a device of a known type, or a site | `devices.<site>.yaml` in the site's repository; examples in [config/](config/README.md) |
 | choose what the web pages show | [docs/web_config.md](docs/web_config.md) |
 | write a control strategy | [docs/ems_strategy.md](docs/ems_strategy.md) |

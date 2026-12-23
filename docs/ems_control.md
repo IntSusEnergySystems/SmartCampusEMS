@@ -135,6 +135,30 @@ single-subsystem devices keep the flat v1 form:
     # renegotiate a direct-charge session: docs/V2G_charging.md §8)
 ```
 
+**Other kinds of controls** (`kind:`, default `power`, the slider above):
+
+```yaml
+      - { id: pump, kind: switch, label: Circulateur, measure: { channel: pump_on } }
+      - id: room
+        kind: temperature
+        label: Séjour
+        temperature: { min: 5, max: 25.5, step: 0.5 }     # °C; min and max required
+        measure: { channel: room_temperature }
+      - id: program
+        kind: mode
+        label: Programme
+        modes:                       # words of the driver, in the order of the buttons
+          - { mode: eco, label: "Éco" }
+          - { mode: off, label: "Arrêt" }
+```
+
+A temperature is the same slider with decimals. A switch (Arrêt, Marche) and a choice
+of modes show one button per state in place of the slider; « Appliquer » sends the state
+chosen. All can be planned and released like a power. The driver says the kind of each of
+its controls (`Driver.controls()`, `drivers/base.py`); a block that says another kind is
+left out of the strategy, with a warning in the journal. Off is a setpoint (`mode: off`),
+different from releasing (`mode: none`).
+
 `control/api.php?action=devices` parses this file (small YAML-subset parser —
 no PHP extension needed) and returns one `controls[]` entry per item; the Pi
 re-validates every command against the driver's `controls()` map (per
@@ -160,6 +184,11 @@ alone works when only one control owns it, e.g. `limit` → SMA `pv`):
 | `sigen_b52_stack` | `ess` | `charge` (W 0–50000), `discharge` (W) | `remote_ems` |
 | `sigen_b52_dc_152..156` | `ev` | `charge` (W max 0–25000), `discharge` (W max) | `charger_on`, `charger_off` |
 | `solaredge_b52_inv_1..3` | `pv` | `limit` (% 0–100) | — |
+
+Same words for every device: a switch has `on` and `off` (value-less), a temperature has
+`temperature` (°C, decimal, may be negative). In `data/override.yaml` the EMS writes
+`mode: "on"`, because YAML reads a bare `on` as true; written by hand without quotes, it
+is understood too.
 
 **B52 specifics** (same code, different registry):
 

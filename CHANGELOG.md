@@ -5,6 +5,32 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- **Register maps**: a Modbus device that is only read is described in
+  `src/smartcampus_ems/maps/<name>.yaml` (blocks, addresses, types, units) and used with
+  `type: modbus_map`, `map: <name>`; no code. The EEM-MA371 meter is the first; its type
+  `eem_ma371` stays, and it sends the same requests and gives the same readings.
+- **Controls that are not a power**: `kind: switch` (on, off), `temperature` (°C, decimals)
+  and `mode` (a choice). From the control page, its planning, `data/override.yaml` and the
+  strategy (`on()`, `off()`, `set_temperature()`, `set_mode()`) to the driver.
+  [docs/ems_control.md](docs/ems_control.md). No device of B49 or B52 uses them yet.
+
+### Changed
+- The EEM-MA371 obeys `timeout_s` of its site file, like the other devices.
+- A Modbus float that is not a number is a missing value for the EEM-MA371.
+
+### Fixed
+- **A strategy that asked for NaN got the maximum**: `charge(float("nan"))` charged at full
+  power, without a message. It is now a script error. Present in every version so far.
+- A bare `mode: on` or `mode: off` in `data/override.yaml`, which YAML reads as true or
+  false, is understood.
+
+### Production impact
+- DB migrations: none. Bridge: none.
+- Edge: update and restart both Pis (same requests to the devices).
+- Web: update; the pages and API answers of B49 and B52 are the same.
+- Site changes: none.
+
 ## 1.5.0 — 2026-12-23
 
 ### Added

@@ -169,17 +169,22 @@ single-control devices.
 | `.auto` / `.pilot` | is this control handed to the strategy? |
 | `.measured` | last measured power, slider convention (**+ = charge**) |
 | `.soc` | last SoC of this control (%) |
+| `.kind` | `"power"`, `"switch"`, `"temperature"` or `"mode"` |
 | `.min` `.max` `.unit` `.label` `.modes` | from the device YAML / driver |
 | `.applied` | setpoint currently in force, whatever its source |
 | `.charge(v, target_soc=None, note="")` | charge / absorb `v` (≥ 0) |
 | `.discharge(v, target_soc=None, note="")` | discharge / export `v` (≥ 0) |
 | `.limit(pct)` | curtail (SMA `pv`) |
 | `.power(signed)` | `>0` charge, `<0` discharge, `0` release — `0` W on a `zero: hold` control (Sigen DC chargers), like the slider |
+| `.on()` `.off()` | a switch. Off is a setpoint; `.release()` lets go |
+| `.set_temperature(v)` | °C, decimals kept |
+| `.set_mode(mode)` | one of `.modes` |
 | `.action(mode)` | value-less action (`wake`, `charger_on`, `remote_ems`…) |
 | `.release()` | explicitly request nothing (same as not calling anything) |
 
 Values are **clamped** to the YAML slider bounds with a warning in the console.
-An unsupported mode raises `StrategyError`, reported as a script error rather
+An unsupported mode, or a value that is not a number (NaN included), raises
+`StrategyError`, reported as a script error rather
 than crashing anything. Two calls on the same control in one cycle: the last
 one wins.
 

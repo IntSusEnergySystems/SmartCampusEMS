@@ -33,7 +33,7 @@ Contents:
 | `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
 | R3c catalogue (1.4.0) | released; **deployed 2026-12-23** (migration, web, bridge, both Pis) |
 | R3d pages from configuration, R3e demo site, repeated commands fixed (1.5.0) | released; **deployed 2026-12-23** (web 13:09, both Pis 14:20) |
-| R4, R5 | not started |
+| R4 register maps, R5 kinds of controls | done 2026-12-23 on `main`; **not released, not deployed** |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
@@ -70,7 +70,7 @@ setpoint, pilot and configuration files unchanged. The day-ahead price service a
    reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-5. R4.
+5. Release 1.6.0 (R4 and R5), then ⛔ deploy it: web and both Pis, no migration, no bridge.
 
 ---
 
@@ -645,6 +645,14 @@ columns stay (nullable, ignored by old code).
    channel has a unit and a kind); a second, synthetic meter map with its own
    fixture shows criterion 2.
 
+**Done 2026-12-23.** The format is described in `drivers/modbus_map.py`. Decisions:
+- Types are `u16`, `s16`, and `u32`, `s32`, `f32` followed by `_hi_lo` or `_lo_hi` (word
+  order). No `sigen_s32`: drivers that also write stay code.
+- `eem_ma371` is a type of its own bound to its map, so no site file changes.
+- A device whose map has an error is left out at start-up, with an error in the journal
+  naming the map and the channel; the other devices run.
+- A float that is not a number is a missing value. The meter now obeys `timeout_s`.
+
 ### R5 — general controls (MINOR; edge restart + web)
 
 1. `ControlInfo.kind`: `power` (today's controls), `switch` (on/off),
@@ -658,6 +666,20 @@ columns stay (nullable, ignored by old code).
    `ControlInfo` as before (golden); the new kinds parse; B5 contract tests
    extended with a decimal setpoint; strategy samples and the smartcampus site
    tests still pass; `override.yaml` round trip for the new kinds.
+
+**Done 2026-12-23.** Decisions:
+- The driver says the kind of each control, because the edge computer has the last word;
+  the site file repeats it for the web pages. If they differ, the strategy leaves the
+  control out, with a warning.
+- The words are fixed: `on`/`off`; `temperature` with `temperature_c`, rounded to 0.01 °C.
+  Drivers no longer need other words to avoid YAML's reading of `on` and `off` (the
+  house's driver does; it may keep them).
+- Off is a setpoint, different from a release.
+- The page checks the bounds of a temperature; the driver must check its own, as for a power.
+- Found on the way: NaN asked by a strategy became the maximum, for powers too. Now an error.
+- Checked: B49 and B52 give the same `ControlInfo`, API answers and drawn control pages (7
+  situations, requests sent included); the boiler of the demo site goes from the page to
+  the device and back in CI. The overview has cards for powers only.
 
 ---
 
