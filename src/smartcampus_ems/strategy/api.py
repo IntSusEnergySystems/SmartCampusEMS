@@ -40,6 +40,9 @@ control id of the same YAML file (``inverter`` / ``battery``)::
     bat.release()                       # hand the control back to the base logic
     ems.control("inverter", "pv").limit(60)         # curtailment, %
     ems.control("charger").action("wake")            # value-less action
+    ems.control("pump").on(); ems.control("pump").off()
+    ems.control("room").set_temperature(20.5)        # °C, decimals kept
+    ems.control("boiler").set_mode("eco")
 
 Prices (day-ahead, €/MWh — see signals/dayahead.py)::
 
@@ -73,10 +76,11 @@ Semantics that matter
 from __future__ import annotations
 
 import logging
+import math
 from datetime import datetime, timedelta
 from typing import Any, Iterable, Mapping, Sequence
 
-from smartcampus_ems.strategy.model import ControlInfo, Request, StrategyError
+from smartcampus_ems.strategy.model import KIND_TEMPERATURE, ControlInfo, Request, StrategyError
 
 log = logging.getLogger(__name__)
 
@@ -264,6 +268,11 @@ class ControlHandle:
         return self._info.label or self._info.describe()
 
     @property
+    def kind(self) -> str:
+        """``"power"``, ``"switch"``, ``"temperature"`` or ``"mode"``."""
+        return self._info.kind
+
+    @property
     def unit(self) -> str:
         return self._info.unit
 
@@ -381,6 +390,22 @@ class ControlHandle:
         self._ctx.record(Request(self._info.device, self._info.control, mode, None, None, note))
         return self
 
+    def on(self, *, note: str = "") -> "ControlHandle":
+        """Switch on (kind ``switch``)."""
+        return self.action("on", note=note)
+
+    def off(self, *, note: str = "") -> "ControlHandle":
+        """Switch off: a setpoint like another. ``release()`` lets go instead."""
+        return self.action("off", note=note)
+
+    def set_mode(self, mode: str, *, note: str = "") -> "ControlHandle":
+        """Choose one of :attr:`modes` (kind ``mode``)."""
+        return self.action(mode, note=note)
+
+    def set_temperature(self, value: float, *, note: str = "") -> "ControlHandle":
+        """Setpoint in °C, clamped to the bounds of the site registry."""
+        return self._request("temperature", value, self._info.min, self._info.max, None, note)
+
     def release(self) -> "ControlHandle":
         """Explicitly ask for no setpoint (identical to requesting nothing)."""
         self._ctx.drop(self._info.key)
@@ -406,18 +431,23 @@ class ControlHandle:
             numeric = float(value)
         except (TypeError, ValueError):
             raise StrategyError(f"{self._info.describe()}: {mode} needs a number, got {value!r}")
+        if math.isnan(numeric):         # the clamping below would make it the maximum
+            raise StrategyError(f"{self._info.describe()}: {mode} needs a number, got {value!r}")
         clamped = max(low, min(high, numeric))
+        decimal = self._info.kind == KIND_TEMPERATURE
+        shown = ".1f" if decimal else ".0f"
         if abs(clamped - numeric) > 1e-6:
             self._ctx.log(
-                f"{self._info.describe()}: {mode} {numeric:.0f} {self._info.unit} "
-                f"hors bornes → {clamped:.0f} {self._info.unit}",
+                f"{self._info.describe()}: {mode} {numeric:{shown}} {self._info.unit} "
+                f"hors bornes → {clamped:{shown}} {self._info.unit}",
                 level="warning",
             )
         soc = None
         if target_soc is not None:
             soc = int(max(self._info.soc_min, min(self._info.soc_max, float(target_soc))))
         self._ctx.record(
-            Request(self._info.device, self._info.control, mode, int(round(clamped)), soc, note)
+            Request(self._info.device, self._info.control, mode,
+                    clamped if decimal else int(round(clamped)), soc, note)
         )
         return self
 

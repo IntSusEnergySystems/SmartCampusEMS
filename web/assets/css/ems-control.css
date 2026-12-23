@@ -283,6 +283,9 @@
   pointer-events: none;
 }
 
+/* --- a switch or a choice of modes: buttons in place of the slider --- */
+.ems-choice { display: flex; flex-wrap: wrap; gap: .4rem; min-width: 0; }
+
 /* --- the slider itself (custom rail + native input on top) --- */
 .ems-track {
   --tw: 20px;              /* thumb width, used for the fill/marker maths */
@@ -535,7 +538,7 @@
   .ems-when { grid-area: when; }
   .ems-soc--min { grid-area: socmin; }
   .ems-soc--max { grid-area: socmax; }
-  .ems-track { grid-area: track; }
+  .ems-track, .ems-choice { grid-area: track; }
   .ems-value { grid-area: value; justify-content: flex-start; }
   .ems-val { text-align: left; }
   .ems-rowact { grid-area: act; }

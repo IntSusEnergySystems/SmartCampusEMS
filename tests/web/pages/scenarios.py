@@ -4,6 +4,7 @@ sites of config/."""
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 
 MIDNIGHT = 1766444400            # 2025-12-23 00:00 in Brussels
@@ -143,4 +144,65 @@ def build() -> list[dict[str, Any]]:
         scenario("nothing measured", "b52", {}, price=None, ocpp=None, strategy=STOPPED),
         scenario("old measurements", "b52", v52(), ages={"eniris_b52": 400, "sigen_b52_stack": 5}, ocpp=OCPP),
         scenario("fast mode", "b52", v52(), live=LIVE, controls=C52, ocpp=OCPP),
+    ]
+
+
+# ------------------------------------------------------------ the control page
+
+APPLY, RESTORE = {"click": ".ems-icon--apply"}, {"click": ".ems-icon--del"}
+
+
+def iso(seconds: int) -> str:
+    return datetime.fromtimestamp(NOW + seconds, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def queued(number: int, device: str, mode: str, params: dict[str, Any], at: int | None = None) -> dict[str, Any]:
+    return {"id": number, "device": device, "mode": mode, "params": params, "status": "pending" if at else "done",
+            "result": None if at else "ok", "execute_at": iso(at) if at else None, "created_at": iso(-60),
+            "sent_at": None, "done_at": None}
+
+
+def control_page(name: str, devices: dict[str, Any], target: str, latest: dict[str, tuple[float, str]],
+                 setpoints: dict[str, Any] | None = None, commands: list[dict[str, Any]] = (),
+                 steps: list[dict[str, Any]] = ()) -> dict[str, Any]:
+    """The page opened on ``target`` (device/control), then ``steps`` done on it."""
+    device = target.split("/")[0]
+    rows = {channel: {"value": value, "unit": unit, "ts": iso(-20)} for channel, (value, unit) in latest.items()}
+    series = {channel: [value * i / 10 for i in range(10)] for channel, (value, _) in latest.items()}
+    answers = {
+        "devices": devices, "latest": {"ok": True, "available": True, "ts": iso(-20), "data": {device: rows}},
+        "setpoint": {"ok": True, "available": True, "ts": iso(-10), "setpoints": setpoints or {}},
+        "schedule": {"ok": True, "commands": [c for c in commands if c["execute_at"]]},
+        "history": {"ok": True, "commands": list(commands)},
+        "series": {"ok": True, "available": True, "bucketSec": 180, "series": series,
+                   "labels": [iso(180 * (i - 10)) for i in range(10)],
+                   "units": {channel: unit for channel, (_, unit) in latest.items()}}}
+    return {"name": name, "site": devices["site"], "now": NOW, "hash": f"#{target}", "answers": answers,
+            "steps": list(steps)}
+
+
+def build_control(b49: dict[str, Any], b52: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every sort of control the two sites have."""
+    sma = {"battery_power": (1180.4, "W"), "battery_soc": (41, "%"), "ac_power": (2210, "W")}
+    held = {"sma_b49": {"battery": {"command": "battery_charge", "mode": "charge", "params": {"power_w": 2500},
+                                    "control": "battery", "expires_at": "", "note": "essai", "target_soc": 60}}}
+    later = [queued(12, "sma_b49", "discharge", {"control": "battery", "value": 1500, "target_soc": 20}, 3600),
+             queued(11, "sma_b49", "none", {"control": "battery"}, 7200),
+             queued(10, "sma_b49", "limit", {"control": "pv", "value": 60})]
+    auto = {"ambibox_b49": {"": {"command": "charge", "mode": "charge", "params": {"power_w": 6000}, "control": "",
+                                 "expires_at": "", "note": "", "source": "script"}},
+            "_strategy": {"state": "ok", "pilot": {"ambibox_b49": "auto", "sma_b49/battery": "manual"},
+                          "conflicts": ["sma_b49/battery est en pilotage manuel — consigne « charge 900 » ignorée"]}}
+    return [
+        control_page("battery, held and planned", b49, "sma_b49/battery", sma, held, later, [APPLY, RESTORE]),
+        control_page("battery, new value", b49, "sma_b49/battery", sma, steps=[
+            {"set": ".ems-val", "value": "−1 240"}, APPLY, {"set": ".ems-val", "value": "0"}, APPLY,
+            {"click": "#tl-add"}]),
+        control_page("curtailment in %", b49, "sma_b49/pv", sma, steps=[{"set": ".ems-val", "value": "60"}, APPLY]),
+        control_page("driven by the strategy", b49, "ambibox_b49", {
+            "ac_power": (-5900, "W"), "vehicle_soc": (55, "%")}, auto),
+        control_page("refused request", b49, "sma_b49/battery", sma, auto),
+        control_page("zero is a setpoint", b52, "sigen_b52_dc_152/ev", {"dc_output_power": (7000, "W")},
+                     steps=[{"set": ".ems-val", "value": "0"}, APPLY]),
+        control_page("PV inverter", b52, "solaredge_b52_inv_1", {"ac_power": (12000, "W")}),
     ]

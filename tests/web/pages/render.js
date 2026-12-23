@@ -1,6 +1,7 @@
 /* Runs a page of web/ in node and returns what it shows.
      node render.js overview  <root> <scenarios.json>   → {name: {page, charts}}
      node render.js monitoring <root> <layout.json|->   → the dashboards the page uses
+     node render.js control    <root> <scenarios.json>  → {name: {page, charts, posts}}
    <root> is a checkout: its HTML, its scripts. The server's answers come from
    the scenarios file, so nothing here needs a server or a database. */
 "use strict";
@@ -37,9 +38,9 @@ function browser({ html, url, now, answer }) {
     localStorage: { getItem: () => null, setItem() {} },
     Path2D: class {}, requestAnimationFrame() {}, getComputedStyle: () => ({ fontFamily: "sans" }),
     setTimeout: (f, ms) => timers.push(ms), clearTimeout() {}, setInterval: () => 0, clearInterval() {},
-    fetch: async (u) => {
+    fetch: async (u, options) => {
       const q = new URL(u, location);
-      const body = answer(q);
+      const body = answer(q, options && options.body && JSON.parse(options.body));
       return { ok: body !== undefined, status: body === undefined ? 404 : 200, json: async () => body };
     },
     addEventListener() {},
@@ -73,6 +74,35 @@ async function overview(root, scenarios) {
   return out;
 }
 
+/** A scenario's `steps` are clicks ({click: selector}) and entries ({set: selector,
+    value}) made one after the other once the page is drawn. */
+async function control(root, scenarios) {
+  const html = fs.readFileSync(path.join(root, "web/control/index.html"), "utf8");
+  const out = {};
+  for (const s of scenarios) {
+    const posts = [];
+    const b = browser({ html, url: `/control${s.site}/${s.hash || ""}`, now: s.now, answer: (q, body) => {
+      if (body) { posts.push([q.searchParams.get("action"), body]); return { ok: true, id: 100 + posts.length }; }
+      return s.answers[q.searchParams.get("action")];
+    } });
+    await boot(b, root, ["ems-control.js"]);
+    for (const step of s.steps || []) {
+      const node = b.document.querySelector(step.click || step.set);
+      if (!node) throw new Error(`${s.name}: nothing matches ${step.click || step.set}`);
+      if (step.set) node.value = step.value;
+      for (const f of node.listeners[step.set ? "change" : "click"] || []) await f();
+      for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    }
+    out[s.name] = {
+      page: serialize(b.document.querySelector("body")).split("\n").filter(Boolean),
+      status: b.document.getElementById("cmd-status").textContent,
+      posts,
+      charts: b.charts.map((c) => plain({ data: c.data, options: c.options })),
+    };
+  }
+  return out;
+}
+
 async function monitoring(root, layout) {
   const html = fs.readFileSync(path.join(root, "web/monitoring/index.html"), "utf8");
   const b = browser({ html, url: "/monitoring/", now: 1766500000,
@@ -88,6 +118,6 @@ async function monitoring(root, layout) {
 
 const [what, root, file] = process.argv.slice(2);
 const input = file && file !== "-" ? JSON.parse(fs.readFileSync(file, "utf8")) : undefined;
-({ overview, monitoring })[what](root, input).then(
+({ overview, monitoring, control })[what](root, input).then(
   (r) => process.stdout.write(JSON.stringify(r, null, 1) + "\n"),
   (e) => { console.error(e); process.exit(1); });

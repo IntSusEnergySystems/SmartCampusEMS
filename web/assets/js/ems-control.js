@@ -36,6 +36,11 @@
      - Slider at 0 on a bidirectional device = mode "none" = restore —
        unless the control declares `zero: hold` (Sigen DC chargers): there
        0 is a real 0 W setpoint and ↺ is the only release.
+     - A control may set something else than a power (`kind` in the YAML):
+       a temperature is the same slider in °C with decimals; a switch or a
+       choice of modes has one button per state in place of the slider
+       (`choices`: the value of a line is then the index of its state, -1
+       for none). Both can be scheduled like the rest.
      - Value-less actions (wake, charger_on…) are standalone buttons:
        they are never part of the schedule. Control-scoped buttons sit
        in the level-2 banner; device-level ones in the side card.
@@ -108,13 +113,17 @@ function fmtSigned(v) {
   return (n > 0 ? "+" : n < 0 ? "−" : "") + fmtInt(Math.abs(n));
 }
 
-/** Signed only where the sign carries meaning (bidirectional devices). */
-function fmtValue(v, signed) {
+/** Signed only where the sign carries meaning (bidirectional devices); whole
+    numbers, except a temperature. */
+function fmtValue(v, signed, unit) {
+  if (unit === "°C") {
+    return (Number(v) || 0).toLocaleString(EMS_CONTROL.locale, { minimumFractionDigits: 1, maximumFractionDigits: 2 });
+  }
   return signed ? fmtSigned(v) : fmtInt(v);
 }
 
 function fmtWithUnit(v, unit, signed) {
-  return `${fmtValue(v, signed !== false)} ${unit || ""}`.trim();
+  return `${fmtValue(v, signed !== false, unit)} ${unit || ""}`.trim();
 }
 
 /** Parse what the operator typed in a value field (spaces, +, −, comma). */
@@ -273,10 +282,11 @@ function defaultControl(dkey) {
 /** Every mode word a control understands (power directions + action buttons). */
 function controlModes(c) {
   const modes = [];
-  if (c && c.power) {
+  if (c && c.power && !c.choices) {
     modes.push(c.power.charge_mode);
     if (c.power.discharge_mode) modes.push(c.power.discharge_mode);
   }
+  (c && c.choices || []).forEach((a) => modes.push(a.mode));
   (c && c.actions || []).forEach((a) => modes.push(a.mode));
   return modes;
 }
@@ -330,16 +340,17 @@ function isBidirectional(p) {
  * Where a slider sits when nothing is being asked of the device: 0 for a
  * bidirectional one (neither charging nor discharging), but the *top* of the
  * scale for a curtailment slider — 100 % on the SMA means "no limit", while
- * 0 % would mean "PV fully curtailed".
+ * 0 % would mean "PV fully curtailed". No state at all for a switch.
  */
 function neutralValue(p) {
+  if (p.choices) return -1;
   if (isBidirectional(p)) return 0;
   return p.unit === "%" ? p.max : p.min;
 }
 
 function clampStep(v, p) {
   const step = p.step || 1;
-  const n = Math.round((Number(v) || 0) / step) * step;
+  const n = Number((Math.round((Number(v) || 0) / step) * step).toFixed(2));
   return Math.max(p.min, Math.min(p.max, n));
 }
 
@@ -355,6 +366,7 @@ function measuredValue() {
   if (!spec || !spec.measure || !spec.power) return null;
   const r = latestReading(spec.measure.channel);
   if (!r || r.value === null || r.value === undefined) return null;
+  if (spec.power.choices) return spec.kind === "switch" ? (Number(r.value) ? 1 : 0) : null;
   if ((spec.measure.unit || r.unit) !== spec.power.unit) return null;
   return Number(r.value) * (spec.measure.scale || 1);
 }
@@ -378,7 +390,7 @@ function measuredDisplay() {
  * driver's own param key (`power_w`, `percent` — see the drivers' mode_map()),
  * so both spellings have to be understood here.
  */
-const POWER_PARAM_KEYS = ["value", "power_w", "percent"];
+const POWER_PARAM_KEYS = ["value", "power_w", "percent", "temperature_c"];
 
 function paramValue(params) {
   const p = params || {};
@@ -407,6 +419,10 @@ function appliedSetpoint() {
   }
   if (!ov || !ov.command || ov.command === "none") return null;
   const p = spec.power;
+  if (p.choices) {
+    const i = p.choices.findIndex((c) => c.mode === (ov.mode || ov.command));
+    return i < 0 ? null : { value: i, target_soc: null };
+  }
   const raw = paramValue(ov.params);
   if (raw === null) return null;                       // action-mode override
   // The mirror carries the generic mode word (`mode`) next to the driver-level
@@ -438,10 +454,12 @@ function summarize(dkey, mode, params) {
     charge: "Charge", discharge: "Décharge", limit: "Limitation",
     wake: "Réveil borne", charger_on: "Démarrage borne DC",
     charger_off: "Arrêt borne DC", remote_ems: "Remote EMS", none: "Restaurer",
+    temperature: "Température",
   };
-  let out = labels[mode] || mode;
   // Prefix the control on multi-control devices: "Batterie ESS · Charge 2 kW"
   const cid = entryControl({ mode, params: p }, dkey);
+  const choices = (cid !== null && (controlSpec(dkey, cid) || {}).choices) || [];
+  let out = (choices.find((c) => c.mode === mode) || {}).label || labels[mode] || mode;
   if (cid && isMultiControl(dkey)) {
     out = `${controlLabel(dkey, cid)} · ${out}`;
   }
@@ -449,7 +467,7 @@ function summarize(dkey, mode, params) {
   const v = paramValue(p);
   if (v !== null) {
     const unit = (cspec && cspec.power && cspec.power.unit) || "";
-    out += ` ${fmtInt(v)}${unit ? " " + unit : ""}`;
+    out += ` ${fmtValue(v, false, unit)}${unit ? " " + unit : ""}`;
   }
   if (p.target_soc !== undefined) out += ` · arrêt à ${p.target_soc} % SoC`;
   if (p.duration_s) {
@@ -826,7 +844,8 @@ function renderScale() {
   const socCellMax = '<span class="ems-scale__hint">SoC max</span>';
   const bar = bidir
     ? `<div class="ems-scale__bar"><span>← décharge ${fmtInt(Math.abs(p.min))} ${esc(p.unit)}</span><span>0</span><span>charge ${fmtInt(p.max)} ${esc(p.unit)} →</span></div>`
-    : `<div class="ems-scale__bar"><span>${fmtInt(p.min)} ${esc(p.unit)}</span><span>·</span><span>${fmtInt(p.max)} ${esc(p.unit)}</span></div>`;
+    : p.choices ? `<div class="ems-scale__bar"></div>`
+    : `<div class="ems-scale__bar"><span>${fmtWithUnit(p.min, p.unit, false)}</span><span>·</span><span>${fmtWithUnit(p.max, p.unit, false)}</span></div>`;
   box.innerHTML = `<span class="ems-scale__hint">Quand</span>` +
     (spec.soc ? socCell : "") + bar + (spec.soc ? socCellMax : "") +
     `<span class="ems-scale__hint">Consigne</span><span></span>`;
@@ -853,6 +872,7 @@ function rowFromCommand(c) {
   const params = c.params || {};
   let value = paramValue(params) || 0;
   if (c.mode === "none") value = neutralValue(p);
+  else if (p.choices) value = p.choices.findIndex((x) => x.mode === c.mode);
   else if (p.discharge_mode && c.mode === p.discharge_mode) value = -value;
   const row = makeRow({ key: `cmd-${c.id}`, id: c.id, at: new Date(c.execute_at), value });
   if (spec.soc && params.target_soc !== undefined) {
@@ -994,6 +1014,21 @@ function timelineBusy() {
   return !!(a && a !== document.body && el("tl-rows").contains(a));
 }
 
+/** One button per state of a switch or a choice of modes, in place of the slider. */
+function choiceButtons(row, choices) {
+  const box = document.createElement("div");
+  box.className = "ems-choice";
+  choices.forEach((c, i) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ems-pilot__btn";
+    btn.textContent = c.label;
+    btn.addEventListener("click", () => { row.value = i; row.dirty = true; updateRow(row); });
+    box.appendChild(btn);
+  });
+  return box;
+}
+
 function rowNode(row) {
   const spec = currentSpec();
   const node = document.createElement("div");
@@ -1053,7 +1088,7 @@ function rowNode(row) {
   range.min = spec.power.min;
   range.max = spec.power.max;
   range.step = spec.power.step;
-  range.setAttribute("aria-label", "Consigne de puissance");
+  range.setAttribute("aria-label", spec.kind === "temperature" ? "Consigne de température" : "Consigne de puissance");
   range.addEventListener("input", () => {
     row.value = clampStep(range.value, spec.power);
     row.dirty = true;
@@ -1061,22 +1096,27 @@ function rowNode(row) {
   });
   range.addEventListener("pointerdown", () => { state.dragging = true; });
   track.appendChild(range);
-  node.appendChild(track);
+  node.appendChild(spec.power.choices ? choiceButtons(row, spec.power.choices) : track);
 
   mkSoc("max");
 
   const value = document.createElement("div");
   value.className = "ems-value";
-  value.innerHTML = `<input type="text" class="ems-val" inputmode="numeric" aria-label="Consigne (valeur exacte)" />` +
+  if (!spec.power.choices) value.innerHTML = `<input type="text" class="ems-val" inputmode="${spec.kind === "temperature" ? "decimal" : "numeric"}" aria-label="Consigne (valeur exacte)" />` +
     `<span class="ems-value__unit">${esc(spec.power.unit)}</span>`;
   const val = value.querySelector(".ems-val");
-  val.addEventListener("focus", () => { val.value = String(Math.round(row.value)); val.select(); });
-  val.addEventListener("change", () => {
-    const n = parseSigned(val.value);
-    if (n !== null) { row.value = clampStep(n, spec.power); row.dirty = true; }
-    updateRow(row);
-  });
-  val.addEventListener("blur", () => updateRow(row));
+  if (val) {
+    val.addEventListener("focus", () => {
+      val.value = String(spec.kind === "temperature" ? row.value : Math.round(row.value));
+      val.select();
+    });
+    val.addEventListener("change", () => {
+      const n = parseSigned(val.value);
+      if (n !== null) { row.value = clampStep(n, spec.power); row.dirty = true; }
+      updateRow(row);
+    });
+    val.addEventListener("blur", () => updateRow(row));
+  }
   node.appendChild(value);
 
   const act = document.createElement("div");
@@ -1103,6 +1143,31 @@ function rowNode(row) {
   return node;
 }
 
+function updateChoices(node, row) {
+  const meas = row.kind === "now" ? measuredValue() : null;
+  node.querySelectorAll(".ems-choice button").forEach((btn, i) => {
+    btn.setAttribute("aria-pressed", String(i === row.value));
+    btn.title = i === meas ? "État mesuré" : "";
+  });
+}
+
+function updateSlider(node, row, p, frac, bidir) {
+  const track = node.querySelector(".ems-track");
+  const meas = row.kind === "now" ? measuredValue() : null;
+  track.style.setProperty("--p", frac(row.value).toFixed(4));
+  track.style.setProperty("--pz", frac(0).toFixed(4));
+  track.style.setProperty("--pm", meas === null ? "-1" : frac(meas).toFixed(4));
+  track.classList.toggle("ems-track--neg", row.value < 0);
+  track.classList.toggle("ems-track--nomeas", meas === null);
+  const range = track.querySelector("input");
+  if (document.activeElement !== range) range.value = String(row.value);
+  range.title = meas === null ? "" : `Mesuré : ${fmtWithUnit(meas, p.unit, bidir)}`;
+
+  const val = node.querySelector(".ems-val");
+  if (document.activeElement !== val) val.value = fmtValue(row.value, bidir, p.unit);
+  val.className = "ems-val " + (row.value > 0 ? "ems-val--pos" : row.value < 0 ? "ems-val--neg" : "");
+}
+
 /** Refresh one row's visuals (no DOM structure change). */
 function updateRow(row) {
   const node = state.nodes.get(row.key);
@@ -1117,20 +1182,7 @@ function updateRow(row) {
   node.classList.toggle("ems-row--dirty", !!row.dirty);
   node.classList.toggle("ems-row--busy", !!row.busy);
 
-  const track = node.querySelector(".ems-track");
-  const meas = row.kind === "now" ? measuredValue() : null;
-  track.style.setProperty("--p", frac(row.value).toFixed(4));
-  track.style.setProperty("--pz", frac(0).toFixed(4));
-  track.style.setProperty("--pm", meas === null ? "-1" : frac(meas).toFixed(4));
-  track.classList.toggle("ems-track--neg", row.value < 0);
-  track.classList.toggle("ems-track--nomeas", meas === null);
-  const range = track.querySelector("input");
-  if (document.activeElement !== range) range.value = String(row.value);
-  range.title = meas === null ? "" : `Mesuré : ${fmtWithUnit(meas, p.unit, bidir)}`;
-
-  const val = node.querySelector(".ems-val");
-  if (document.activeElement !== val) val.value = fmtValue(row.value, bidir);
-  val.className = "ems-val " + (row.value > 0 ? "ems-val--pos" : row.value < 0 ? "ems-val--neg" : "");
+  if (p.choices) updateChoices(node, row); else updateSlider(node, row, p, frac, bidir);
 
   if (spec.soc) {
     const cells = node.querySelectorAll(".ems-soc");
@@ -1251,7 +1303,8 @@ function renderChips() {
   if (m) {
     const bidir = isBidirectional(spec.power);
     const cls = bidir && m.value > 0 ? "ems-chip--pos" : m.value < 0 ? "ems-chip--neg" : "";
-    chips.push(`<span class="ems-chip ${cls}">mesuré <b>${esc(fmtWithUnit(m.value, m.unit, bidir))}</b></span>`);
+    const state = spec.kind === "switch" ? spec.choices[m.value ? 1 : 0].label : fmtWithUnit(m.value, m.unit, bidir);
+    chips.push(`<span class="ems-chip ${cls}">mesuré <b>${esc(state)}</b></span>`);
   }
   if (spec.soc) {
     const r = latestReading(spec.soc.channel);
@@ -1290,13 +1343,17 @@ async function commitRow(row) {
   if (!spec || !spec.power) return;
   const p = spec.power;
   const v = clampStep(row.value, p);
+  const reverse = isBidirectional(p) && v < 0;
   const payload = { device: state.device };
   if (state.control) payload.control = state.control;
-  if (isBidirectional(p) && v === 0 && p.zero !== "hold") {
+  if (p.choices) {
+    if (v < 0) { setStatus("Choisissez d'abord un état.", "err"); return; }
+    payload.mode = p.choices[v].mode;
+  } else if (isBidirectional(p) && v === 0 && p.zero !== "hold") {
     payload.mode = "none";
   } else {
-    payload.mode = v < 0 ? p.discharge_mode : p.charge_mode;
-    payload.value = Math.abs(v);
+    payload.mode = reverse ? p.discharge_mode : p.charge_mode;
+    payload.value = reverse ? -v : v;
     const t = socTarget(spec, v, row.socMin, row.socMax);
     if (t !== null) payload.target_soc = t;
   }
@@ -1473,7 +1530,7 @@ function renderChart() {
   };
   const plan = past.map(() => null).concat(future.map((t) => {
     const v = setpointAt(t);
-    return v === null ? null : v / div;
+    return v === null || (p.choices && v < 0) ? null : v / div;
   }));
   if (past.length && plan[past.length] !== null) plan[past.length - 1] = plan[past.length];
 
@@ -1483,7 +1540,7 @@ function renderChart() {
   const datasets = [];
   if (measure) {
     datasets.push({
-      label: `Mesuré (${measureIsPower ? powerUnit : "kW"})`,
+      label: p.choices ? "Mesuré" : `Mesuré (${measureIsPower ? powerUnit : "kW"})`,
       data: measured.concat(future.map(() => null)),
       borderColor: "#0b3c5d",
       backgroundColor: "rgba(11,60,93,.10)",
@@ -1496,7 +1553,7 @@ function renderChart() {
     });
   }
   datasets.push({
-    label: `Consigne (${p.unit === "W" ? "kW" : p.unit})`,
+    label: p.choices ? "Consigne" : `Consigne (${p.unit === "W" ? "kW" : p.unit})`,
     data: plan,
     borderColor: "#2a9d8f",
     borderWidth: 2,
@@ -1770,6 +1827,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     const cfg = await getJson(`${EMS_CONTROL.api}?action=devices`);
     state.devices = cfg.devices || {};
+    for (const c of Object.values(state.devices).flatMap((d) => d.controls)) {
+      if (c.choices) c.power = { choices: c.choices, min: -1, max: c.choices.length - 1, step: 1, unit: "" };
+    }
     // Site chrome (title, warning banner, telemetry site) comes from the API —
     // the same codebase serves every /control<site>/.
     EMS_CONTROL.site = cfg.site;

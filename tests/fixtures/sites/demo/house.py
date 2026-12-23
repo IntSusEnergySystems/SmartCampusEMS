@@ -1,4 +1,4 @@
-"""The simulated devices of the demo site: three drivers written as any other
+"""The simulated devices of the demo site: four drivers written as any other
 (src/smartcampus_ems/drivers/), whose readings come from one small house instead
 of Modbus. The powers always balance, so the pages can be checked exactly."""
 
@@ -18,10 +18,42 @@ class House:
 
     def __init__(self) -> None:
         self.charge = self.OWN_CHARGE
+        self.boiler: dict[str, Any] = dict(DemoBoiler.AT_REST)
 
     @property
     def grid(self) -> int:
         return self.DEMAND + self.charge - self.PV
+
+
+@register("demo_boiler")
+class DemoBoiler(Driver):
+    """One control of each kind that is not a power (ROADMAP R5)."""
+
+    AT_REST = {"pump": 0, "room": 18.0, "program": "off"}
+    CHANNELS = {"room": Channel("°C", "Température", "temperature"),
+                "pump": Channel("code", "Circulateur en marche", "state")}
+    ROLE_CHANNELS = {}
+
+    def read(self) -> list[Reading]:
+        return [("room", HOUSE.boiler["room"], "°C"), ("pump", HOUSE.boiler["pump"], "code")]
+
+    def controls(self) -> dict[str, dict[str, Any]]:
+        return {"pump": {"kind": "switch", "modes": {"on": ("pump_on", None), "off": ("pump_off", None)}},
+                "room": {"kind": "temperature", "modes": {"temperature": ("set_room", "temperature_c")}},
+                "program": {"kind": "mode", "modes": {"eco": ("program_eco", None), "off": ("program_off", None)}}}
+
+    def control_commands(self) -> set[str]:
+        return {"pump_on", "pump_off", "set_room", "program_eco", "program_off", "restore"}
+
+    def execute(self, command: str, params: dict[str, Any]) -> str:
+        if command == "restore":
+            HOUSE.boiler[params["control"]] = self.AT_REST[params["control"]]
+        elif command == "set_room":
+            HOUSE.boiler["room"] = params["temperature_c"]
+        else:
+            control, word = command.split("_")
+            HOUSE.boiler[control] = word if control == "program" else int(word == "on")
+        return "ok"
 
 
 HOUSE = House()

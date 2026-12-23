@@ -43,6 +43,10 @@ A legacy flat entry on a multi-control device still works: the control is
 resolved by mode word (``limit`` → ``pv``, …), searching the driver's
 ``controls()`` in declaration order.
 
+**Other kinds of controls** use the same fields: ``mode: on`` or ``mode: off`` for a
+switch, ``mode: temperature`` and ``value: 20.5`` for a temperature, the mode word
+alone for a choice of modes. ``mode: off`` switches off; ``mode: none`` lets go.
+
 **Exclusive controls:** when ``driver.exclusive_controls()`` is True (SMA:
 battery setpoints and the PV manual limit multiplex the same operating-mode
 register), applying one control automatically resets the others to ``none``
@@ -82,10 +86,13 @@ from smartcampus_ems.drivers.base import Driver
 from smartcampus_ems.setpoint_hold import SetpointHolder
 from smartcampus_ems.strategy.arbiter import merge as arbitrate
 from smartcampus_ems.strategy.model import (
+    KIND_POWER,
     SOURCE_MANUAL,
     SOURCE_SCRIPT,
     ControlInfo,
     Request,
+    mode_word,
+    setpoint_value,
 )
 
 log = logging.getLogger(__name__)
@@ -115,15 +122,20 @@ def _yaml_note(note: str) -> str:
     return '"' + note.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def _yaml_mode(mode: str) -> str:
+    """A mode word, quoted when YAML would read something else (on, off)."""
+    return mode if isinstance(yaml.safe_load(mode), str) else f'"{mode}"'
+
+
 def _entry_lines(
     mode: str,
-    value: int | None,
+    value: int | float | None,
     expires_at: str,
     note: str,
     target_soc: int | None = None,
     indent: str = "  ",
 ) -> list[str]:
-    lines = [f"{indent}mode: {mode}"]
+    lines = [f"{indent}mode: {_yaml_mode(mode)}"]
     if value is not None:
         lines.append(f"{indent}value: {value}")
     if target_soc is not None:
@@ -136,7 +148,7 @@ def _entry_lines(
 def format_override_block(
     device: str,
     mode: str,
-    value: int | None,
+    value: int | float | None,
     expires_at: str,
     note: str,
     target_soc: int | None = None,
@@ -163,7 +175,7 @@ def format_control_block(
         lines.append(f"  {cid}:")
         lines.extend(
             _entry_lines(
-                str(e.get("mode") or "none"),
+                mode_word(e.get("mode")) or "none",
                 e.get("value"),
                 str(e.get("expires_at") or ""),
                 str(e.get("note") or ""),
@@ -178,7 +190,7 @@ def patch_override_text(
     text: str,
     device: str,
     mode: str,
-    value: int | None,
+    value: int | float | None,
     expires_at: str,
     note: str,
     target_soc: int | None = None,
@@ -300,7 +312,7 @@ class OverrideManager:
         self,
         device: str,
         mode: str,
-        value: int | None,
+        value: int | float | None,
         expires_at: str,
         note: str,
         target_soc: int | None = None,
@@ -353,7 +365,7 @@ class OverrideManager:
         text: str,
         device: str,
         mode: str,
-        value: int | None,
+        value: int | float | None,
         expires_at: str,
         note: str,
         target_soc: int | None,
@@ -525,13 +537,13 @@ class OverrideManager:
             # nested control key.
             sub_entries: list[tuple[str, dict[str, Any]]] = []
             if "mode" in entry:
-                mode_word = str(entry.get("mode", "")).strip().lower()
+                word = mode_word(entry.get("mode"))
                 cid = next(
-                    (c for c, spec in controls_spec.items() if mode_word in spec["modes"]),
+                    (c for c, spec in controls_spec.items() if word in spec["modes"]),
                     None,
                 )
-                if mode_word not in ("", "none", "null") and cid is None:
-                    log.warning("Override %s: mode %r not supported", dkey, mode_word)
+                if word not in ("", "none", "null") and cid is None:
+                    log.warning("Override %s: mode %r not supported", dkey, word)
                     continue
                 if cid is not None:
                     sub_entries.append((cid, entry))
@@ -548,7 +560,7 @@ class OverrideManager:
                     sub_entries.append((str(cid), sub))
 
             for cid, sub in sub_entries:
-                mode = str(sub.get("mode", "")).strip().lower()
+                mode = mode_word(sub.get("mode"))
                 if mode in ("", "none", "null"):
                     continue
                 mapping = controls_spec[cid]["modes"].get(mode)
@@ -563,8 +575,9 @@ class OverrideManager:
                     params: dict[str, Any] = {}
                 else:
                     try:
-                        params = {param_key: int(sub["value"])}
-                    except (KeyError, TypeError, ValueError):
+                        kind = controls_spec[cid].get("kind") or KIND_POWER
+                        params = {param_key: setpoint_value(kind, sub["value"])}
+                    except (KeyError, TypeError, ValueError, OverflowError):
                         log.warning(
                             "Override %s/%s: missing/invalid value for %s", dkey, cid, mode
                         )

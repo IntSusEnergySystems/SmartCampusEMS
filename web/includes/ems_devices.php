@@ -37,10 +37,21 @@ function ems_utc_iso(?string $ts): ?string
     return (new DateTime($ts, new DateTimeZone('UTC')))->format('Y-m-d\TH:i:s\Z');
 }
 
+/** A mode word of the YAML, which reads a bare `on` or `off` as a boolean. */
+function ems_mode_word($mode): string
+{
+    return is_bool($mode) ? ($mode ? 'on' : 'off') : strtolower(trim((string)$mode));
+}
+
 /**
  * One control item (v2 `items[]` entry or the v1 flat block) → normalised
  * spec: {id, label, power, measure, soc, actions}. `id` is "" for the v1
  * single-control form. Mirrored by ems-control.js.
+ *
+ * `power` is the slider. A control of another kind (`kind:`) also has:
+ *   kind      "temperature": its slider is in °C, with decimals, mode "temperature"
+ *             "switch" | "mode": no slider, but
+ *   choices   [{mode, label}], off before on for a switch
  */
 function ems_parse_control_item(array $item, string $id): array
 {
@@ -52,7 +63,34 @@ function ems_parse_control_item(array $item, string $id): array
         'soc' => null,
         'actions' => [],
     ];
-    $power = $item['power'] ?? null;
+    $kind = (string)($item['kind'] ?? 'power');
+    if ($kind !== 'power') {
+        $spec['kind'] = $kind;
+    }
+    $temperature = $item['temperature'] ?? null;
+    if ($kind === 'temperature' && is_array($temperature) && isset($temperature['min'], $temperature['max'])) {
+        $step = (float)($temperature['step'] ?? 0.5);
+        $spec['power'] = [
+            'min' => (float)$temperature['min'],
+            'max' => (float)$temperature['max'],
+            'step' => $step > 0 ? $step : 0.5,
+            'unit' => '°C',
+            'charge_mode' => 'temperature',
+            'discharge_mode' => null,
+            'zero' => 'release',
+        ];
+    } elseif ($kind === 'switch') {
+        $spec['choices'] = [['mode' => 'off', 'label' => 'Arrêt'], ['mode' => 'on', 'label' => 'Marche']];
+    } elseif ($kind === 'mode') {
+        $spec['choices'] = [];
+        foreach ((array)($item['modes'] ?? []) as $m) {
+            if (is_array($m) && isset($m['mode'])) {
+                $word = ems_mode_word($m['mode']);
+                $spec['choices'][] = ['mode' => $word, 'label' => (string)($m['label'] ?? $word)];
+            }
+        }
+    }
+    $power = $kind === 'power' ? ($item['power'] ?? null) : null;
     if (is_array($power) && isset($power['min'], $power['max'], $power['charge_mode'])) {
         $spec['power'] = [
             'min' => (int)$power['min'],

@@ -85,7 +85,15 @@ class Driver(ABC):
 
     def controls(self) -> dict[str, dict[str, Any]]:
         """Named controllable subsystems → ``{control_id: spec}`` where spec is
-        ``{"label": str, "modes": {mode: (command, param_key)}}``.
+        ``{"label": str, "kind": str, "modes": {mode: (command, param_key)}}``.
+
+        ``kind`` (default ``"power"``) is what the control sets, and fixes its
+        mode words and the name of its value (strategy/model.py):
+
+        * ``power``: the driver's own words, ``power_w`` or ``percent``, whole numbers;
+        * ``switch``: ``on`` and ``off``, no value;
+        * ``temperature``: ``temperature``, with ``temperature_c``, decimal;
+        * ``mode``: the driver's own words, no value.
 
         One device may bundle several independent subsystems (the SMA hybrid
         inverter has a battery *and* a PV limit; the SigenStor has an ESS *and*

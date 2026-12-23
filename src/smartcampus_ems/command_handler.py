@@ -25,6 +25,7 @@ from smartcampus_ems.scheduler import (
     _LIVE_MAX_S,
     _LIVE_MIN_INTERVAL_S,
 )
+from smartcampus_ems.strategy.model import KIND_POWER, KIND_TEMPERATURE, setpoint_value
 from smartcampus_ems.strategy.runtime import sha256
 
 log = logging.getLogger(__name__)
@@ -70,7 +71,7 @@ def _resolve_control(
 
 def _parse_value(
     device: str, control: str, mode: str, params: dict[str, Any], controls_spec: dict[str, Any]
-) -> int | None:
+) -> int | float | None:
     if mode == "none":
         return None
     mapping = controls_spec[control]["modes"].get(mode)
@@ -79,11 +80,13 @@ def _parse_value(
         raise CommandRefused(f"control {control!r} of {device!r} does not support mode {mode!r}")
     if mapping[1] is None:
         return None
+    kind = controls_spec[control].get("kind") or KIND_POWER
     try:
-        value = int(params.get("value"))
-    except (TypeError, ValueError):
-        raise CommandRefused(f"mode {mode!r} requires an integer value") from None
-    if value < 0:
+        value = setpoint_value(kind, params.get("value"))
+    except (TypeError, ValueError, OverflowError):
+        what = "a number" if kind == KIND_TEMPERATURE else "an integer value"
+        raise CommandRefused(f"mode {mode!r} requires {what}") from None
+    if value < 0 and kind != KIND_TEMPERATURE:
         raise CommandRefused("value must be >= 0")
     return value
 
@@ -195,7 +198,7 @@ class CommandHandlerMixin:
         driver: Driver,
         control: str,
         mode: str,
-        value: int | None,
+        value: int | float | None,
         target_soc: int | None,
         expires_at: str,
         note: str,

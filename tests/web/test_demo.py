@@ -22,6 +22,7 @@ import tempfile
 import threading
 import time
 import unittest
+import urllib.error
 import urllib.request
 from pathlib import Path
 from typing import Any, Callable
@@ -162,6 +163,7 @@ class DemoSiteTest(unittest.TestCase):
         held = {dkey: (name, parent, [(r["role"], r["channel"], r["sign"]) for r in json.loads(roles)])
                 for dkey, name, parent, roles in rows}
         self.assertEqual(held, {
+            "demo_boiler": ("Chaudière", None, []),
             "demo_grid": ("Compteur général", None, [("grid", "power", 1)]),
             "demo_kitchen": ("Cuisine", "demo_grid", [("circuit", "power", 1)]),
             "demo_solar": ("Onduleur PV", None, [("pv", "power", 1)]),
@@ -185,25 +187,74 @@ class DemoSiteTest(unittest.TestCase):
                   for channel, r in channels.items()}
         self.assertEqual(latest, {("demo_grid", "power"): (300, "W"), ("demo_kitchen", "power"): (700, "W"),
                                   ("demo_solar", "power"): (3000, "W"), ("demo_store", "power"): (-1000, "W"),
-                                  ("demo_store", "soc"): (60, "%")})
+                                  ("demo_store", "soc"): (60, "%"), ("demo_boiler", "room"): (18, "°C"),
+                                  ("demo_boiler", "pump"): (0, "code")})
         series = call("/api/monitoring.php?action=series&device=demo_store&channels=power,soc&range=day")
         self.assertTrue(series["available"], series)
 
-    def test_a_setpoint_reaches_the_device_and_the_page(self) -> None:
-        def send(mode: str, **value: int) -> None:
-            queued = call("/controldemo/api.php?action=set",
-                          {"device": "demo_store", "control": "battery", "mode": mode, **value})
-            wait(f"{mode} is done", lambda: self.sql(
-                f"SELECT 1 FROM ems_commands WHERE id = {int(queued['id'])} AND status = 'done'"))
+    def send(self, device: str, control: str, mode: str, **more: Any) -> dict[str, Any]:
+        """A setpoint from the page, answered by the collector; its row's params."""
+        queued = call("/controldemo/api.php?action=set",
+                      {"device": device, "control": control, "mode": mode, **more})
+        rows = wait(f"{control} {mode} is done", lambda: self.sql(
+            f"SELECT params FROM ems_commands WHERE id = {int(queued['id'])} AND status = 'done'"))
+        return json.loads(rows[0][0])
 
+    def test_the_other_kinds_of_controls(self) -> None:
+        """T-CTRL: decimals and on/off, through the API, database, bridge, file and back."""
+        def held() -> dict[str, Any]:
+            setpoints = call("/controldemo/api.php?action=setpoint").get("setpoints") or {}
+            # PHP writes an empty {} as []
+            return {cid: (e["mode"], e["params"] or {}) for cid, e in setpoints.get("demo_boiler", {}).items()}
+
+        want = {"room": ("temperature", {"temperature_c": 20.5}), "pump": ("on", {}), "program": ("off", {})}
         try:
-            send("charge", value=2000)
+            self.assertEqual(self.send("demo_boiler", "room", "temperature", value=20.5),
+                             {"control": "room", "value": 20.5})
+            self.assertEqual(self.send("demo_boiler", "pump", "on"), {"control": "pump"})
+            self.send("demo_boiler", "program", "off")
+            wait("the three are held", lambda: held() == want)
+            self.assertEqual(HOUSE.boiler, {"room": 20.5, "pump": 1, "program": "off"})
+            wait("the measures follow", lambda: call("/controldemo/overview-api.php?action=state")["values"]
+                 ["demo_boiler"] == {"room": 20.5, "pump": 1})
+            answers = {a: call(f"/controldemo/api.php?action={a}")
+                       for a in ("devices", "setpoint", "schedule", "history")}
+            answers["latest"] = call("/api/monitoring.php?action=latest&site=demo")
+            page = " ".join(line.strip() for line in draw("control", [{
+                "name": "p", "site": "demo", "now": time.time(), "answers": answers,
+                "hash": "#demo_boiler/room"}])["p"]["page"])
+            self.assertIn("Séjour · Température 20,5 °C", page)
+            self.assertIn("Circulateur · Marche", page)
+            self.assertIn("Programme · Arrêt", page)
+        finally:
+            for control in want:
+                self.send("demo_boiler", control, "none")
+            wait("the boiler is at rest", lambda: HOUSE.boiler == type(HOUSE)().boiler and not held())
+
+    def test_what_the_api_refuses(self) -> None:
+        for control, mode, value, why in (
+                ("room", "temperature", 26, "value must be 5..25.5 °C"), ("room", "temperature", 4.9, "5..25.5"),
+                ("room", "temperature", "warm", "requires a numeric value"), ("room", "on", None, "not allowed"),
+                ("pump", "charge", 100, "not allowed"), ("program", "turbo", None, "not allowed"),
+                ("", "off", None, "ambiguous")):
+            with self.subTest(control=control, mode=mode, value=value):
+                with self.assertRaises(urllib.error.HTTPError) as refused:
+                    call("/controldemo/api.php?action=set",
+                         {"device": "demo_boiler", "control": control, "mode": mode, "value": value})
+                with refused.exception as answer:
+                    self.assertEqual(answer.code, 400)
+                    self.assertIn(why, json.loads(answer.read())["error"])
+
+    def test_a_setpoint_reaches_the_device_and_the_page(self) -> None:
+        try:
+            params = self.send("demo_store", "battery", "charge", value=2000.7)
+            self.assertEqual(json.dumps(params), '{"value": 2000, "control": "battery"}')   # a power stays whole
             wait("the battery charges 2 kW", lambda: self.charge() == 2000)
             self.assertEqual(self.overview()[1], {
                 "pv": "3,00 kW production", "grid": "1,30 kW soutirage",
                 "battery": "2,00 kW en charge", "house": "2,30 kW consommation"})
         finally:
-            send("none")
+            self.send("demo_store", "battery", "none")
             wait("the battery is back to its own charge", lambda: self.charge() == HOUSE.OWN_CHARGE)
 
 

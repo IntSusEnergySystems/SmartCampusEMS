@@ -55,6 +55,14 @@ class Node {
   getAttribute(k) { return k in this.attrs ? this.attrs[k] : null; }
   addEventListener(k, f) { (this.listeners[k] || (this.listeners[k] = [])).push(f); }
   appendChild(n) { n.parentElement = this; this.childNodes.push(n); return n; }
+  insertBefore(n, before) {
+    n.remove();
+    n.parentElement = this;
+    this.childNodes.splice(before ? this.childNodes.indexOf(before) : this.childNodes.length, 0, n);
+    return n;
+  }
+  contains(n) { return n === this || descendants(this).includes(n); }
+  focus() {}
   append(...ns) { ns.forEach((n) => this.appendChild(n)); }
   remove() {
     const p = this.parentElement;

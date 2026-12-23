@@ -21,7 +21,7 @@ import logging
 from typing import Any, Iterable
 
 from smartcampus_ems.config import DeviceConfig, control_items
-from smartcampus_ems.strategy.model import ControlInfo
+from smartcampus_ems.strategy.model import KIND_POWER, KIND_TEMPERATURE, ControlInfo, mode_word
 
 log = logging.getLogger(__name__)
 
@@ -49,6 +49,7 @@ def build_control_index(
         if not driver_controls:
             continue  # read-only device
         items = control_items(dev.control)
+        declared = bool(items)
         if not items:
             # Driver can be controlled but the YAML declares no UI item: expose
             # it with the driver's modes only (no slider bounds, no measure).
@@ -65,20 +66,31 @@ def build_control_index(
                         "does not expose it — skipped", dev.dkey, cid,
                     )
                     continue
-            power = item.get("power") if isinstance(item.get("power"), dict) else {}
+            kind = str(spec.get("kind") or KIND_POWER)
+            if declared and str(item.get("kind") or KIND_POWER) != kind:
+                log.warning("Strategy: %s/%s is a control of kind %r for the driver, not %r — skipped",
+                            dev.dkey, cid, kind, item.get("kind") or KIND_POWER)
+                continue
+            block = item.get("temperature" if kind == KIND_TEMPERATURE else "power")
+            power = block if isinstance(block, dict) else {}
+            if declared and kind == KIND_TEMPERATURE and not {"min", "max"} <= set(power):
+                log.warning("Strategy: %s/%s has no temperature: {min, max} — skipped", dev.dkey, cid)
+                continue
             measure = item.get("measure") if isinstance(item.get("measure"), dict) else {}
             soc = item.get("soc") if isinstance(item.get("soc"), dict) else {}
             actions = tuple(
-                str(a["mode"])
+                mode_word(a["mode"])
                 for a in (item.get("actions") or [])
-                if isinstance(a, dict) and a.get("mode")
+                if isinstance(a, dict) and a.get("mode") is not None
             )
             modes = dict(spec.get("modes") or {})
             index[(dev.dkey, cid)] = ControlInfo(
                 device=dev.dkey,
                 control=cid,
                 label=str(item.get("label") or spec.get("label") or dev.label or dev.dkey),
-                unit=str(power.get("unit") or "W"),
+                kind=kind,
+                unit=(str(power.get("unit") or "W") if kind == KIND_POWER
+                      else "°C" if kind == KIND_TEMPERATURE else ""),
                 min=_num(power.get("min"), 0.0),
                 max=_num(power.get("max"), 0.0),
                 charge_mode=str(power.get("charge_mode") or ""),
@@ -112,6 +124,6 @@ def describe_index(index: dict[tuple[str, str], ControlInfo]) -> list[dict[str, 
                 "measure": info.measure_channel,
                 "soc": info.soc_channel,
                 "actions": list(info.actions),
-            }
+            } | ({} if info.kind == KIND_POWER else {"kind": info.kind})
         )
     return out

@@ -142,7 +142,7 @@ function ov_applied(array $setpoints, string $dkey, string $cid): ?array
     $e = $setpoints[$dkey][$cid] ?? null;
     if (!is_array($e) || !isset($e['command'])) return null;
     $p = is_array($e['params'] ?? null) ? $e['params'] : [];
-    $value = $p['power_w'] ?? $p['value'] ?? $p['percent'] ?? null;
+    $value = $p['power_w'] ?? $p['value'] ?? $p['percent'] ?? $p['temperature_c'] ?? null;
     return [
         'mode'   => (string)($e['mode'] ?? $e['command']),
         'value'  => is_numeric($value) ? (float)$value : null,

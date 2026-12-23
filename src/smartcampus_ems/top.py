@@ -347,7 +347,8 @@ def channels(snap: Snapshot, st: State, now: float) -> Table:
 def setpoint_text(applied: dict[str, Any] | None) -> str:
     if not applied:
         return "libre"
-    values = [number(v) + (" W" if name.endswith("_w") else " %" if name == "percent" else "")
+    values = [reading_value(v) + " °C" if name == "temperature_c" else
+              number(v) + (" W" if name.endswith("_w") else " %" if name == "percent" else "")
               for name, v in (applied.get("params") or {}).items()]
     return " ".join([str(applied.get("mode") or applied["command"]), *values])
 

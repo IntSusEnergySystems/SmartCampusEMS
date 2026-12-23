@@ -20,7 +20,8 @@
  * GET  ?action=devices   → site meta + control config built from the device
  *                           YAML ({site, site_label, title, warning,
  *                           devices: {dkey: {label, exclusive, controls:
- *                           [{id, label, power, measure, soc, actions}],
+ *                           [{id, label, power, measure, soc, actions,
+ *                           kind?, choices?}],
  *                           actions}}})
  * GET  ?action=history   → last 25 commands (this site), newest first
  * GET  ?action=setpoint  → active override mirror (ems_setpoint), shaped
@@ -177,7 +178,7 @@ function action_set(array $body): void
                     $modes[] = $c['power']['discharge_mode'];
                 }
             }
-            foreach ($c['actions'] as $a) {
+            foreach (array_merge($c['choices'] ?? [], $c['actions']) as $a) {
                 $modes[] = $a['mode'];
             }
             if (in_array($mode, $modes, true)) {
@@ -208,11 +209,13 @@ function action_set(array $body): void
             $params['control'] = $cspec['id'];
         }
     } else {
-        $kind = null; // 'power' | 'action'
+        $kind = null; // 'power' (the slider) | 'choice' (switch, mode) | 'action'
         if ($cspec && $cspec['power'] && $mode === $cspec['power']['charge_mode']) {
             $kind = 'power';
         } elseif ($cspec && $cspec['power'] && $mode === $cspec['power']['discharge_mode']) {
             $kind = 'power';
+        } elseif ($cspec && in_array($mode, array_column($cspec['choices'] ?? [], 'mode'), true)) {
+            $kind = 'choice';
         } else {
             foreach ($cspec ? $cspec['actions'] : [] as $a) {
                 if ($a['mode'] === $mode) {
@@ -242,11 +245,13 @@ function action_set(array $body): void
             if (!isset($body['value']) || !is_numeric($body['value'])) {
                 ems_fail("mode '{$mode}' requires a numeric value ({$p['unit']})");
             }
-            $value = (int)$body['value'];
+            $decimal = ($cspec['kind'] ?? 'power') === 'temperature';
+            $value = $decimal ? round((float)$body['value'], 2) : (int)$body['value'];
+            $low = $decimal ? $p['min'] : 0;
             $limit = ($p['discharge_mode'] && $mode === $p['discharge_mode'])
                 ? abs($p['min']) : $p['max'];
-            if ($value < 0 || $value > $limit) {
-                ems_fail("value must be 0..{$limit} {$p['unit']}");
+            if ($value < $low || $value > $limit) {
+                ems_fail("value must be {$low}..{$limit} {$p['unit']}");
             }
             $params['value'] = $value;
 
@@ -264,6 +269,8 @@ function action_set(array $body): void
                 }
                 $params['target_soc'] = $soc;
             }
+        }
+        if ($kind !== 'action') {
             if (isset($body['duration_s'])) {
                 if (!is_numeric($body['duration_s']) || (int)$body['duration_s'] <= 0) {
                     ems_fail('duration_s must be a positive integer (seconds)');

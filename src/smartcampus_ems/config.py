@@ -211,7 +211,7 @@ def control_items(control: dict[str, Any] | None) -> list[dict[str, Any]]:
     items = control.get("items")
     if isinstance(items, list) and items:
         return [i for i in items if isinstance(i, dict)]
-    if any(k in control for k in ("power", "soc", "measure")):
+    if any(k in control for k in ("kind", "power", "soc", "measure")):
         return [control]
     return []
 
