@@ -31,7 +31,7 @@ Contents:
 | R1 collector split (1.1.0) | released; ran on both Pis from 2026-12-22 evening to 2026-12-23 |
 | R2 buses, parallel reads (1.2.0) | released 2026-12-23; deployed as part of 1.3.0 |
 | `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
-| R3c catalogue | written and tested on the branch `r3c-catalogue` 2026-12-23; **not deployed** |
+| R3c catalogue (1.4.0) | released 2026-12-23, pinned in smartcampus; **not deployed** |
 | R3d–R5 | not started |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
@@ -53,8 +53,8 @@ identical before and after; its bridge already had the current code (1.0.1).
    reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-5. ⛔ R3c (catalogue; first database migration since the cut-over): merge, release,
-   then deploy in the order the CHANGELOG gives. Then R3d, R3e.
+5. ⛔ Deploy 1.4.0 (first database migration since the cut-over), in the order the
+   CHANGELOG gives; the bridge restart needs root. Then R3d, R3e.
    Read "Before R3d" in § 7 first.
 
 ---
@@ -536,7 +536,7 @@ for a day.
   no channel. A meter in front of a PV inverter counts it negatively.
 - **R3b:** a parent must hold a role (else nothing says which channel to
   subtract). Roles stay optional: a site without them runs as before.
-- **R3c** (branch `r3c-catalogue`, not deployed): `roles JSON` instead of
+- **R3c** (1.4.0): `roles JSON` instead of
   `role VARCHAR(16)`, because of the lists of R3b; each role comes with its channel and
   sign, so R3d can compute flows from the database alone.
 - **R3c:** published once per start only: the registry is not read again while running.
