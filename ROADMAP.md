@@ -39,6 +39,8 @@ in between, because the owner wanted `ems-top` at once. Before: both Pis held ex
 v1.1.0, no manual setpoint, no car charging. After: every device answers, strategies
 running, no `ERROR`. A cycle on B52 takes 0.6 s; on B49 0.7 s, and 4 s when the
 strategy writes a setpoint to the SMA. Rollback: push v1.1.0 with `push_pi.sh`.
+The web server followed the same day, from 1.0.0: no migration, pages and device lists
+identical before and after; its bridge already had the current code (1.0.1).
 
 **Next, in this order** (⛔ = production, needs the owner's "go", rule 4):
 1. Owner: the two checks left from the cut-over (compare the pages with the
@@ -46,9 +48,6 @@ strategy writes a setpoint to the SMA. Rollback: push v1.1.0 with `push_pi.sh`.
    ([history](docs/history/ROADMAP_phases_A-C.md), "After the cut-over").
 2. After a day (2026-12-24): read the hourly bus line of both journals and look for
    `ERROR` or silent devices.
-   ⛔ Web server: move its checkout to smartcampus `main` (`deploy.sh --server-only`).
-   Not urgent: nothing it runs has changed. The workstation used on 2026-12-23 has no
-   key for that account.
 3. ⛔ The house: its branch `core-1.3`, after a few quiet days, once its computer is
    reachable (it was not on 2026-12-23).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
