@@ -1,0 +1,1120 @@
+{
+ "dashboards": {
+  "siteLabels": {
+   "b52": "B52 — Site universitaire",
+   "b49": "B49 — Site domestique"
+  },
+  "pages": [
+   {
+    "id": "b52-flow",
+    "title": "B52 — État du système",
+    "site": "b52",
+    "enabled": true,
+    "showAlerts": true,
+    "widgets": [
+     {
+      "type": "flow",
+      "title": "Schéma de flux instantané (agrégé)",
+      "bindings": {
+       "pv": {
+        "device": "eniris_b52",
+        "channel": "pv",
+        "unit": "W",
+        "label": "PV SolarEdge"
+       },
+       "battery": {
+        "device": "eniris_b52",
+        "channel": "battery",
+        "unit": "W",
+        "label": "Sigenstack"
+       },
+       "meter": {
+        "compute": "sum",
+        "terms": [
+         {
+          "device": "eem_b52_main",
+          "channel": "p"
+         },
+         {
+          "device": "eem_b52_branch",
+          "channel": "p"
+         }
+        ],
+        "label": "Compteurs TGBT (somme)",
+        "unit": "W"
+       },
+       "grid": {
+        "compute": "sum",
+        "terms": [
+         {
+          "device": "eem_b52_main",
+          "channel": "p"
+         },
+         {
+          "device": "eem_b52_branch",
+          "channel": "p"
+         }
+        ],
+        "label": "Réseau",
+        "unit": "W",
+        "importLabel": "Import",
+        "exportLabel": "Export"
+       },
+       "chargerDc": {
+        "device": "eniris_b52",
+        "channel": "charger_dc",
+        "unit": "W",
+        "label": "Bornes DC (×5)"
+       },
+       "chargerAc": {
+        "device": "eniris_b52",
+        "channel": "charger_ac",
+        "unit": "W",
+        "label": "Bornes AC (×10)"
+       },
+       "house": {
+        "device": "eniris_b52",
+        "channel": "building_demand",
+        "unit": "W",
+        "label": "Bâtiment B52"
+       }
+      }
+     },
+     {
+      "type": "balance",
+      "title": "Bilan énergétique — 7 jours",
+      "device": "eniris_b52",
+      "range": "week",
+      "yLabel": "kW",
+      "grid": {
+       "channel": "grid",
+       "label": "Réseau",
+       "color": "#94a8ba"
+      },
+      "pv": {
+       "channel": "pv",
+       "label": "PV",
+       "color": "#e9a23b"
+      },
+      "battery": {
+       "channel": "battery",
+       "label": "Batterie",
+       "color": "#2a9d8f"
+      },
+      "consumption": [
+       {
+        "channel": "charger_dc",
+        "label": "Bornes DC",
+        "color": "#1d4e89"
+       },
+       {
+        "channel": "charger_ac",
+        "label": "Bornes AC",
+        "color": "#6baed6"
+       }
+      ],
+      "demand": {
+       "channel": "building_demand",
+       "label": "Demande bâtiment",
+       "color": "#1c2733"
+      }
+     }
+    ]
+   },
+   {
+    "id": "b52-dc-chargers",
+    "title": "B52 — Bornes DC Sigen (P52)",
+    "site": "b52",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "multiseries",
+      "title": "Puissance de charge — 5 bornes DC",
+      "channel": "dc_output_power",
+      "defaultRange": "day",
+      "yLabel": "kW",
+      "devices": [
+       {
+        "device": "sigen_b52_dc_152",
+        "label": "DC 1"
+       },
+       {
+        "device": "sigen_b52_dc_156",
+        "label": "DC 2"
+       },
+       {
+        "device": "sigen_b52_dc_153",
+        "label": "DC 3"
+       },
+       {
+        "device": "sigen_b52_dc_154",
+        "label": "DC 4"
+       },
+       {
+        "device": "sigen_b52_dc_155",
+        "label": "DC 5"
+       }
+      ]
+     },
+     {
+      "type": "pivot",
+      "title": "Mesures temps réel — 5 bornes DC",
+      "devices": [
+       {
+        "device": "sigen_b52_dc_152",
+        "label": "DC 1"
+       },
+       {
+        "device": "sigen_b52_dc_156",
+        "label": "DC 2"
+       },
+       {
+        "device": "sigen_b52_dc_153",
+        "label": "DC 3"
+       },
+       {
+        "device": "sigen_b52_dc_154",
+        "label": "DC 4"
+       },
+       {
+        "device": "sigen_b52_dc_155",
+        "label": "DC 5"
+       }
+      ],
+      "rows": [
+       {
+        "channel": "dc_current",
+        "label": "Courant DC"
+       },
+       {
+        "channel": "vehicle_voltage",
+        "label": "Tension vé."
+       },
+       {
+        "channel": "vehicle_soc",
+        "label": "SoC vé."
+       },
+       {
+        "channel": "session_energy_wh",
+        "label": "Énergie session"
+       },
+       {
+        "channel": "session_duration_s",
+        "label": "Durée session"
+       },
+       {
+        "channel": "ac_power",
+        "label": "Puissance AC"
+       },
+       {
+        "channel": "running_state",
+        "label": "État"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b52-stack",
+    "title": "B52 — Sigenstack (stockage)",
+    "site": "b52",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "timeseries",
+      "title": "Batterie ESS — charge / décharge & SoC",
+      "device": "sigen_b52_stack",
+      "channels": [
+       "ess_power"
+      ],
+      "secondaryChannels": [
+       "ess_soc"
+      ],
+      "defaultRange": "day",
+      "yLabel": "kW",
+      "y2Label": "%"
+     },
+     {
+      "type": "battery_stats",
+      "title": "Bilan d'exploitation — 30 derniers jours",
+      "device": "sigen_b52_stack",
+      "days": 30
+     },
+     {
+      "type": "table",
+      "title": "Dernières mesures — Sigenstack Hybride",
+      "device": "sigen_b52_stack",
+      "rows": [
+       {
+        "channel": "ac_power",
+        "label": "Puissance AC onduleur"
+       },
+       {
+        "channel": "ess_power",
+        "label": "Puissance batterie (+ charge / − décharge)"
+       },
+       {
+        "channel": "ess_soc",
+        "label": "SoC batterie"
+       },
+       {
+        "channel": "ess_soh",
+        "label": "SoH batterie"
+       },
+       {
+        "channel": "ess_capacity_kwh",
+        "label": "Capacité batterie"
+       },
+       {
+        "channel": "running_state",
+        "label": "État de fonctionnement"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b52-solaredge",
+    "title": "B52 — Onduleurs PV SolarEdge",
+    "site": "b52",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "multiseries",
+      "title": "Puissance AC — 3 onduleurs",
+      "channel": "ac_power",
+      "defaultRange": "day",
+      "yLabel": "kW",
+      "devices": [
+       {
+        "device": "solaredge_b52_inv_1",
+        "label": "#1 leader"
+       },
+       {
+        "device": "solaredge_b52_inv_2",
+        "label": "#2"
+       },
+       {
+        "device": "solaredge_b52_inv_3",
+        "label": "#3"
+       }
+      ]
+     },
+     {
+      "type": "pivot",
+      "title": "Mesures temps réel",
+      "devices": [
+       {
+        "device": "solaredge_b52_inv_1",
+        "label": "#1 leader"
+       },
+       {
+        "device": "solaredge_b52_inv_2",
+        "label": "#2"
+       },
+       {
+        "device": "solaredge_b52_inv_3",
+        "label": "#3"
+       }
+      ],
+      "rows": [
+       {
+        "channel": "ac_power",
+        "label": "Puissance AC"
+       },
+       {
+        "channel": "dc_power",
+        "label": "Puissance DC"
+       },
+       {
+        "channel": "lifetime_wh",
+        "label": "Énergie AC vie"
+       },
+       {
+        "channel": "status",
+        "label": "État (4 = prod.)"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b52-eem",
+    "title": "B52 — Compteurs TGBT (×2)",
+    "site": "b52",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "table",
+      "title": "Transfo 2 / TGBT principal — 10.0.0.12",
+      "device": "eem_b52_main",
+      "rows": [
+       {
+        "channel": "u1",
+        "label": "Tension L1"
+       },
+       {
+        "channel": "u2",
+        "label": "Tension L2"
+       },
+       {
+        "channel": "u3",
+        "label": "Tension L3"
+       },
+       {
+        "channel": "i1",
+        "label": "Courant L1"
+       },
+       {
+        "channel": "i2",
+        "label": "Courant L2"
+       },
+       {
+        "channel": "i3",
+        "label": "Courant L3"
+       },
+       {
+        "channel": "p",
+        "label": "Puissance active (+ import / − export)"
+       },
+       {
+        "channel": "f",
+        "label": "Fréquence"
+       },
+       {
+        "channel": "import_wh",
+        "label": "Énergie importée"
+       },
+       {
+        "channel": "export_wh",
+        "label": "Énergie exportée"
+       }
+      ]
+     },
+     {
+      "type": "table",
+      "title": "Transfo 1 / branch — 10.0.0.11",
+      "device": "eem_b52_branch",
+      "rows": [
+       {
+        "channel": "u1",
+        "label": "Tension L1"
+       },
+       {
+        "channel": "u2",
+        "label": "Tension L2"
+       },
+       {
+        "channel": "u3",
+        "label": "Tension L3"
+       },
+       {
+        "channel": "i1",
+        "label": "Courant L1"
+       },
+       {
+        "channel": "i2",
+        "label": "Courant L2"
+       },
+       {
+        "channel": "i3",
+        "label": "Courant L3"
+       },
+       {
+        "channel": "p",
+        "label": "Puissance active (+ import / − export)"
+       },
+       {
+        "channel": "f",
+        "label": "Fréquence"
+       },
+       {
+        "channel": "import_wh",
+        "label": "Énergie importée"
+       },
+       {
+        "channel": "export_wh",
+        "label": "Énergie exportée"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b52-signals",
+    "title": "B52 — Signaux externes (prix)",
+    "site": "b52",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "timeseries",
+      "title": "Prix day-ahead belge",
+      "device": "signals_b52",
+      "channels": [
+       "dayahead_eur_mwh",
+       "dayahead_next_eur_mwh"
+      ],
+      "styles": {
+       "dayahead_eur_mwh": {
+        "stepped": true
+       },
+       "dayahead_next_eur_mwh": {
+        "stepped": true,
+        "dashed": [
+         6,
+         4
+        ],
+        "fill": false
+       }
+      },
+      "defaultRange": "week",
+      "yLabel": "€/MWh"
+     },
+     {
+      "type": "table",
+      "title": "Dernier relevé",
+      "device": "signals_b52",
+      "rows": [
+       {
+        "channel": "dayahead_eur_mwh",
+        "label": "Prix du créneau courant"
+       },
+       {
+        "channel": "dayahead_next_eur_mwh",
+        "label": "Prix du créneau suivant"
+       },
+       {
+        "channel": "dayahead_day_min_eur_mwh",
+        "label": "Minimum du jour"
+       },
+       {
+        "channel": "dayahead_day_max_eur_mwh",
+        "label": "Maximum du jour"
+       },
+       {
+        "channel": "dayahead_age_s",
+        "label": "Ancienneté du relevé"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b52-ac-chargers",
+    "title": "B52 — Bornes AC (Autel)",
+    "site": "b52",
+    "enabled": true,
+    "source": "ocpp",
+    "widgets": [
+     {
+      "type": "multiseries",
+      "title": "Puissance de charge — 10 bornes AC",
+      "channel": "power_active",
+      "defaultRange": "day",
+      "yLabel": "kW",
+      "devices": [
+       {
+        "device": "autel_b52_01",
+        "label": "AC 1"
+       },
+       {
+        "device": "autel_b52_02",
+        "label": "AC 2"
+       },
+       {
+        "device": "autel_b52_03",
+        "label": "AC 3"
+       },
+       {
+        "device": "autel_b52_04",
+        "label": "AC 4"
+       },
+       {
+        "device": "autel_b52_05",
+        "label": "AC 5"
+       },
+       {
+        "device": "autel_b52_06",
+        "label": "AC 6"
+       },
+       {
+        "device": "autel_b52_07",
+        "label": "AC 7"
+       },
+       {
+        "device": "autel_b52_08",
+        "label": "AC 8"
+       },
+       {
+        "device": "autel_b52_09",
+        "label": "AC 9"
+       },
+       {
+        "device": "autel_b52_10",
+        "label": "AC 10"
+       }
+      ]
+     },
+     {
+      "type": "pivot",
+      "title": "Mesures temps réel — 10 bornes AC",
+      "devices": [
+       {
+        "device": "autel_b52_01",
+        "label": "AC 1"
+       },
+       {
+        "device": "autel_b52_02",
+        "label": "AC 2"
+       },
+       {
+        "device": "autel_b52_03",
+        "label": "AC 3"
+       },
+       {
+        "device": "autel_b52_04",
+        "label": "AC 4"
+       },
+       {
+        "device": "autel_b52_05",
+        "label": "AC 5"
+       },
+       {
+        "device": "autel_b52_06",
+        "label": "AC 6"
+       },
+       {
+        "device": "autel_b52_07",
+        "label": "AC 7"
+       },
+       {
+        "device": "autel_b52_08",
+        "label": "AC 8"
+       },
+       {
+        "device": "autel_b52_09",
+        "label": "AC 9"
+       },
+       {
+        "device": "autel_b52_10",
+        "label": "AC 10"
+       }
+      ],
+      "rows": [
+       {
+        "channel": "connector_state",
+        "label": "État connecteur"
+       },
+       {
+        "channel": "power_active",
+        "label": "Puissance active"
+       },
+       {
+        "channel": "power_offered",
+        "label": "Puissance offerte"
+       },
+       {
+        "channel": "current_import",
+        "label": "Courant L1/L2/L3"
+       },
+       {
+        "channel": "current_offered",
+        "label": "Courant offert"
+       },
+       {
+        "channel": "voltage_avg",
+        "label": "Tension moy. 3φ"
+       },
+       {
+        "channel": "session_energy_wh",
+        "label": "Énergie session"
+       },
+       {
+        "channel": "session_duration_s",
+        "label": "Durée session"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b49-flow",
+    "title": "B49 — Flux énergétiques",
+    "site": "b49",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "flow",
+      "title": "Schéma de flux instantané",
+      "bindings": {
+       "pv": {
+        "device": "sma_b49",
+        "channel": "dc_power",
+        "unit": "W"
+       },
+       "inverter": {
+        "device": "sma_b49",
+        "channel": "ac_power",
+        "unit": "W"
+       },
+       "battery": {
+        "device": "sma_b49",
+        "channel": "battery_power",
+        "unit": "W",
+        "soc": {
+         "device": "sma_b49",
+         "channel": "battery_soc"
+        }
+       },
+       "meter": {
+        "device": "eem_b49",
+        "channel": "p",
+        "unit": "W"
+       },
+       "grid": {
+        "device": "eem_b49",
+        "channel": "p",
+        "unit": "W",
+        "importLabel": "Import",
+        "exportLabel": "Export"
+       },
+       "house": {
+        "device": "ems_b49",
+        "channel": "building_demand",
+        "unit": "W"
+       },
+       "chargerDc": {
+        "device": "sigen_b49",
+        "channel": "dc_output_power",
+        "unit": "W"
+       },
+       "chargerAc": {
+        "device": "ambibox_b49",
+        "channel": "ac_power",
+        "unit": "W",
+        "label": "Borne Ambibox (BiDi)"
+       }
+      }
+     }
+    ]
+   },
+   {
+    "id": "b49-sma",
+    "title": "B49 — SMA Tripower (PV + batterie)",
+    "site": "b49",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "timeseries",
+      "title": "Batterie — charge / décharge & SoC",
+      "device": "sma_b49",
+      "channels": [
+       "battery_power"
+      ],
+      "secondaryChannels": [
+       "battery_soc"
+      ],
+      "defaultRange": "day",
+      "yLabel": "kW",
+      "y2Label": "%",
+      "batteryCapacityKwh": null
+     },
+     {
+      "type": "timeseries",
+      "title": "Onduleur PV — production AC / DC",
+      "device": "sma_b49",
+      "channels": [
+       "ac_power",
+       "dc_power"
+      ],
+      "defaultRange": "day",
+      "yLabel": "kW"
+     },
+     {
+      "type": "table",
+      "title": "Dernières mesures",
+      "device": "sma_b49",
+      "rows": [
+       {
+        "channel": "battery_charge_w",
+        "label": "Batterie — charge"
+       },
+       {
+        "channel": "battery_discharge_w",
+        "label": "Batterie — décharge"
+       },
+       {
+        "channel": "battery_power",
+        "label": "Batterie — net (+ charge / − décharge)"
+       },
+       {
+        "channel": "battery_soc",
+        "label": "Batterie — SoC"
+       },
+       {
+        "channel": "ac_power",
+        "label": "Onduleur — puissance AC"
+       },
+       {
+        "channel": "dc_power",
+        "label": "Onduleur — puissance DC (PV)"
+       },
+       {
+        "channel": "daily_yield_wh",
+        "label": "Production du jour"
+       },
+       {
+        "channel": "wmod",
+        "label": "Mode WMod (1079 = consigne externe)"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b49-sigen",
+    "title": "B49 — SigenStor (ESS + borne DC)",
+    "site": "b49",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "timeseries",
+      "title": "Batterie ESS — charge / décharge & SoC",
+      "device": "sigen_b49",
+      "channels": [
+       "ess_power"
+      ],
+      "secondaryChannels": [
+       "ess_soc"
+      ],
+      "defaultRange": "day",
+      "yLabel": "kW",
+      "y2Label": "%"
+     },
+     {
+      "type": "timeseries",
+      "title": "Borne DC — puissance de charge & SoC véhicule",
+      "device": "sigen_b49",
+      "channels": [
+       "dc_output_power"
+      ],
+      "secondaryChannels": [
+       "vehicle_soc"
+      ],
+      "defaultRange": "day",
+      "yLabel": "kW",
+      "y2Label": "%"
+     },
+     {
+      "type": "table",
+      "title": "Dernières mesures",
+      "device": "sigen_b49",
+      "rows": [
+       {
+        "channel": "ess_power",
+        "label": "Batterie ESS — puissance (+ charge / − décharge)"
+       },
+       {
+        "channel": "ess_soc",
+        "label": "Batterie ESS — SoC"
+       },
+       {
+        "channel": "ess_capacity_kwh",
+        "label": "Batterie ESS — capacité"
+       },
+       {
+        "channel": "dc_output_power",
+        "label": "Borne DC — puissance (charge véhicule)"
+       },
+       {
+        "channel": "dc_current",
+        "label": "Borne DC — courant"
+       },
+       {
+        "channel": "vehicle_voltage",
+        "label": "Borne DC — tension véhicule"
+       },
+       {
+        "channel": "vehicle_soc",
+        "label": "Borne DC — SoC véhicule"
+       },
+       {
+        "channel": "session_energy_wh",
+        "label": "Énergie session en cours"
+       },
+       {
+        "channel": "session_duration_s",
+        "label": "Durée session (s)"
+       },
+       {
+        "channel": "ac_power",
+        "label": "Onduleur Sigen — puissance AC"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b49-ambibox",
+    "title": "B49 — Borne Ambibox (BiDi)",
+    "site": "b49",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "timeseries",
+      "title": "Puissance AC Ambibox (− charge / + décharge)",
+      "device": "ambibox_b49",
+      "channels": [
+       "ac_power",
+       "target_power"
+      ],
+      "secondaryChannels": [
+       "vehicle_soc"
+      ],
+      "styles": {
+       "target_power": {
+        "stepped": true,
+        "dashed": [
+         6,
+         4
+        ],
+        "fill": false
+       }
+      },
+      "defaultRange": "day",
+      "yLabel": "kW",
+      "y2Label": "%"
+     },
+     {
+      "type": "table",
+      "title": "Dernières mesures",
+      "device": "ambibox_b49",
+      "rows": [
+       {
+        "channel": "ac_power",
+        "label": "Puissance AC (− charge / + décharge)"
+       },
+       {
+        "channel": "target_power",
+        "label": "Consigne target_power"
+       },
+       {
+        "channel": "vehicle_soc",
+        "label": "SoC véhicule"
+       },
+       {
+        "channel": "dc_voltage",
+        "label": "Tension DC"
+       },
+       {
+        "channel": "dc_current",
+        "label": "Courant DC (+ décharge / − charge)"
+       },
+       {
+        "channel": "current_l1",
+        "label": "Courant L1"
+       },
+       {
+        "channel": "current_l2",
+        "label": "Courant L2"
+       },
+       {
+        "channel": "current_l3",
+        "label": "Courant L3"
+       },
+       {
+        "channel": "voltage_l1",
+        "label": "Tension L1"
+       },
+       {
+        "channel": "voltage_l2",
+        "label": "Tension L2"
+       },
+       {
+        "channel": "voltage_l3",
+        "label": "Tension L3"
+       },
+       {
+        "channel": "session_energy_wh",
+        "label": "Énergie session"
+       },
+       {
+        "channel": "energy_import_wh",
+        "label": "Énergie importée (vie)"
+       },
+       {
+        "channel": "energy_export_wh",
+        "label": "Énergie exportée V2G (vie)"
+       },
+       {
+        "channel": "session_state",
+        "label": "État session EVSE"
+       },
+       {
+        "channel": "ev_connected",
+        "label": "Véhicule connecté"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b49-eem",
+    "title": "B49 — Compteur EEM-MA371",
+    "site": "b49",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "table",
+      "title": "Dernières mesures",
+      "device": "eem_b49",
+      "rows": [
+       {
+        "channel": "u1",
+        "label": "Tension L1"
+       },
+       {
+        "channel": "u2",
+        "label": "Tension L2"
+       },
+       {
+        "channel": "u3",
+        "label": "Tension L3"
+       },
+       {
+        "channel": "i1",
+        "label": "Courant L1"
+       },
+       {
+        "channel": "i2",
+        "label": "Courant L2"
+       },
+       {
+        "channel": "i3",
+        "label": "Courant L3"
+       },
+       {
+        "channel": "p",
+        "label": "Puissance active (+ import / − export)"
+       },
+       {
+        "channel": "f",
+        "label": "Fréquence"
+       },
+       {
+        "channel": "import_wh",
+        "label": "Énergie importée"
+       },
+       {
+        "channel": "export_wh",
+        "label": "Énergie exportée"
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "b49-signals",
+    "title": "B49 — Signaux externes (prix, ménage simulé)",
+    "site": "b49",
+    "enabled": true,
+    "widgets": [
+     {
+      "type": "timeseries",
+      "title": "Consommation simulée du ménage (profil 2 750 kWh/an)",
+      "device": "signals_b49",
+      "channels": [
+       "house_demand_w"
+      ],
+      "defaultRange": "day",
+      "yLabel": "W"
+     },
+     {
+      "type": "timeseries",
+      "title": "Prix day-ahead belge",
+      "device": "signals_b49",
+      "channels": [
+       "dayahead_eur_mwh",
+       "dayahead_next_eur_mwh"
+      ],
+      "styles": {
+       "dayahead_eur_mwh": {
+        "stepped": true
+       },
+       "dayahead_next_eur_mwh": {
+        "stepped": true,
+        "dashed": [
+         6,
+         4
+        ],
+        "fill": false
+       }
+      },
+      "defaultRange": "week",
+      "yLabel": "€/MWh"
+     },
+     {
+      "type": "table",
+      "title": "Dernier relevé",
+      "device": "signals_b49",
+      "rows": [
+       {
+        "channel": "dayahead_eur_mwh",
+        "label": "Prix du créneau courant"
+       },
+       {
+        "channel": "dayahead_next_eur_mwh",
+        "label": "Prix du créneau suivant"
+       },
+       {
+        "channel": "dayahead_day_min_eur_mwh",
+        "label": "Minimum du jour"
+       },
+       {
+        "channel": "dayahead_day_max_eur_mwh",
+        "label": "Maximum du jour"
+       },
+       {
+        "channel": "dayahead_age_s",
+        "label": "Ancienneté du relevé"
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "nav": [
+  "<aside aria-label=\"Pages de monitoring\" class=\"monitoring__nav\" id=\"monitoring-nav\">",
+  " <h4>",
+  "  B52 — Site universitaire",
+  " <a class=\"monitoring__link active\" data-page=\"b52-flow\" href=\"#b52-flow\">",
+  "  B52 — État du système",
+  " <a class=\"monitoring__link\" data-page=\"b52-dc-chargers\" href=\"#b52-dc-chargers\">",
+  "  B52 — Bornes DC Sigen (P52)",
+  " <a class=\"monitoring__link\" data-page=\"b52-stack\" href=\"#b52-stack\">",
+  "  B52 — Sigenstack (stockage)",
+  " <a class=\"monitoring__link\" data-page=\"b52-solaredge\" href=\"#b52-solaredge\">",
+  "  B52 — Onduleurs PV SolarEdge",
+  " <a class=\"monitoring__link\" data-page=\"b52-eem\" href=\"#b52-eem\">",
+  "  B52 — Compteurs TGBT (×2)",
+  " <a class=\"monitoring__link\" data-page=\"b52-signals\" href=\"#b52-signals\">",
+  "  B52 — Signaux externes (prix)",
+  " <a class=\"monitoring__link\" data-page=\"b52-ac-chargers\" href=\"#b52-ac-chargers\">",
+  "  B52 — Bornes AC (Autel)",
+  " <h4>",
+  "  B49 — Site domestique",
+  " <a class=\"monitoring__link\" data-page=\"b49-flow\" href=\"#b49-flow\">",
+  "  B49 — Flux énergétiques",
+  " <a class=\"monitoring__link\" data-page=\"b49-sma\" href=\"#b49-sma\">",
+  "  B49 — SMA Tripower (PV + batterie)",
+  " <a class=\"monitoring__link\" data-page=\"b49-sigen\" href=\"#b49-sigen\">",
+  "  B49 — SigenStor (ESS + borne DC)",
+  " <a class=\"monitoring__link\" data-page=\"b49-ambibox\" href=\"#b49-ambibox\">",
+  "  B49 — Borne Ambibox (BiDi)",
+  " <a class=\"monitoring__link\" data-page=\"b49-eem\" href=\"#b49-eem\">",
+  "  B49 — Compteur EEM-MA371",
+  " <a class=\"monitoring__link\" data-page=\"b49-signals\" href=\"#b49-signals\">",
+  "  B49 — Signaux externes (prix, ménage simulé)"
+ ]
+}
