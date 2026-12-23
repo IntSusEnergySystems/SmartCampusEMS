@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.3.0 — not tagged yet
+
 ### Added
 - `ems-top`, a live console in the terminal, and the snapshot file it reads
   (`snapshot_path:`, off by default). While open it asks for « Mode rapide ».
@@ -24,6 +26,8 @@ migrations, edge restart, bridge update, web change, site changes required.
   (`role:` is optional; an older collector and the web pages ignore it).
 - Edge: restart both collectors. The update links `/usr/local/bin/ems-top`; the
   command says so when `snapshot_path:` is not set.
+- Rollback: push the previous version with `deploy/push_pi.sh`. A site file with
+  `role:` or `snapshot_path:` can stay as it is.
 
 ## 1.2.0 — not tagged yet
 

@@ -99,6 +99,9 @@ class RenderTest(unittest.TestCase):
             st = top.State()
             self.render(dict(self.good, roles=roles), st)
             self.assertEqual(st.view, view)
+        st = top.State()                        # a site with temperatures only
+        self.render(dict(self.good, readings=[r for r in self.good["readings"] if r["kind"] != "power"]), st)
+        self.assertEqual(st.view, "canaux")
 
     def test_any_terminal_size(self) -> None:
         for width, height in ((1, 1), (20, 3), (40, 6), (80, 24), (300, 80)):

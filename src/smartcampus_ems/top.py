@@ -472,7 +472,8 @@ def footer(st: State) -> list[Line]:
 def render(snap: Snapshot | None, error: str, st: State, width: int, height: int, now: float) -> list[Line]:
     """The whole screen: ``height`` lines at most, no wider than ``width``."""
     if snap is not None and not st.view:
-        st.view = "consommateurs" if snap["roles"] else "puissances"
+        st.view = ("consommateurs" if snap["roles"] else
+                   "puissances" if any(r["kind"] == "power" for r in snap["readings"]) else "canaux")
     if snap is None:
         lines: list[Line] = [[("ems-top", "title")], [(error, "bad")], [("q quitter", "dim")]]
     else:

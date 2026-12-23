@@ -29,8 +29,9 @@ Contents:
 | A–C: import, release 1.0.0, cut-over | done 2026-12-22; both sites run from this repository |
 | R0 safety net, bridge fix (1.0.1) | released; bridge deployed 2026-12-22 |
 | R1 collector split (1.1.0) | released; on both Pis since 2026-12-22 evening |
-| R2 buses, parallel reads (1.2.0) | on `main`, **not released, not deployed** |
-| R3–R5 | not started |
+| R2 buses, parallel reads (1.2.0) | ready on branch `release-1.2` (`9650d98`), **not tagged, not deployed** |
+| `ems-top` (§ 8), R3a, R3b (1.3.0) | ready on `main`, **not tagged, not deployed**; no database, bridge or web change |
+| R3c–R5 | not started |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
 Checked 2026-12-23, read-only: both collectors active without a restart since
@@ -41,10 +42,15 @@ alert, no pending command.
 1. Owner: the two checks left from the cut-over (compare the pages with the
    snapshot; toggle « Mode rapide »), then the C+7 clean-up of the large dump
    ([history](docs/history/ROADMAP_phases_A-C.md), "After the cut-over").
-2. ⛔ Release and deploy 1.2.0 (R2): restart both collectors, compare the cycle
-   times for a day.
-3. Capture register fixtures again by day, with sun and a car charging (R0 step 1).
-4. R3.
+2. ⛔ Tag and deploy 1.2.0 (R2), once 1.1.0 has run a day (from 2026-12-23 evening):
+   restart both collectors, compare the cycle times for a day.
+3. ⛔ Tag and deploy 1.3.0: smartcampus branch `core-1.3`, then the house (luhan
+   branch `core-1.3`). To use `ems-top` on a Pi, add `snapshot_path:` to its
+   `config.yaml` ([docs/ems_top.md](docs/ems_top.md)).
+4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
+   one read-only poll on each Pi, needs the owner's agreement to the SSH access.
+5. R3c (catalogue; first database migration since the cut-over), then R3d, R3e.
+   Read "Before R3d" in § 7 first.
 
 ---
 
@@ -484,7 +490,9 @@ Production: restart both edge collectors (quiet time).
   bytes as 1.1.0. The R1 goldens are identical, timing included: that test reads
   one device after the other, because threads would share its fake clock.
 - Both sites' real device files, network blocked, against 1.1.0: same events.
-- **To do:** release (MINOR, 1.2.0), after 1.1.0 has run a day on both Pis
+- **Prepared 2026-12-23:** version and changelog on branch `release-1.2` (merged in `main`),
+  not tagged: 1.1.0 had run less than a day. Tests: 248, smartcampus 116, luhan 17, CI green.
+- **To do:** tag `v1.2.0` on that branch, after 1.1.0 has run a day on both Pis
   (deployed 2026-12-22 evening); then restart both collectors (owner's "go") and compare the cycle times for a day.
 
 1. `src/smartcampus_ems/buses.py`: `ModbusTcpBus(host, port)`,
@@ -510,6 +518,26 @@ Production: restart both edge collectors; compare cycle durations in the logs
 for a day.
 
 ### R3 — one description per device, pages driven by it (MINOR; DB expand; all components)
+
+*Status 2026-12-23:* **R3a and R3b done** (1.3.0). Differences from the plan, and why:
+- **1.3.0 stops at R3b.** R3a and R3b only touch the collector. R3c needs a
+  migration and a bridge restart: it gets its own release, so that `ems-top`
+  does not wait for a night window.
+- **R3a:** a limit, a rating or a setpoint in W has the kind `other`, not `power`:
+  anything of kind `power` can be ranked and summed. Labels are those already in
+  the database. Signs are in French, as shown on the pages, 32 characters at most.
+- **R3b:** `role:` also takes a list, and an aggregate can hold a role. One role
+  per device was not enough: the SMA is PV and battery, the Sigen battery and
+  charger, and the grid of B52 is the sum of two meters. Each driver says which
+  channel carries a role, and with which sign (`ROLE_CHANNELS`): site files name
+  no channel. A meter in front of a PV inverter counts it negatively.
+- **R3b:** a parent must hold a role (else nothing says which channel to
+  subtract). Roles stay optional: a site without them runs as before.
+- **Before R3d:** the overview of B49 shows a *simulated* house
+  (`signals_b49.house_demand_w`) and derives its grid from it, and takes PV as
+  AC output + battery charge. The roles describe the measured site. R3d must keep
+  the page as it is, so it needs a way to say "this page shows the simulated house"
+  in the `web:` section.
 
 The largest step. Sub-steps, each committed with its tests:
 
@@ -610,9 +638,24 @@ on B49/B52, each with its tests:
 | S7 bus and LOGO! driver | replay of recorded S7 reads; a fake LOGO! for write tests |
 | Zone thermostats (hysteresis, minimum on/off times, sensor out of range → zone open) | scenario tests with a fake clock |
 | Heartbeat output and systemd watchdog (`sd_notify`) | heartbeat keeps its 60 s period whatever the cycle rate |
-| `ems-top`, a live console like htop, reading a snapshot file | snapshot JSON contract test; curses rendering on a fake screen |
+| `ems-top`, a live console like htop, reading a snapshot file. **Done 2026-12-23** (1.3.0), decisions below | snapshot JSON contract test; curses rendering on a fake screen |
 
 R2 (buses) comes first: the house needs one thread per RS485 line.
+
+**`ems-top`, decisions of 2026-12-23** (specification: the house's software page, § 9.6):
+- Off unless `snapshot_path:` is set, on every site.
+- « Mode rapide » is asked through a small file next to the snapshot, not through
+  the command queue: the campus Pis have no local queue, and going through the
+  server would make a local tool depend on the network. Requests last 30 s and
+  are renewed, so a cut SSH connection leaves nothing running fast.
+- It asks for « Mode rapide » by default, as specified. That also runs the
+  strategy every 5 s, exactly like the switch of the overview page. `--no-fast` or `b`.
+- Energy of the day is integrated by the collector from the powers, and restarts
+  with it; the column says since when. Meter indexes would be better, later.
+- Not done: the zones view and the heartbeat (their features are not in the core
+  yet), and keys that change setpoints (read-only at first, as specified).
+- Found on the way: on SIGTERM the collector finished its sleep before stopping, up
+  to a cycle. Fixed in 1.3.0.
 
 ---
 
@@ -729,7 +772,8 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-CHAR | collector characterisation goldens | CI | every commit | R1 |
 | T-WIRE | exact bytes each driver sends, against the 1.1.0 recording | CI | every commit | R2 |
 | T-BUS | bus serialisation, concurrency, intervals, timeouts, endpoints | CI | every commit | R2 |
-| T-CAT | channel declarations, roles validation, catalogue upsert | CI | every commit | R3 |
+| T-TOP | `ems-top`: snapshot format, fast-mode requests, screens, keys, prompt stop | CI | every commit | E |
+| T-CAT | channel declarations, roles validation (done); catalogue upsert (R3c) | CI | every commit | R3 |
 | T-R3-grep | no site name in `src/` or `web/` | CI | every commit | R3 |
 | T-DEMO | demo site end to end (collector + pages) | CI | every commit | R3 |
 | T-MAP | register maps: replay identical, schema valid | CI | every commit | R4 |
