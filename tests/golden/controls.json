@@ -1,0 +1,701 @@
+{
+ "b49": {
+  "described": [
+   {
+    "actions": [],
+    "control": "",
+    "device": "ambibox_b49",
+    "label": "Ambibox ambiCHARGE — borne DC V2G",
+    "max": 22000.0,
+    "measure": "ac_power",
+    "min": -22000.0,
+    "modes": [
+     "charge",
+     "discharge",
+     "wake"
+    ],
+    "soc": "vehicle_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [
+     "remote_ems"
+    ],
+    "control": "ess",
+    "device": "sigen_b49",
+    "label": "Batterie ESS",
+    "max": 10000.0,
+    "measure": "ess_power",
+    "min": -10000.0,
+    "modes": [
+     "charge",
+     "discharge",
+     "remote_ems"
+    ],
+    "soc": "ess_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "control": "ev",
+    "device": "sigen_b49",
+    "label": "Borne DC",
+    "max": 10000.0,
+    "measure": "dc_output_power",
+    "min": -10000.0,
+    "modes": [
+     "charge",
+     "charger_off",
+     "charger_on",
+     "discharge"
+    ],
+    "soc": "vehicle_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [],
+    "control": "battery",
+    "device": "sma_b49",
+    "label": "Batterie",
+    "max": 7500.0,
+    "measure": "battery_power",
+    "min": -7500.0,
+    "modes": [
+     "charge",
+     "discharge"
+    ],
+    "soc": "battery_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [],
+    "control": "pv",
+    "device": "sma_b49",
+    "label": "Limite PV",
+    "max": 100.0,
+    "measure": "ac_power",
+    "min": 0.0,
+    "modes": [
+     "limit"
+    ],
+    "soc": "",
+    "unit": "%"
+   }
+  ],
+  "index": {
+   "ambibox_b49": {
+    "actions": [],
+    "charge_mode": "charge",
+    "control": "",
+    "device": "ambibox_b49",
+    "discharge_mode": "discharge",
+    "label": "Ambibox ambiCHARGE — borne DC V2G",
+    "max": 22000.0,
+    "measure_channel": "ac_power",
+    "measure_scale": -1.0,
+    "min": -22000.0,
+    "modes": {
+     "charge": [
+      "charge",
+      "power_w"
+     ],
+     "discharge": [
+      "discharge",
+      "power_w"
+     ],
+     "wake": [
+      "wake_up",
+      null
+     ]
+    },
+    "soc_channel": "vehicle_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": false
+   },
+   "sigen_b49/ess": {
+    "actions": [
+     "remote_ems"
+    ],
+    "charge_mode": "charge",
+    "control": "ess",
+    "device": "sigen_b49",
+    "discharge_mode": "discharge",
+    "label": "Batterie ESS",
+    "max": 10000.0,
+    "measure_channel": "ess_power",
+    "measure_scale": 1.0,
+    "min": -10000.0,
+    "modes": {
+     "charge": [
+      "ess_charge",
+      "power_w"
+     ],
+     "discharge": [
+      "ess_discharge",
+      "power_w"
+     ],
+     "remote_ems": [
+      "remote_ems_enable",
+      null
+     ]
+    },
+    "soc_channel": "ess_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": false
+   },
+   "sigen_b49/ev": {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "charge_mode": "charge",
+    "control": "ev",
+    "device": "sigen_b49",
+    "discharge_mode": "discharge",
+    "label": "Borne DC",
+    "max": 10000.0,
+    "measure_channel": "dc_output_power",
+    "measure_scale": 1.0,
+    "min": -10000.0,
+    "modes": {
+     "charge": [
+      "ev_charge",
+      "power_w"
+     ],
+     "charger_off": [
+      "charger_stop",
+      null
+     ],
+     "charger_on": [
+      "charger_start",
+      null
+     ],
+     "discharge": [
+      "ev_discharge",
+      "power_w"
+     ]
+    },
+    "soc_channel": "vehicle_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": true
+   },
+   "sma_b49/battery": {
+    "actions": [],
+    "charge_mode": "charge",
+    "control": "battery",
+    "device": "sma_b49",
+    "discharge_mode": "discharge",
+    "label": "Batterie",
+    "max": 7500.0,
+    "measure_channel": "battery_power",
+    "measure_scale": 1.0,
+    "min": -7500.0,
+    "modes": {
+     "charge": [
+      "battery_charge",
+      "power_w"
+     ],
+     "discharge": [
+      "battery_discharge",
+      "power_w"
+     ]
+    },
+    "soc_channel": "battery_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": false
+   },
+   "sma_b49/pv": {
+    "actions": [],
+    "charge_mode": "limit",
+    "control": "pv",
+    "device": "sma_b49",
+    "discharge_mode": "",
+    "label": "Limite PV",
+    "max": 100.0,
+    "measure_channel": "ac_power",
+    "measure_scale": 1.0,
+    "min": 0.0,
+    "modes": {
+     "limit": [
+      "power_limit",
+      "percent"
+     ]
+    },
+    "soc_channel": "",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "%",
+    "zero_hold": false
+   }
+  }
+ },
+ "b52": {
+  "described": [
+   {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "control": "ev",
+    "device": "sigen_b52_dc_152",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure": "dc_output_power",
+    "min": -25000.0,
+    "modes": [
+     "charge",
+     "charger_off",
+     "charger_on",
+     "discharge"
+    ],
+    "soc": "vehicle_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "control": "ev",
+    "device": "sigen_b52_dc_153",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure": "dc_output_power",
+    "min": -25000.0,
+    "modes": [
+     "charge",
+     "charger_off",
+     "charger_on",
+     "discharge"
+    ],
+    "soc": "vehicle_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "control": "ev",
+    "device": "sigen_b52_dc_154",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure": "dc_output_power",
+    "min": -25000.0,
+    "modes": [
+     "charge",
+     "charger_off",
+     "charger_on",
+     "discharge"
+    ],
+    "soc": "vehicle_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "control": "ev",
+    "device": "sigen_b52_dc_155",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure": "dc_output_power",
+    "min": -25000.0,
+    "modes": [
+     "charge",
+     "charger_off",
+     "charger_on",
+     "discharge"
+    ],
+    "soc": "vehicle_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "control": "ev",
+    "device": "sigen_b52_dc_156",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure": "dc_output_power",
+    "min": -25000.0,
+    "modes": [
+     "charge",
+     "charger_off",
+     "charger_on",
+     "discharge"
+    ],
+    "soc": "vehicle_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [
+     "remote_ems"
+    ],
+    "control": "ess",
+    "device": "sigen_b52_stack",
+    "label": "Batterie ESS",
+    "max": 50000.0,
+    "measure": "ess_power",
+    "min": -50000.0,
+    "modes": [
+     "charge",
+     "discharge",
+     "remote_ems"
+    ],
+    "soc": "ess_soc",
+    "unit": "W"
+   },
+   {
+    "actions": [],
+    "control": "pv",
+    "device": "solaredge_b52_inv_1",
+    "label": "Limite PV (⚠ Eniris actif — non testé)",
+    "max": 100.0,
+    "measure": "ac_power",
+    "min": 0.0,
+    "modes": [
+     "limit"
+    ],
+    "soc": "",
+    "unit": "%"
+   },
+   {
+    "actions": [],
+    "control": "pv",
+    "device": "solaredge_b52_inv_2",
+    "label": "Limite PV (⚠ Eniris actif — non testé)",
+    "max": 100.0,
+    "measure": "ac_power",
+    "min": 0.0,
+    "modes": [
+     "limit"
+    ],
+    "soc": "",
+    "unit": "%"
+   },
+   {
+    "actions": [],
+    "control": "pv",
+    "device": "solaredge_b52_inv_3",
+    "label": "Limite PV (⚠ Eniris actif — non testé)",
+    "max": 100.0,
+    "measure": "ac_power",
+    "min": 0.0,
+    "modes": [
+     "limit"
+    ],
+    "soc": "",
+    "unit": "%"
+   }
+  ],
+  "index": {
+   "sigen_b52_dc_152/ev": {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "charge_mode": "charge",
+    "control": "ev",
+    "device": "sigen_b52_dc_152",
+    "discharge_mode": "discharge",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure_channel": "dc_output_power",
+    "measure_scale": 1.0,
+    "min": -25000.0,
+    "modes": {
+     "charge": [
+      "ev_charge",
+      "power_w"
+     ],
+     "charger_off": [
+      "charger_stop",
+      null
+     ],
+     "charger_on": [
+      "charger_start",
+      null
+     ],
+     "discharge": [
+      "ev_discharge",
+      "power_w"
+     ]
+    },
+    "soc_channel": "vehicle_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": true
+   },
+   "sigen_b52_dc_153/ev": {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "charge_mode": "charge",
+    "control": "ev",
+    "device": "sigen_b52_dc_153",
+    "discharge_mode": "discharge",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure_channel": "dc_output_power",
+    "measure_scale": 1.0,
+    "min": -25000.0,
+    "modes": {
+     "charge": [
+      "ev_charge",
+      "power_w"
+     ],
+     "charger_off": [
+      "charger_stop",
+      null
+     ],
+     "charger_on": [
+      "charger_start",
+      null
+     ],
+     "discharge": [
+      "ev_discharge",
+      "power_w"
+     ]
+    },
+    "soc_channel": "vehicle_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": true
+   },
+   "sigen_b52_dc_154/ev": {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "charge_mode": "charge",
+    "control": "ev",
+    "device": "sigen_b52_dc_154",
+    "discharge_mode": "discharge",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure_channel": "dc_output_power",
+    "measure_scale": 1.0,
+    "min": -25000.0,
+    "modes": {
+     "charge": [
+      "ev_charge",
+      "power_w"
+     ],
+     "charger_off": [
+      "charger_stop",
+      null
+     ],
+     "charger_on": [
+      "charger_start",
+      null
+     ],
+     "discharge": [
+      "ev_discharge",
+      "power_w"
+     ]
+    },
+    "soc_channel": "vehicle_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": true
+   },
+   "sigen_b52_dc_155/ev": {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "charge_mode": "charge",
+    "control": "ev",
+    "device": "sigen_b52_dc_155",
+    "discharge_mode": "discharge",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure_channel": "dc_output_power",
+    "measure_scale": 1.0,
+    "min": -25000.0,
+    "modes": {
+     "charge": [
+      "ev_charge",
+      "power_w"
+     ],
+     "charger_off": [
+      "charger_stop",
+      null
+     ],
+     "charger_on": [
+      "charger_start",
+      null
+     ],
+     "discharge": [
+      "ev_discharge",
+      "power_w"
+     ]
+    },
+    "soc_channel": "vehicle_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": true
+   },
+   "sigen_b52_dc_156/ev": {
+    "actions": [
+     "charger_on",
+     "charger_off"
+    ],
+    "charge_mode": "charge",
+    "control": "ev",
+    "device": "sigen_b52_dc_156",
+    "discharge_mode": "discharge",
+    "label": "Borne DC",
+    "max": 25000.0,
+    "measure_channel": "dc_output_power",
+    "measure_scale": 1.0,
+    "min": -25000.0,
+    "modes": {
+     "charge": [
+      "ev_charge",
+      "power_w"
+     ],
+     "charger_off": [
+      "charger_stop",
+      null
+     ],
+     "charger_on": [
+      "charger_start",
+      null
+     ],
+     "discharge": [
+      "ev_discharge",
+      "power_w"
+     ]
+    },
+    "soc_channel": "vehicle_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": true
+   },
+   "sigen_b52_stack/ess": {
+    "actions": [
+     "remote_ems"
+    ],
+    "charge_mode": "charge",
+    "control": "ess",
+    "device": "sigen_b52_stack",
+    "discharge_mode": "discharge",
+    "label": "Batterie ESS",
+    "max": 50000.0,
+    "measure_channel": "ess_power",
+    "measure_scale": 1.0,
+    "min": -50000.0,
+    "modes": {
+     "charge": [
+      "ess_charge",
+      "power_w"
+     ],
+     "discharge": [
+      "ess_discharge",
+      "power_w"
+     ],
+     "remote_ems": [
+      "remote_ems_enable",
+      null
+     ]
+    },
+    "soc_channel": "ess_soc",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "W",
+    "zero_hold": false
+   },
+   "solaredge_b52_inv_1/pv": {
+    "actions": [],
+    "charge_mode": "limit",
+    "control": "pv",
+    "device": "solaredge_b52_inv_1",
+    "discharge_mode": "",
+    "label": "Limite PV (⚠ Eniris actif — non testé)",
+    "max": 100.0,
+    "measure_channel": "ac_power",
+    "measure_scale": 1.0,
+    "min": 0.0,
+    "modes": {
+     "limit": [
+      "pv_limit",
+      "percent"
+     ]
+    },
+    "soc_channel": "",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "%",
+    "zero_hold": false
+   },
+   "solaredge_b52_inv_2/pv": {
+    "actions": [],
+    "charge_mode": "limit",
+    "control": "pv",
+    "device": "solaredge_b52_inv_2",
+    "discharge_mode": "",
+    "label": "Limite PV (⚠ Eniris actif — non testé)",
+    "max": 100.0,
+    "measure_channel": "ac_power",
+    "measure_scale": 1.0,
+    "min": 0.0,
+    "modes": {
+     "limit": [
+      "pv_limit",
+      "percent"
+     ]
+    },
+    "soc_channel": "",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "%",
+    "zero_hold": false
+   },
+   "solaredge_b52_inv_3/pv": {
+    "actions": [],
+    "charge_mode": "limit",
+    "control": "pv",
+    "device": "solaredge_b52_inv_3",
+    "discharge_mode": "",
+    "label": "Limite PV (⚠ Eniris actif — non testé)",
+    "max": 100.0,
+    "measure_channel": "ac_power",
+    "measure_scale": 1.0,
+    "min": 0.0,
+    "modes": {
+     "limit": [
+      "pv_limit",
+      "percent"
+     ]
+    },
+    "soc_channel": "",
+    "soc_max": 100.0,
+    "soc_min": 0.0,
+    "unit": "%",
+    "zero_hold": false
+   }
+  }
+ }
+}
