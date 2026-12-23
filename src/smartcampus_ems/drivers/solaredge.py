@@ -76,6 +76,7 @@ class SolarEdgeDriver(Driver):
         "lifetime_wh": Channel("Wh", "Énergie AC vie", "energy"),
         "status": Channel("code", "État SunSpec (4 = prod.)", "state"),
     }
+    ROLE_CHANNELS = {"pv": ("ac_power", 1)}
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)

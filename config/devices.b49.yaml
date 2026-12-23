@@ -50,6 +50,7 @@ site: b49
 devices:
   - dkey: sma_b49
     type: sma_tripower
+    role: [pv, battery]
     enabled: true
     ip: 10.0.0.41
     mac: 00:15:bb:06:bc:18
@@ -92,6 +93,7 @@ devices:
 
   - dkey: eem_b49
     type: eem_ma371
+    role: grid
     enabled: true
     ip: 10.0.0.11
     mac: cc:cc:ea:93:69:e0
@@ -102,6 +104,7 @@ devices:
 
   - dkey: sigen_b49
     type: sigen_hybrid
+    role: [battery, ev]
     enabled: true
     burst: true          # fast reads after a command / an OCPP session start (realtime)
     ip: 10.0.0.152
@@ -158,6 +161,7 @@ devices:
 
   - dkey: ambibox_b49
     type: ambibox
+    role: ev
     enabled: true
     burst: true          # fast reads after a command / an OCPP session start (realtime)
     ip: 10.0.0.151
@@ -217,6 +221,8 @@ devices:
 aggregates:
   - target_device: ems_b49
     target_channel: building_demand
+    role: house
+    label: "Maison"
     compute: sum
     unit: W
     sources:

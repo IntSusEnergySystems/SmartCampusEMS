@@ -69,6 +69,7 @@ class AmbiboxDriver(Driver):
         "ev_max_charge_w": Channel("W", "Limite charge annoncée par le véhicule", "other"),
         "ev_max_discharge_w": Channel("W", "Limite décharge annoncée par le véhicule", "other"),
     }
+    ROLE_CHANNELS = {"ev": ("ac_power", -1)}
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)

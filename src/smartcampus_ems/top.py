@@ -37,8 +37,9 @@ STALE_MIN_S = 30
 Snapshot = dict[str, Any]
 Line = list[tuple[str, str]]            # (text, style); styles: see Screen.STYLES
 
-VIEWS = ("puissances", "canaux", "contrôles", "appareils", "alertes")
+VIEWS = ("consommateurs", "puissances", "canaux", "contrôles", "appareils", "alertes")
 SORTS = {
+    "consommateurs": ("puissance", "énergie", "nom"),
     "puissances": ("puissance", "énergie", "nom"),
     "canaux": ("nom", "âge"),
     "contrôles": ("nom",),
@@ -52,13 +53,14 @@ BARS = "▁▂▃▄▅▆▇█"
 class State:
     """What the keys change."""
 
-    view: str = VIEWS[0]
+    view: str = ""              # "" = the first that has something to show
     sorts: dict[str, int] = field(default_factory=dict)
     filter: str = ""
     typing: bool = False
     paused: bool = False
     fast: bool = True
     fast_error: str = ""
+    tree: bool = False
     top: int = 0                # first row shown
 
     @property
@@ -76,6 +78,7 @@ def number(value: Any, decimals: int = 0) -> str:
         return "—"
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return str(value)
+    value = round(value, decimals) or 0         # no "-0"
     return f"{value:,.{decimals}f}".replace(",", " ").replace(".", ",")
 
 
@@ -147,6 +150,117 @@ def reading_style(snap: Snapshot, row: dict[str, Any], now: float) -> str:
     return "old" if now - row["ts"] > 3 * max(own, snap["base_interval_s"], 10) else ""
 
 
+# --------------------------------------------------- roles and consumption tree
+
+ROLE_NAMES = {"grid": "réseau", "pv": "pv", "battery": "batterie", "ev": "bornes",
+              "heatpump": "pac", "house": "maison"}
+CONSUMERS = ("house", "heatpump", "ev", "circuit")
+
+
+@dataclass
+class Node:
+    """One power with a role, in the common sign convention (roles.py)."""
+
+    role: str
+    label: str
+    source: str
+    value: float | None
+    kwh: float | None
+    trend: list[float | None]
+    style: str = ""
+    children: list["Node"] = field(default_factory=list)
+    parent: "Node | None" = None
+
+    @property
+    def path(self) -> str:
+        return (self.parent.path + " / " if self.parent else "") + self.label
+
+    @property
+    def through_meter(self) -> int:
+        """Sign of this power as the meter in front of it sees it."""
+        return -1 if self.role == "pv" else 1
+
+
+def nodes(snap: Snapshot, now: float) -> list[Node]:
+    """Every power with a role, linked to its parent; behind each meter that has
+    children, what they do not explain (« non mesuré »)."""
+    readings = {(r["device"], r["channel"]): r for r in snap["readings"]}
+    out: list[Node] = []
+    first: dict[str, Node] = {}
+    parents: list[tuple[Node, str]] = []
+    held = [row["device"] for row in snap["roles"]]
+    for row in snap["roles"]:
+        r = readings.get((row["device"], row["channel"]))
+        if r is None:                           # not read yet, or not published
+            r = {"device": row["device"], "value": None, "ts": 0}
+        sign = row["sign"]
+        node = Node(
+            row["role"], row["label"] + (f" · {ROLE_NAMES.get(row['role'], row['role'])}"
+                                         if held.count(row["device"]) > 1 else ""), f"{row['device']}.{row['channel']}",
+            None if r["value"] is None else sign * r["value"],
+            None if r.get("today_kwh") is None else sign * r["today_kwh"],
+            [None if v is None else sign * v for v in r.get("trend") or []], reading_style(snap, r, now))
+        out.append(node)
+        if first.setdefault(row["device"], node) is node and row["parent"]:
+            parents.append((node, row["parent"]))
+    for node, dkey in parents:
+        node.parent = first.get(dkey)
+        if node.parent:
+            node.parent.children.append(node)
+    for meter in [n for n in out if n.children]:
+        rest = unmeasured(meter)
+        meter.children.append(rest)
+        out.append(rest)
+    return out
+
+
+def unmeasured(meter: Node) -> Node:
+    def left(whole: float | None, parts: list[float | None]) -> float | None:
+        if whole is None or None in parts:
+            return None
+        return whole - sum(p * c.through_meter for p, c in zip(parts, meter.children))
+
+    trends = [c.trend for c in meter.children]
+    trend = [left(v, [t[i] if i < len(t) else None for t in trends]) for i, v in enumerate(meter.trend)]
+    value = left(meter.value, [c.value for c in meter.children])
+    return Node("circuit", "non mesuré", "résidu", value, left(meter.kwh, [c.kwh for c in meter.children]),
+                trend, "bad" if value is None else "", parent=meter)
+
+
+def total(all_nodes: list[Node], role: str) -> float | None:
+    """Sum of what is known; None when nothing is."""
+    values = [n.value for n in all_nodes if n.role == role and n.value is not None]
+    return sum(values) if values else None
+
+
+def site_use(all_nodes: list[Node]) -> float | None:
+    """Everything the site consumes: grid + PV − what goes in the batteries."""
+    grid = total(all_nodes, "grid")
+    if grid is None:
+        return None
+    return grid + (total(all_nodes, "pv") or 0) - (total(all_nodes, "battery") or 0)
+
+
+def kilowatts(value: float | None, signed: bool = False) -> str:
+    if value is None:
+        return "—"
+    mark = "+" if signed and value > 0 else ""
+    return mark + (f"{number(value / 1000, 1)} kW" if abs(value) >= 1000 else f"{number(value)} W")
+
+
+def role_line(all_nodes: list[Node]) -> Line:
+    line: Line = []
+    for role, name in ROLE_NAMES.items():
+        if not any(n.role == role for n in all_nodes):
+            continue
+        value = total(all_nodes, role)
+        text = f"{name} {kilowatts(value, signed=role in ('grid', 'battery'))}"
+        if role == "battery" and value:
+            text += " (charge)" if value > 0 else " (décharge)"
+        line.append((text + "   ", "bad" if value is None else ""))
+    return line
+
+
 # --------------------------------------------------------------------- views
 
 
@@ -162,6 +276,43 @@ def device_labels(snap: Snapshot) -> dict[str, str]:
     return {d["dkey"]: d["label"] for d in snap["devices"]}
 
 
+def energy_title(snap: Snapshot) -> str:
+    since = time.localtime(snap["energy_since"])
+    return "AUJ. kWh" if (since.tm_hour, since.tm_min) == (0, 0) else time.strftime("kWh %H:%M→", since)
+
+
+def consumers(snap: Snapshot, st: State, now: float) -> Table:
+    """Who uses the power, largest first; or the tree of the meters."""
+    every = nodes(snap, now)
+    use = site_use(every)
+    key = {
+        "puissance": lambda n: (n.value is None, -(n.value or 0)),
+        "énergie": lambda n: -(n.kwh or 0),
+        "nom": lambda n: n.path,
+    }[st.sort]
+
+    def row(node: Node, name: str) -> tuple[str, list[Any]]:
+        share = ""
+        if node.role in CONSUMERS and use and use > 0 and node.value is not None:
+            share = number(100 * node.value / use)
+        return node.style, [name, number(node.value), share, number(node.kwh, 1),
+                            sparkline(node.trend), node.source]
+
+    rows: list[tuple[str, list[Any]]] = []
+
+    def branch(level: list[Node], depth: int) -> None:
+        for node in sorted(level, key=key):
+            rows.append(row(node, "  " * depth + node.label))
+            branch(node.children, depth + 1)
+
+    if st.tree:
+        branch([n for n in every if n.parent is None], 0)
+    else:
+        rows = [row(n, n.path) for n in sorted((n for n in every if n.role in CONSUMERS), key=key)]
+    return Table([("CONSOMMATEUR", 0, False), ("P W", 8, True), ("%", 4, True), (energy_title(snap), 10, True),
+                  ("10 min", 10, False), ("SOURCE", 30, False)], rows)
+
+
 def powers(snap: Snapshot, st: State, now: float) -> Table:
     labels = device_labels(snap)
     rows = [r for r in snap["readings"] if r["kind"] == "power"]
@@ -170,13 +321,11 @@ def powers(snap: Snapshot, st: State, now: float) -> Table:
         "énergie": lambda r: -abs(r.get("today_kwh") or 0),
         "nom": lambda r: (labels.get(r["device"], r["device"]), r["channel"]),
     }[st.sort]
-    since = time.localtime(snap["energy_since"])
-    title = "AUJ. kWh" if (since.tm_hour, since.tm_min) == (0, 0) else time.strftime("kWh %H:%M→", since)
     return Table(
-        [("PUISSANCE", 0, False), ("P W", 8, True), (title, 10, True),
+        [("PUISSANCE", 0, False), ("P W", 8, True), (energy_title(snap), 10, True),
          ("10 min", 10, False), ("SOURCE", 34, False)],
         [(reading_style(snap, r, now),
-          [labels.get(r["device"], r["device"]) + " / " + (r["label"] or r["channel"]), number(r["value"]),
+          [(r["label"] or r["channel"]) + " · " + labels.get(r["device"], r["device"]), number(r["value"]),
            number(r.get("today_kwh"), 1), sparkline(r.get("trend") or []),
            f"{r['device']}.{r['channel']}"])
          for r in sorted(rows, key=key)])
@@ -241,7 +390,7 @@ def alerts(snap: Snapshot, st: State, now: float) -> Table:
                   for a in snap["alerts"]])
 
 
-TABLES = {"puissances": powers, "canaux": channels, "contrôles": controls,
+TABLES = {"consommateurs": consumers, "puissances": powers, "canaux": channels, "contrôles": controls,
           "appareils": devices, "alertes": alerts}
 
 
@@ -285,7 +434,8 @@ def header(snap: Snapshot, st: State, now: float) -> list[Line]:
         took = "" if bus["read_s"] is None else f" {number(bus['read_s'], 1)} s"
         second.append((f"{clean(bus['name'])} ×{total}{took} ", ""))
         second.append((f"✗{silent}  ", "bad") if silent else ("✓  ", "on"))
-    return [first, second]
+    roles = role_line(nodes(snap, now))
+    return [first, second, roles] if roles else [first, second]
 
 
 def table_lines(table: Table, st: State, width: int, height: int) -> list[Line]:
@@ -311,7 +461,8 @@ def table_lines(table: Table, st: State, width: int, height: int) -> list[Line]:
 def footer(st: State) -> list[Line]:
     if st.typing:
         return [[("filtre : ", "title"), (st.filter + "▏", ""), ("   Entrée garder   Échap effacer", "dim")]]
-    keys = f"q quitter  v vue : {st.view}  s tri : {st.sort}  / filtre  b rapide  p pause  ↑↓ défiler"
+    tree = "  t arbre" if st.view == "consommateurs" else ""
+    keys = f"q quitter  v vue : {st.view}  s tri : {st.sort}{tree}  / filtre  b rapide  p pause  ↑↓ défiler"
     line: Line = [(keys, "dim")]
     if st.filter:
         line.append((f"   filtre « {st.filter} »", "title"))
@@ -320,6 +471,8 @@ def footer(st: State) -> list[Line]:
 
 def render(snap: Snapshot | None, error: str, st: State, width: int, height: int, now: float) -> list[Line]:
     """The whole screen: ``height`` lines at most, no wider than ``width``."""
+    if snap is not None and not st.view:
+        st.view = "consommateurs" if snap["roles"] else "puissances"
     if snap is None:
         lines: list[Line] = [[("ems-top", "title")], [(error, "bad")], [("q quitter", "dim")]]
     else:
@@ -366,11 +519,13 @@ def handle_key(key: Any, st: State, page: int = 10) -> bool:
     if key in moves:
         st.top += moves[key]
     elif key in ("v", "\t"):
-        st.view, st.top = VIEWS[(VIEWS.index(st.view) + 1) % len(VIEWS)], 0
+        st.view, st.top = VIEWS[(VIEWS.index(st.view) + 1) % len(VIEWS) if st.view else 0], 0
     elif isinstance(key, str) and key.isdigit() and 1 <= int(key) <= len(VIEWS):
         st.view, st.top = VIEWS[int(key) - 1], 0
-    elif key == "s":
+    elif key == "s" and st.view:
         st.sorts[st.view], st.top = st.sorts.get(st.view, 0) + 1, 0
+    elif key == "t":
+        st.tree, st.top = not st.tree, 0
     elif key == "/":
         st.typing, st.filter = True, ""
     elif key == "\x1b":
@@ -486,7 +641,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ems-top", description="Live console of the EMS (read-only).")
     parser.add_argument("--file", type=Path, default=Path(os.environ.get("EMS_SNAPSHOT") or DEFAULT_SNAPSHOT))
     parser.add_argument("--once", action="store_true", help="print one view and exit")
-    parser.add_argument("--view", choices=VIEWS, default=VIEWS[0])
+    parser.add_argument("--view", choices=VIEWS, default="")
     parser.add_argument("--no-fast", action="store_true", help="do not ask for « Mode rapide »")
     args = parser.parse_args(argv)
     try:

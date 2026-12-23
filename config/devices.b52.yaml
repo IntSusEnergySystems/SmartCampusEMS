@@ -70,6 +70,7 @@ devices:
   #   completa con los chargeBoxId OCPP: docs/B52_local_network.md.
   - dkey: sigen_b52_dc_152
     type: sigen_hybrid
+    role: ev
     enabled: true
     burst: true          # fast reads after a command / an OCPP session start (realtime)
     ip: 10.0.0.152
@@ -112,6 +113,7 @@ devices:
 
   - dkey: sigen_b52_dc_156
     type: sigen_hybrid
+    role: ev
     enabled: true
     burst: true          # fast reads after a command / an OCPP session start (realtime)
     ip: 10.0.0.150
@@ -164,6 +166,7 @@ devices:
   # before driving the stack from the EMS.
   - dkey: sigen_b52_dc_153
     type: sigen_hybrid
+    role: ev
     enabled: true
     burst: true          # fast reads after a command / an OCPP session start (realtime)
     ip: 10.0.0.150
@@ -206,6 +209,7 @@ devices:
 
   - dkey: sigen_b52_dc_154
     type: sigen_hybrid
+    role: ev
     enabled: true
     burst: true          # fast reads after a command / an OCPP session start (realtime)
     ip: 10.0.0.150
@@ -248,6 +252,7 @@ devices:
 
   - dkey: sigen_b52_dc_155
     type: sigen_hybrid
+    role: ev
     enabled: true
     burst: true          # fast reads after a command / an OCPP session start (realtime)
     ip: 10.0.0.150
@@ -290,6 +295,7 @@ devices:
 
   - dkey: sigen_b52_stack
     type: sigen_hybrid
+    role: battery
     enabled: true
     ip: 10.0.0.150
     mac: 0C:47:A9:90:A6:5E
@@ -354,6 +360,7 @@ devices:
   #   of failure (5 h outage 2026-08-22 — docs/B52_incident_2026-08-22_balance_gap.md).
   - dkey: eniris_b52
     type: eniris_local
+    role: ev
     enabled: true
     ip: 0.0.0.0
     site: b52
@@ -395,6 +402,7 @@ devices:
   # disabled first. Restore writes 100 % (no limit).
   - dkey: solaredge_b52_inv_1
     type: solaredge
+    role: pv
     enabled: true
     ip: 10.0.0.41
     mac: 84:d6:c5:3c:fd:da
@@ -426,6 +434,7 @@ devices:
 
   - dkey: solaredge_b52_inv_2
     type: solaredge
+    role: pv
     enabled: true
     ip: 10.0.0.41
     mac: 84:d6:c5:3c:fd:da
@@ -457,6 +466,7 @@ devices:
 
   - dkey: solaredge_b52_inv_3
     type: solaredge
+    role: pv
     enabled: true
     ip: 10.0.0.41
     mac: 84:d6:c5:3c:fd:da
@@ -528,6 +538,8 @@ aggregates:
       - { device: solaredge_b52_inv_3, channel: ac_power }
   - target_device: eniris_b52
     target_channel: grid
+    role: grid                # the two TGBT meters
+    label: "Réseau (TGBT)"
     compute: sum
     unit: W
     sources:
@@ -541,6 +553,8 @@ aggregates:
       - { device: sigen_b52_stack, channel: ess_power, required: true }
   - target_device: eniris_b52
     target_channel: building_demand
+    role: house
+    label: "Bâtiment"
     compute: sum
     unit: W
     sources:

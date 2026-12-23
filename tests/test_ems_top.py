@@ -58,17 +58,18 @@ class RenderTest(unittest.TestCase):
         lines = self.render(self.good)
         out = text(lines)
         self.assertIn("test  ems ok  cycle 10 s", out)
-        self.assertIn("BAT / power", out)
+        self.assertIn("power · BAT", out)
         self.assertNotIn("BAT / soc", out)              # powers only
-        self.assertRegex(out, r"METER / power .* [▁-█]{2,}  meter\.power")
+        self.assertRegex(out, r"power · METER .* [▁-█]{2,}  meter\.power")
         self.assertIn("stratégie ok", out)
-        self.assertEqual(style_of(lines, "METER / power"), "")
-        self.assertEqual(style_of(self.render(self.bad), "METER / power"), "bad")
+        self.assertEqual(style_of(lines, "power · METER"), "")
+        self.assertEqual(style_of(self.render(self.bad), "power · METER"), "bad")
 
     def test_every_view(self) -> None:
         wanted = {
             "canaux": "soc", "contrôles": "charge 2 000 W", "appareils": "muet",
-            "alertes": "1/2: METER", "puissances": "METER / power"}
+            "alertes": "1/2: METER", "puissances": "power · METER",
+            "consommateurs": "aucune ligne"}            # this site declares no role
         self.assertEqual(set(wanted), set(top.VIEWS))
         for view, needle in wanted.items():
             with self.subTest(view):
@@ -82,16 +83,22 @@ class RenderTest(unittest.TestCase):
         snap = copy.deepcopy(self.good)
         for row, value in zip([r for r in snap["readings"] if r["unit"] == "W"], (-50.0, 40.0)):
             row["value"] = value
-        order = [line for line in text(self.render(snap)).splitlines() if "/ power" in line]
+        order = [line for line in text(self.render(snap)).splitlines() if "power · " in line]
         self.assertIn("-50", order[0])
-        by_name = top.State(sorts={"puissances": 2})
+        by_name = top.State(view="puissances", sorts={"puissances": 2})
         self.assertEqual(by_name.sort, "nom")
-        order = [line for line in text(self.render(snap, by_name)).splitlines() if "/ power" in line]
-        self.assertTrue(order[0].startswith("BAT"))
+        order = [line for line in text(self.render(snap, by_name)).splitlines() if "power · " in line]
+        self.assertTrue(order[0].startswith("power · BAT"))
         out = text(self.render(snap, top.State(filter="METer")))
-        self.assertIn("METER / power", out)
-        self.assertNotIn("BAT / power", out)
+        self.assertIn("power · METER", out)
+        self.assertNotIn("power · BAT", out)
         self.assertIn("rien ne contient", text(self.render(snap, top.State(filter="zzz"))))
+
+    def test_the_first_view_depends_on_the_roles(self) -> None:
+        for roles, view in (([], "puissances"), (HOUSE["roles"], "consommateurs")):
+            st = top.State()
+            self.render(dict(self.good, roles=roles), st)
+            self.assertEqual(st.view, view)
 
     def test_any_terminal_size(self) -> None:
         for width, height in ((1, 1), (20, 3), (40, 6), (80, 24), (300, 80)):
@@ -112,7 +119,7 @@ class RenderTest(unittest.TestCase):
         late = self.render(self.good, late=600)
         self.assertIn("ems MUET depuis 10 min", text(late))
         self.assertEqual(style_of(late, "MUET"), "bad")
-        self.assertEqual(style_of(late, "BAT / power"), "old")
+        self.assertEqual(style_of(late, "power · BAT"), "old")
         self.assertIn("arrêté", text(self.render(None, error="EMS arrêté")))
 
     def test_the_end_of_fast_mode_is_not_silence(self) -> None:
@@ -144,6 +151,7 @@ class RenderTest(unittest.TestCase):
     def test_formats(self) -> None:
         self.assertEqual(top.number(1820.4), "1 820")
         self.assertEqual(top.number(-14.25, 1), "-14,2")
+        self.assertEqual((top.number(-0.2), top.number(-0.0, 1)), ("0", "0,0"))
         self.assertEqual(top.number(None), "—")
         self.assertEqual([top.ago(s) for s in (-3, 45, 300, 10800, 260000)], ["0 s", "45 s", "5 min", "3 h", "3 j"])
         self.assertEqual(top.sparkline([None, 0, 50, -100]), " ▁▅█")
@@ -151,18 +159,88 @@ class RenderTest(unittest.TestCase):
         self.assertEqual(top.pad("abcdef", 4), "abc…")
 
 
+def reading(device: str, value: float | None, kwh: float = 1.0) -> dict:
+    return {"device": device, "channel": "p", "value": value, "unit": "W", "ts": 1e9, "label": "", "kind": "power",
+            "sign": "", "today_kwh": kwh, "trend": [value] * 10}
+
+
+def role(name: str, device: str, parent: str | None = None, sign: int = 1) -> dict:
+    return {"role": name, "device": device, "channel": "p", "sign": sign, "label": device, "parent": parent}
+
+
+# A main meter with the heat pump, the kitchen (and its oven) and the PV behind it.
+HOUSE = {
+    "readings": [reading("main", 1000.0, 5), reading("pac", 1800.0, 6), reading("cuisine", 900.0, 2),
+                 reading("four", 640.0, 1), reading("solaire", -2000.0, -4), reading("batt", 500.0)],
+    "roles": [role("grid", "main"), role("heatpump", "pac", "main"), role("circuit", "cuisine", "main"),
+              role("circuit", "four", "cuisine"), role("pv", "solaire", "main", -1), role("battery", "batt")],
+}
+
+
+class ConsumptionTest(unittest.TestCase):
+    def snap(self, **changes) -> dict:
+        base = {"site": "h", "ts": 1e9, "cycle_s": 1, "interval_s": 60, "base_interval_s": 60, "fast_until": None,
+                "realtime": True, "transport": {"connected": True, "spooled": 0}, "buses": [], "devices": [],
+                "energy_since": 1e9, "controls": [], "strategy": None, "alerts": []}
+        return {**base, **copy.deepcopy(HOUSE), **changes}
+
+    def rows(self, snap, **state) -> dict[str, list[str]]:
+        table = top.consumers(snap, top.State(view="consommateurs", **state), 1e9)
+        return {cells[0]: cells for _, cells in table.rows}
+
+    def test_what_is_left_behind_each_meter(self) -> None:
+        rows = self.rows(self.snap())
+        # 1000 through the meter + 2000 of PV − 1800 − 900
+        self.assertEqual(rows["main / non mesuré"][1], "300")
+        self.assertEqual(rows["main / cuisine / non mesuré"][1], "260")
+        self.assertEqual(rows["main / non mesuré"][3], "1,0")           # kWh: 5 + 4 − 6 − 2
+        self.assertEqual(list(rows)[:2], ["main / pac", "main / cuisine"])
+        self.assertNotIn("main / solaire", rows)                        # not a consumer
+
+    def test_share_of_what_the_site_uses(self) -> None:
+        # grid 1000 + PV 2000 − battery 500 = 2500 W
+        self.assertEqual(self.rows(self.snap())["main / pac"][2], "72")
+        exporting = self.snap()
+        exporting["readings"][0]["value"] = -9000.0
+        self.assertEqual(self.rows(exporting)["main / pac"][2], "")
+
+    def test_a_silent_circuit_makes_the_rest_unknown(self) -> None:
+        snap = self.snap()
+        snap["readings"][1]["value"] = None
+        rows = self.rows(snap)
+        self.assertEqual(rows["main / non mesuré"][1], "—")
+        self.assertEqual(rows["main / cuisine / non mesuré"][1], "260")
+
+    def test_tree(self) -> None:
+        rows = list(self.rows(self.snap(), tree=True))
+        self.assertEqual(rows, ["main", "  solaire", "  pac", "  cuisine", "    four", "    non mesuré",
+                                "  non mesuré", "batt"])
+
+    def test_header(self) -> None:
+        line = "".join(t for t, _ in top.role_line(top.nodes(self.snap(), 1e9)))
+        self.assertEqual(line.split("   ")[:4], ["réseau +1,0 kW", "pv 2,0 kW", "batterie +500 W (charge)", "pac 1,8 kW"])
+
+    def test_the_parts_of_one_device_are_told_apart(self) -> None:
+        snap = self.snap(roles=[role("ev", "main"), role("battery", "main")])
+        self.assertCountEqual(self.rows(snap, tree=True), ["main · batterie", "main · bornes"])
+
+    def test_a_role_without_reading(self) -> None:
+        rows = self.rows(self.snap(readings=[]))
+        self.assertEqual({r[1] for r in rows.values()}, {"—"})
+
+
 class KeysTest(unittest.TestCase):
     def press(self, st: top.State, *keys) -> bool:
         return all([top.handle_key(k, st) for k in keys])
 
     def test_keys(self) -> None:
-        st = top.State()
-        self.assertTrue(self.press(st, "v", "s", "p", "b", curses.KEY_DOWN, "?", curses.KEY_RESIZE))
+        st = top.State(view="puissances")
+        self.assertTrue(self.press(st, "s", "v", "s", "p", "b", curses.KEY_DOWN, "?", curses.KEY_RESIZE))
         self.assertEqual((st.view, st.sort, st.paused, st.fast, st.top), ("canaux", "âge", True, False, 1))
-        self.press(st, "3")
+        self.press(st, "4")
         self.assertEqual((st.view, st.top), ("contrôles", 0))
         self.press(st, "v", "v", "v", "9")
-        self.assertEqual(st.view, "puissances")
+        self.assertEqual(st.view, "consommateurs")
         self.assertFalse(self.press(st, "q"))
 
     def test_filter_typing(self) -> None:

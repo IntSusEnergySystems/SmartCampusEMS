@@ -10,6 +10,7 @@ from typing import Any
 import yaml
 
 from smartcampus_ems.alerts import AlertRule, parse_alert_rules
+from smartcampus_ems.roles import check_roles, parse_roles
 
 
 def ems_root() -> Path:
@@ -120,6 +121,9 @@ class DeviceConfig:
     # Read this device at most every interval_s, for slow or fragile devices.
     # None = every poll cycle. A burst reads it anyway.
     interval_s: float | None = None
+    # What the device is for the site, and the meter it sits behind (roles.py).
+    roles: tuple[str, ...] = ()
+    parent: str | None = None
     # Copy of the site's `realtime` switch, so a driver can tell (Sigen block
     # reads). False keeps every driver exactly as before.
     realtime: bool = False
@@ -154,6 +158,8 @@ class AggregateConfig:
     sources: list[AggregateSource]
     compute: str = "sum"
     unit: str = ""
+    role: str | None = None
+    label: str = ""
 
 
 @dataclass
@@ -255,6 +261,8 @@ def load_config(config_path: Path | None = None) -> AppConfig:
             burst=bool(d.get("burst", False)),
             bus=str(d["bus"]) if d.get("bus") else None,
             interval_s=float(d["interval_s"]) if d.get("interval_s") is not None else None,
+            roles=parse_roles(d.get("role"), str(d["dkey"])),
+            parent=str(d["parent"]) if d.get("parent") else None,
             realtime=realtime,
         )
         for d in dev_raw.get("devices", [])
@@ -275,9 +283,12 @@ def load_config(config_path: Path | None = None) -> AppConfig:
             ],
             compute=str(a.get("compute", "sum")),
             unit=str(a.get("unit", "")),
+            role=next(iter(parse_roles(a.get("role"), f"aggregate {a['target_channel']}")), None),
+            label=str(a.get("label") or ""),
         )
         for a in (dev_raw.get("aggregates") or [])
     ]
+    check_roles(devices, aggregates)
 
     mqtt_raw = raw.get("mqtt", {})
     ssh_raw = raw.get("ssh_fallback", {})

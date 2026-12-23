@@ -54,6 +54,7 @@ class SigenHybridDriver(Driver):
         "running_state": Channel("code", "État de fonctionnement", "state"),
         "plant_ess_power": Channel("W", "Puissance batterie (plant)", "power", CHARGE),
     }
+    ROLE_CHANNELS = {"battery": ("ess_power", 1), "ev": ("dc_output_power", 1)}
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)

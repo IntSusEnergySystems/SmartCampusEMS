@@ -10,8 +10,9 @@ reads a file written by the collector, never a device, and sends no setpoint.
 
 | Key | |
 |---|---|
-| `v`, Tab, `1`…`5` | view: puissances, canaux, contrôles, appareils, alertes |
+| `v`, Tab, `1`…`6` | view: consommateurs, puissances, canaux, contrôles, appareils, alertes |
 | `s` | next sort of this view |
+| `t` | consommateurs: list by size, or tree of the meters |
 | `/` | filter (Enter keeps it, Esc clears it) |
 | `b` | « Mode rapide » on or off |
 | `p` | pause |
@@ -25,6 +26,33 @@ from the start of the EMS that day (its title says which).
 
 `ems-top --once [--view canaux]` prints one view and exits, without a terminal;
 its exit code is 1 when the EMS is stopped or silent.
+
+## Consumers
+
+With roles in the site registry, the header shows grid, PV, batteries, chargers
+and house, and the first view lists who uses the power:
+
+```yaml
+devices:
+  - dkey: meter_main
+    role: grid
+  - dkey: inverter
+    role: [pv, battery]        # a device with several parts
+  - dkey: meter_kitchen
+    role: circuit
+    parent: meter_main         # measured behind that meter
+```
+
+Roles: `grid`, `pv`, `battery`, `ev`, `house`, `heatpump`, `circuit`, `signal`.
+An aggregate can hold one too, for example the sum of two grid meters.
+The collector refuses to start on an unknown role, a second grid, or a parent that
+does not exist or has no role (`src/smartcampus_ems/roles.py`).
+
+- Signs are the same everywhere: grid + import, PV + production, the rest
+  + consumption (a battery that charges).
+- « non mesuré » = the meter minus what is measured right behind it; unknown as soon as one
+  of them is silent.
+- % = share of what the site uses: grid + PV − batteries.
 
 ## Turning it on
 
@@ -72,6 +100,7 @@ added; removing or renaming one changes `format`. Times are Unix seconds.
 | `devices` | `dkey`, `label`, `type`, `ok`, `interval_s` |
 | `readings` | `device`, `channel`, `label`, `kind`, `sign` (channels.py), `value` (null = invalid now), `unit`, `ts` (last valid value); for the kind `power`: `today_kwh` (net), `trend` (last value of each of the last 10 minutes) |
 | `energy_since` | where `today_kwh` starts |
+| `roles` | `role`, `device`, `channel`, `sign` (factor to the common convention), `label`, `parent` |
 | `controls` | every control: `device`, `control`, `label`, `pilot`, `applied` (null = free) |
 | `strategy` | `state`, `errors`, `last_error`; null when off |
 | `alerts` | active ones: `id`, `severity`, `message` |

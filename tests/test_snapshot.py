@@ -32,7 +32,7 @@ from smartcampus_ems.snapshot import ChannelLog, FastRequests, request_path  # n
 KEYS = {
     "": {"format", "site", "version", "started_at", "ts", "cycles", "cycle_s", "interval_s",
          "base_interval_s", "realtime", "fast_until", "transport", "buses", "devices",
-         "energy_since", "readings", "controls", "strategy", "alerts"},
+         "energy_since", "readings", "roles", "controls", "strategy", "alerts"},
     "buses": {"name", "devices", "silent", "read_s"},
     "devices": {"dkey", "label", "type", "ok", "interval_s"},
     "readings": {"device", "channel", "value", "unit", "ts", "label", "kind", "sign"},

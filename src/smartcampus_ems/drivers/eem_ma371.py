@@ -31,6 +31,8 @@ class EemMa371Driver(Driver):
         "import_wh": Channel("Wh", "Énergie importée", "energy"),
         "export_wh": Channel("Wh", "Énergie exportée", "energy"),
     }
+    # A meter counts what goes through it: production is negative there.
+    ROLE_CHANNELS = {"pv": ("p", -1), "*": ("p", 1)}
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)

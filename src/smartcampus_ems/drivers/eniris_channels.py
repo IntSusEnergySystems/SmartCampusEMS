@@ -9,3 +9,5 @@ CHANNELS = {
     "charger_ac": Channel("W", "Bornes AC (charge)", "power"),
     "building_demand": Channel("W", "Demande bâtiment", "power"),
 }
+ROLE_CHANNELS = {"grid": ("grid", 1), "pv": ("pv", 1), "battery": ("battery", 1),
+                 "ev": ("charger_ac", 1), "house": ("building_demand", 1)}

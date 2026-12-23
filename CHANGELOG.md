@@ -12,12 +12,16 @@ migrations, edge restart, bridge update, web change, site changes required.
 - Every driver declares its channels: unit, label, kind and sign convention
   (`CHANNELS`, `channels.py`). Same readings as before; only `ems-top` uses it so far.
 
+- `role:` and `parent:` in the site registry (devices and aggregates), optional:
+  `ems-top` shows the balance of the site and the tree of its meters.
+
 ### Fixed
 - The collector stops at once on SIGTERM. It used to finish its sleep first, up to a
   whole cycle: every restart could take a minute.
 
 ### Production impact
-- DB migrations: none. Bridge: none. Web: none. Site changes required: none.
+- DB migrations: none. Bridge: none. Web: none. Site changes required: none
+  (`role:` is optional; an older collector and the web pages ignore it).
 - Edge: restart both collectors. The update links `/usr/local/bin/ems-top`; the
   command says so when `snapshot_path:` is not set.
 

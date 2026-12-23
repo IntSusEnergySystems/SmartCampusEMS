@@ -47,6 +47,7 @@ class SmaTripowerDriver(Driver):
         "wmod": Channel("code", "Mode puissance", "state"),
         "wmax": Channel("W", "Puissance max active", "other"),
     }
+    ROLE_CHANNELS = {"pv": ("dc_power", 1), "battery": ("battery_power", 1)}
 
     def __init__(self, device: DeviceConfig) -> None:
         super().__init__(device)

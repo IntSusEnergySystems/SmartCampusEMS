@@ -38,6 +38,9 @@ class Driver(ABC):
 
     # Every channel read() may return: key -> unit, label, kind, sign.
     CHANNELS: dict[str, Channel] = {}
+    # Role (roles.py) -> the power channel that carries it, and the factor that
+    # brings it to the common sign convention. "*" = any other role.
+    ROLE_CHANNELS: dict[str, tuple[str, int]] = {}
 
     def __init__(self, device: DeviceConfig) -> None:
         self.device = device
