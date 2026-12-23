@@ -5,13 +5,14 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.5.0 — 2026-12-23
+
 ### Added
 - `web.<site>.yaml`: what the web pages of a site show: titles, the overview (nodes,
   formulas, controls, plot, logos), the monitoring dashboards, the batteries with daily
   statistics. [docs/web_config.md](docs/web_config.md). A node of the overview without a
   formula takes its power from the roles of the registry.
 - `overview-api.php?action=layout` and `/api/monitoring.php?action=layout[&site=…]`.
-
 - A demo site (`tests/fixtures/sites/demo/`): simulated devices, three configuration
   files. CI runs it from the devices to the drawn pages, setpoint included.
 
