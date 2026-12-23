@@ -5,7 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
-## 1.3.0 — not tagged yet
+<<<<<<< HEAD
+## 1.3.0 — 2026-12-23
 
 ### Added
 - `ems-top`, a live console in the terminal, and the snapshot file it reads
@@ -13,7 +14,6 @@ migrations, edge restart, bridge update, web change, site changes required.
   [docs/ems_top.md](docs/ems_top.md).
 - Every driver declares its channels: unit, label, kind and sign convention
   (`CHANNELS`, `channels.py`). Same readings as before; only `ems-top` uses it so far.
-
 - `role:` and `parent:` in the site registry (devices and aggregates), optional:
   `ems-top` shows the balance of the site and the tree of its meters.
 
@@ -30,6 +30,9 @@ migrations, edge restart, bridge update, web change, site changes required.
   `role:` or `snapshot_path:` can stay as it is.
 
 ## 1.2.0 — not tagged yet
+=======
+## 1.2.0 — 2026-12-23
+>>>>>>> origin/release-1.2
 
 ### Added
 - Buses (`buses.py`): the devices of one address (or of one RS485 line named
