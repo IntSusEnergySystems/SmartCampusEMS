@@ -475,7 +475,7 @@ class OverrideManager:
                         log.warning("Override %s not supported by %s", command, dkey)
                 self._current[key] = want
 
-        return self._snapshot()
+        return self.snapshot()
 
     def _read_desired(
         self, now: datetime, driver_map: dict[str, Driver]
@@ -692,7 +692,7 @@ class OverrideManager:
             }
         return out
 
-    def _snapshot(self) -> dict[str, Any]:
+    def snapshot(self) -> dict[str, Any]:
         """Active overrides as ``{dkey: {control_id: entry}}`` — the web UI
         and the ``ems_setpoint`` mirror consume this shape."""
         snap: dict[str, Any] = {}

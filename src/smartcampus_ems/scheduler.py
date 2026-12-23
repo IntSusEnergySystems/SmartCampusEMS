@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 import signal
+import threading
 import time
 from concurrent.futures import Executor
 from typing import Any
@@ -108,6 +109,7 @@ class SchedulerMixin:
         if not readings:
             return
         self._remember_values(readings)
+        self._snapshot_after_burst(readings)
         payload = build_telemetry_payload(self.config.site, readings)
         if not self._deliver_telemetry(payload):
             self._spool.store(payload)
@@ -121,6 +123,7 @@ class SchedulerMixin:
         # Read times since the last summary: cycles, seconds, longest, one-by-one seconds.
         self._read_stats = [0, 0.0, 0.0, 0.0]
         self._read_stats_at = time.monotonic()
+        self._bus_seconds: dict[str, float] = {}         # last read of each bus
 
     def _read_devices(
         self, drivers: Any, bus_seconds: dict[str, float] | None = None,
@@ -154,6 +157,7 @@ class SchedulerMixin:
         started = time.monotonic()
         fresh, polled = self._read_devices(due, bus_seconds)
         self._note_read_time(time.monotonic() - started, bus_seconds)
+        self._bus_seconds.update(bus_seconds)
         held: list[dict[str, Any]] = []
         for dkey in sorted(skipped):
             rows, polled[dkey] = self._held[dkey]
@@ -206,6 +210,7 @@ class SchedulerMixin:
         alerts.extend(self._manual_alerts.active())
         alerts.extend(self._strategy_alerts())
         duration = time.monotonic() - started
+        self._snapshot_after_cycle(readings, health, alerts, duration)
         now = time.monotonic()
         if duration > self._cycle_interval() and (now - self._last_slow_warn) >= _SLOW_WARN_GAP_S:
             self._last_slow_warn = now
@@ -227,11 +232,7 @@ class SchedulerMixin:
         signal.signal(signal.SIGTERM, self._handle_signal)
         signal.signal(signal.SIGINT, self._handle_signal)
 
-        self._mqtt.connect()
-        if self._ssh:
-            self._ssh.connect()
-        self._dayahead.start()
-        self._household.start()
+        self._start_services()
 
         log.info(
             "Collector started site=%s interval=%ss devices=%d override=%s strategy=%s",
@@ -281,6 +282,20 @@ class SchedulerMixin:
                 if self._wake.wait(chunk):
                     self._wake.clear()
 
+        self._stop_services()
+
+    def _start_services(self) -> None:
+        self._mqtt.connect()
+        if self._ssh:
+            self._ssh.connect()
+        self._dayahead.start()
+        self._household.start()
+        if self._fast_requests:
+            self._fast_requests.start()
+
+    def _stop_services(self) -> None:
+        if self._fast_requests:
+            self._fast_requests.stop()
         self._dayahead.stop()
         self._household.stop()
         self._mqtt.disconnect()
@@ -289,7 +304,12 @@ class SchedulerMixin:
         self._spool.close()
         if self._bus_pool:
             self._bus_pool.shutdown()
+        self._remove_snapshot()
 
     def _handle_signal(self, signum: int, frame: object) -> None:
         log.info("Received signal %s, shutting down", signum)
         self._running = False
+        # Wake the loop, or it stops only at the end of its sleep (up to a
+        # cycle). From a thread: this handler may have interrupted the main
+        # thread inside the event itself, whose lock is not reentrant.
+        threading.Thread(target=self._wake.set, daemon=True).start()

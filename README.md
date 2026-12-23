@@ -18,6 +18,7 @@ runs since 2026-12-23 (reading only). What is released, deployed and next: top o
 | add a device of a known type, or a site | `devices.<site>.yaml` in the site's repository; examples in [config/](config/README.md) |
 | write a control strategy | [docs/ems_strategy.md](docs/ems_strategy.md) |
 | send a setpoint, from the web or over SSH | [docs/ems_control.md](docs/ems_control.md), [scripts/README.md](scripts/README.md) |
+| watch a site live in a terminal (`ems-top`) | [docs/ems_top.md](docs/ems_top.md) |
 | install or run the server side | [server/README.md](server/README.md), [docs/hosting.md](docs/hosting.md) |
 | understand the stored data | [docs/monitoring_data_strategy.md](docs/monitoring_data_strategy.md) |
 | release or deploy | [ROADMAP.md](ROADMAP.md) § 11, [CHANGELOG.md](CHANGELOG.md), then the site's own deploy script |

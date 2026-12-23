@@ -5,6 +5,20 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- `ems-top`, a live console in the terminal, and the snapshot file it reads
+  (`snapshot_path:`, off by default). While open it asks for « Mode rapide ».
+  [docs/ems_top.md](docs/ems_top.md).
+
+### Fixed
+- The collector stops at once on SIGTERM. It used to finish its sleep first, up to a
+  whole cycle: every restart could take a minute.
+
+### Production impact
+- DB migrations: none. Bridge: none. Web: none. Site changes required: none.
+- Edge: restart both collectors. The update links `/usr/local/bin/ems-top`; the
+  command says so when `snapshot_path:` is not set.
+
 ## 1.2.0 — not tagged yet
 
 ### Added

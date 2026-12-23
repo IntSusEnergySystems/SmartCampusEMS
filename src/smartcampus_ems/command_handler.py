@@ -394,6 +394,20 @@ class CommandHandlerMixin:
             log.info("Live burst stopped (%s)", params.get("reason") or "?")
             feedback("done", "mode rapide arrêté")
             return
+        remaining = self._extend_live(params)
+        log.info(
+            "Live burst %s: full cycle every %.0f s until +%.0f s",
+            params.get("reason") or "?", self._live_interval, remaining,
+        )
+        self._wake.set()
+        feedback(
+            "done",
+            f"mode rapide : tout le site toutes les {self._live_interval:.0f} s "
+            f"pendant {remaining:.0f} s",
+        )
+
+    def _extend_live(self, params: dict[str, Any]) -> float:
+        """Open or extend the fast window, within its bounds; returns the seconds left."""
         try:
             seconds = float(params.get("seconds") or _LIVE_DEFAULT_S)
         except (TypeError, ValueError):
@@ -406,13 +420,4 @@ class CommandHandlerMixin:
         self._live_interval = max(_LIVE_MIN_INTERVAL_S, min(_LIVE_MAX_INTERVAL_S, interval))
         now = time.monotonic()
         self._live_until = max(self._live_until, now + seconds)
-        log.info(
-            "Live burst %s: full cycle every %.0f s until +%.0f s",
-            params.get("reason") or "?", self._live_interval, self._live_until - now,
-        )
-        self._wake.set()
-        feedback(
-            "done",
-            f"mode rapide : tout le site toutes les {self._live_interval:.0f} s "
-            f"pendant {self._live_until - now:.0f} s",
-        )
+        return self._live_until - now

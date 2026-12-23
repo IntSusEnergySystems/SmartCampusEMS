@@ -33,6 +33,9 @@ mkdir -p "${EMS_ROOT}/data"
 # data/override.yaml: created by the collector at start, from
 # config/override.sample.<site>.yaml.
 
+# Live console: ssh -t <pi> ems-top (needs `snapshot_path:` in config.yaml, docs/ems_top.md).
+sudo ln -sfn "${EMS_ROOT}/scripts/ems-top" /usr/local/bin/ems-top
+
 echo "==> Installing systemd unit"
 TMP="$(mktemp)"
 sed "s|REPO_ROOT|${REPO_ROOT}|g" "${SERVICE_FILE}" > "${TMP}"

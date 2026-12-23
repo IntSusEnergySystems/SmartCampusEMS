@@ -5,6 +5,7 @@ holds their state. The work is split over the modules it inherits from:
 - ``command_handler.py``  commands from the server
 - ``publisher.py``        telemetry, spool, setpoint mirror
 - ``readings.py``         device reads, health, aggregates (functions)
+- ``snapshot.py``         the local state file of ``ems-top`` (optional)
 
 Here: construction, MAC → IP follow-up, the site strategy.
 """
@@ -38,6 +39,7 @@ from smartcampus_ems.scheduler import _LIVE_DEFAULT_INTERVAL_S, SchedulerMixin
 from smartcampus_ems.setpoint_hold import SetpointHolder
 from smartcampus_ems.signals import build_household_service
 from smartcampus_ems.signals import build_service as build_signal_service
+from smartcampus_ems.snapshot import SnapshotMixin
 from smartcampus_ems.spool import Spool
 from smartcampus_ems.strategy.api import PricesView, StrategyContext
 from smartcampus_ems.strategy.model import PILOT_AUTO, Request
@@ -64,7 +66,7 @@ _MAC_REFRESH_S = 300
 _MIRROR_LOG_LINES = 30
 
 
-class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin):
+class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin, SnapshotMixin):
     def __init__(self, config: AppConfig) -> None:
         self.config = config
         self._running = True
@@ -127,6 +129,7 @@ class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin):
         if config.strategy.enabled:
             self._init_strategy(config)
         self._init_signals(config)
+        self._init_snapshot()
 
         self._mqtt.subscribe_commands(self._on_command)
         # Consecutive polls where a device returned only nulls → triggers a

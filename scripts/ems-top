@@ -1,0 +1,13 @@
+#!/usr/bin/env python3
+"""ems-top without installing the package: runs src/smartcampus_ems/top.py of
+the tree this file is in (deploy/install_pi.sh links it to /usr/local/bin)."""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+
+from smartcampus_ems.top import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())

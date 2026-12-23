@@ -170,6 +170,7 @@ class PublisherMixin:
             self._last_setpoint = core
             self._last_setpoint_pub = now
             self._live_pending = False
+        self._write_snapshot()          # a command shows at once in ems-top
 
     def _live_snapshot(self, readings: list[dict[str, Any]]) -> dict[str, Any]:
         """This cycle's numeric readings as ``{device: {channel: value}}``."""

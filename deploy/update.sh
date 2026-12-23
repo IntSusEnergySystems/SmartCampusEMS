@@ -34,6 +34,9 @@ if [[ ! -f "${EMS_ROOT}/data/override.yaml" ]]; then
   echo "==> data/override.yaml absent: the collector creates it from its site template"
 fi
 
+# Live console: ssh -t <pi> ems-top (needs `snapshot_path:` in config.yaml, docs/ems_top.md).
+sudo ln -sfn "${EMS_ROOT}/scripts/ems-top" /usr/local/bin/ems-top
+
 echo "==> Restarting ${SERVICE_NAME}"
 sudo systemctl restart "${SERVICE_NAME}"
 sudo systemctl status "${SERVICE_NAME}" --no-pager || true

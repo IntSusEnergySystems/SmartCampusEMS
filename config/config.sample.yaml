@@ -14,6 +14,10 @@ realtime: false
 #  every device and the strategy — every 3–30 s for ≤ 15 min, and mirrors the
 #  readings in the setpoint row instead of telemetry: docs/ems_overview.md.)
 
+# Current state in a local file, for the live console `ems-top` (docs/ems_top.md).
+# Off unless set. In memory (/run), never on the SD card: it is rewritten at each cycle.
+#snapshot_path: /run/ems/snapshot.json
+
 # Re-send active setpoints this often while a hold is active (SMA).
 # Ambibox overrides this per device (`setpoint_refresh_s: 2` in devices.b49.yaml).
 setpoint_refresh_s: 30

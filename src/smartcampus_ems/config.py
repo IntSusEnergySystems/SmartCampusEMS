@@ -184,6 +184,9 @@ class AppConfig:
     # block reads, non-blocking command feedback. False (the default) = the
     # EMS exactly as it was before the switch existed.
     realtime: bool = False
+    # Local file with the current state, for the `ems-top` console (snapshot.py,
+    # docs/ems_top.md). None (the default) = not written.
+    snapshot_path: Path | None = None
     root: Path = field(default_factory=Path)
 
 
@@ -348,5 +351,6 @@ def load_config(config_path: Path | None = None) -> AppConfig:
             else None
         ),
         realtime=realtime,
+        snapshot_path=_rooted(raw["snapshot_path"], "") if raw.get("snapshot_path") else None,
         root=root,
     )
