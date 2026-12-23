@@ -44,7 +44,7 @@ alert, no pending command.
    ([history](docs/history/ROADMAP_phases_A-C.md), "After the cut-over").
 2. ⛔ Tag and deploy 1.2.0 (R2), once 1.1.0 has run a day (from 2026-12-23 evening):
    restart both collectors, compare the cycle times for a day.
-3. ⛔ Tag and deploy 1.3.0: smartcampus branch `core-1.3`, then the house (luhan
+3. ⛔ Tag and deploy 1.3.0: smartcampus branch `core-1.3`, then the house (its
    branch `core-1.3`). To use `ems-top` on a Pi, add `snapshot_path:` to its
    `config.yaml` ([docs/ems_top.md](docs/ems_top.md)).
 4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
@@ -491,7 +491,7 @@ Production: restart both edge collectors (quiet time).
   one device after the other, because threads would share its fake clock.
 - Both sites' real device files, network blocked, against 1.1.0: same events.
 - **Prepared 2026-12-23:** version and changelog on branch `release-1.2` (merged in `main`),
-  not tagged: 1.1.0 had run less than a day. Tests: 248, smartcampus 116, luhan 17, CI green.
+  not tagged: 1.1.0 had run less than a day. Tests: 248, smartcampus 116, the house 17, CI green.
 - **To do:** tag `v1.2.0` on that branch, after 1.1.0 has run a day on both Pis
   (deployed 2026-12-22 evening); then restart both collectors (owner's "go") and compare the cycle times for a day.
 
