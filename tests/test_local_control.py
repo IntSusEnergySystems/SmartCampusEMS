@@ -29,13 +29,17 @@ ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "tests" / "fixtures" / "sites" / "demo"
 sys.path[:0] = [str(ROOT / "src"), str(SITE)]
 
-from house import HOUSE  # noqa: E402  (registers the simulated device types)
-
 from smartcampus_ems.collector import Collector  # noqa: E402
 from smartcampus_ems.config import load_config  # noqa: E402
+from smartcampus_ems.drivers import DRIVER_TYPES  # noqa: E402
 from smartcampus_ems.local_control import LocalControl, OrderRefused  # noqa: E402
 from smartcampus_ems.local_store import History  # noqa: E402
 from smartcampus_ems.status_page import make_server, open_history  # noqa: E402
+
+# The simulated device types exist during these tests only: others go through all types.
+with mock.patch.dict(DRIVER_TYPES):
+    from house import HOUSE
+    SIMULATED = {name: cls for name, cls in DRIVER_TYPES.items() if name.startswith("demo_")}
 
 BATTERY = {"device": "demo_store", "control": "battery"}
 PUMP = {"device": "demo_boiler", "control": "pump"}
@@ -44,9 +48,10 @@ PROGRAM = {"device": "demo_boiler", "control": "program"}
 
 
 class Site(unittest.TestCase):
-    strategy = False
-
     def setUp(self) -> None:
+        types = mock.patch.dict(DRIVER_TYPES, SIMULATED)
+        types.start()
+        self.addCleanup(types.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)

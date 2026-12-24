@@ -36,6 +36,7 @@ Contents:
 | R4 register maps, R5 kinds of controls (1.6.0) | released 2026-12-23; **deployed** (web 2026-12-23 16:16, both Pis 2026-12-24 08:13 and 08:15) |
 | `ems-top` opens on every value (1.6.1) | released; **on both Pis since 2026-12-24** (08:39 and 08:40, owner's "go") |
 | E1 a site on one computer (1.7.0) | released; **on the house since 2026-12-24 09:00**, owner's "go"; B49 and B52 do not need it (§ 8) |
+| E2 control page of a local site (1.8.0) | released 2026-12-24; **not deployed**: nothing to control at the house before its guard relay (§ 8) |
 | E: the house | running since 2026-12-23 from its private repository; **on 1.7.0 since 2026-12-24 09:00**, with this repository's code only (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
