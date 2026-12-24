@@ -189,6 +189,7 @@ class CompareProbeTests(unittest.TestCase):
         self.assertEqual(self.compare(before, before), 0)
         self.assertEqual(self.compare(before, [dict(before[0], status=200)]), 1)
 
+    @mock.patch.object(ws, "URLS", Path(__file__).parent / "web" / "urls.txt")
     def test_the_url_list_parses(self):
         modes = {m for m, _ in ws.read_urls()}
         self.assertLessEqual(modes, {"exact", "shape", "status401", "denied"})

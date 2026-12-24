@@ -1,23 +1,12 @@
 # Phoenix Contact EEM-MA371 — Modbus / REST access
 
-Guide for reading the site energy meter over Modbus TCP (and REST) from the lab Raspberry Pi (`<PI_B49>`), for B49 (domestic lab) and B52 (university site).
+Guide for reading the site energy meter over Modbus TCP (and REST). Used at both campus sites (B49, B52).
 
 **Device family:** Phoenix Contact **EMpro** — model **EEM-MA371** (Rogowski current inputs, Modbus/TCP, display). Order no. **2908307**.
 
-**Last tested:** 2026-06-22 from `<PI_B49>` (`10.0.0.155`) via `ssh <PI_B49>` — meter at B49 home LAN `10.0.0.11`.
+**Last tested:** 2026-06-22, meter at `10.0.0.11` (as in the examples).
 
-Official user manual (PDF, repo): [EEM_5.pdf](https://smartcampus.fsa.uliege.be/technical/compteur_EEM-MA371/EEM_5.pdf) (Phoenix Contact EMpro DIN rail documentation).
-
----
-
-## Sites
-
-| Site | Role | Network access from Pi | IP (known) |
-|------|------|------------------------|------------|
-| **B49** | Grid / site metering (domestic lab) | Direct on `10.0.0.0/24` | **`10.0.0.11`** |
-| **B52** | TGBT / TDx metering (university) | Behind EWON (`193.190.125.62` per `EMS/README.md`) — not on home LAN | *(configure on site LAN)* |
-
-Both buildings use the **same meter model** (EEM-MA371). Register map and protocols are identical; only IP routing differs.
+Official user manual: `EEM_5.pdf` (Phoenix Contact, EMpro DIN rail documentation).
 
 ---
 
@@ -109,15 +98,15 @@ Further fields in the same table (reactive power per phase, apparent power, powe
 ### REST — one-shot status (simplest)
 
 ```bash
-ssh <PI_B49> 'curl -s http://10.0.0.11/api/v1/measurements | python3 -m json.tool | head -60'
-ssh <PI_B49> 'curl -s http://10.0.0.11/api/v1/meters | python3 -m json.tool | head -40'
-ssh <PI_B49> 'curl -s http://10.0.0.11/api/v1/information | python3 -m json.tool'
+ssh <PI> 'curl -s http://10.0.0.11/api/v1/measurements | python3 -m json.tool | head -60'
+ssh <PI> 'curl -s http://10.0.0.11/api/v1/meters | python3 -m json.tool | head -40'
+ssh <PI> 'curl -s http://10.0.0.11/api/v1/information | python3 -m json.tool'
 ```
 
 ### Modbus — one-shot status (Python)
 
 ```bash
-ssh <PI_B49> 'python3 <<'"'"'EOF'"'"'
+ssh <PI> 'python3 <<'"'"'EOF'"'"'
 import socket, struct
 IP = "10.0.0.11"
 UID = 1
@@ -149,7 +138,7 @@ EOF'
 ### Device identification (Modbus `0x0000`)
 
 ```bash
-ssh <PI_B49> 'python3 -c "
+ssh <PI> 'python3 -c "
 import socket,struct
 ip=\"10.0.0.11\"
 pdu=struct.pack(\">BBHH\",1,3,0,20)
@@ -191,22 +180,10 @@ Modbus ASCII at `0x0000` also reports **`EE-MAM371`** and firmware string **`6.1
 | Import energy | 78354 Wh | 78354 Wh | ✓ (`0x8100`) |
 | Export energy | 102856 Wh | 102856 Wh | ✓ (`0x8106`) |
 
-Grid voltages are balanced (~233 V per phase), consistent with the recovered SMA inverter state documented in `docs/B49_local_network.md`.
+Grid voltages are balanced (~233 V per phase).
 
 ### Notes
 
 - **Rogowski inputs:** MA371 expects Rogowski coil interfaces; readings above confirm the measurement chain is active.
 - **Eniris EMS** also reads this meter; avoid concurrent Modbus writes (registers are mostly read-only for process data).
 - For the **full** register map (harmonics, tariffs, statistics), use the meter web UI register table or the Phoenix EMpro online help.
-
----
-
-## Related files
-
-| File | Purpose |
-|------|---------|
-| [EEM-MA371 user manual (PDF)](https://smartcampus.fsa.uliege.be/technical/compteur_EEM-MA371/EEM_5.pdf) | Phoenix Contact EMpro documentation |
-| [Compteur EEM-MA371 — page technique](https://smartcampus.fsa.uliege.be/technical/compteur_EEM-MA371/) | Site integration summary |
-| `docs/B49_local_network.md` | B49 LAN inventory; SMA inverter |
-| `docs/EEM_MA371_modbus.md` | This meter — Modbus / REST |
-| `EMS/README.md` | EWON / Eniris network (B52 / B49 university path) |

@@ -1,6 +1,6 @@
 <?php
 /**
- * Smart Campus V2G — read model of the live overview pages
+ * SmartCampusEMS — read model of the live overview pages
  * (/control<site>/overview.html — docs/ems_overview.md).
  *
  * Lives in control/ like api.php, so it is behind the same Basic Auth and

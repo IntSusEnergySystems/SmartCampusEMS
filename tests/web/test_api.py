@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-URLS_FILE = ROOT / "tools" / "web_snapshot_urls.txt"
+URLS_FILE = ROOT / "tests" / "web" / "urls.txt"
 
 BASE_TEST = "http://127.0.0.1:8080"
 BASE_NOHOOKS = "http://127.0.0.1:8081"

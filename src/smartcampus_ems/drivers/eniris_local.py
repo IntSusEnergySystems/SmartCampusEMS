@@ -1,9 +1,9 @@
 """Eniris SmartgridOne *local* driver — read site telemetry from the controller
 on the LAN, bypassing the Eniris cloud REST API.
 
-Used on B52 for battery / Autel AC / grid / building demand (the SolarEdge PV
-sum is preferred from direct Modbus — see ``docs/B52_solaredge_modbus.md``).
-The B52 Pi has **no internet**, so the cloud REST driver
+Used for battery / Autel AC / grid / building demand (the SolarEdge PV
+sum is preferred from direct Modbus).
+The Pi of such a site may have **no internet**, so the cloud REST driver
 (:mod:`eniris_api`) cannot run there. The controller exposes
 ``/dataAnalysis/live`` with the same site-level aggregate (and battery SoC,
 which the cloud ``rp_one_s`` retention leaves ``null``).
@@ -19,8 +19,6 @@ Channel mapping (``eniris: fields:``) maps the channels to the keys of
 the ``values`` object returned by ``/dataAnalysis/live``. Sign conventions match
 the cloud driver:
   grid +import/−export · battery +charge/−discharge · pv/loads/ev ≥ 0.
-
-Full methodology and verified responses: ``docs/B52_eniris_api.md`` §10.
 
 This is a **read-only** driver: it produces telemetry, it does not command the
 controller (MQTT control is separate — see ``EMS/eniris/mqtt_demo_25-03-21/``).
@@ -100,8 +98,7 @@ class EnirisLocalDriver(Driver):
         if not path.is_file():
             raise ValueError(
                 f"{self.device.dkey}: Eniris credentials file not found: {path} "
-                "(copy config/eniris.local.yaml with username/password; "
-                "see docs/B52_eniris_api.md)"
+                "(a YAML file with username and password)"
             )
         import yaml  # core EMS dep, rarely needed
 

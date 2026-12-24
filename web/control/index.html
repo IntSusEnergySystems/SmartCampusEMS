@@ -4,8 +4,8 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <meta name="robots" content="noindex, nofollow" />
-  <title>Contrôle EMS — Smart Campus V2G</title>
-  <link rel="icon" href="/assets/img/logos/smartcampus_mark.svg" />
+  <title>Contrôle EMS</title>
+  <link rel="icon" href="/assets/img/site_mark.svg" />
   <link rel="stylesheet" href="/assets/css/style.css" />
   <link rel="stylesheet" href="/assets/css/ems-control.css" />
 </head>
@@ -24,10 +24,8 @@
         <div class="ems-head__meta" id="ems-meta"></div>
       </div>
 
-      <!-- Per-site Eniris warning (text from ?action=devices: each site has its own). -->
-      <p class="ems-warn" id="ems-warn" role="alert">⚠ <strong>Conflit Eniris</strong> — désactivez
-        le contrôle Eniris de l'appareil visé avant d'appliquer une consigne, sinon elle est écrasée
-        en quelques secondes.</p>
+      <!-- `warning:` of the site's web configuration; hidden without one. -->
+      <p class="ems-warn" id="ems-warn" role="alert" hidden></p>
 
       <div class="ems-tabs" id="device-tabs" role="tablist" aria-label="Appareil piloté"></div>
 

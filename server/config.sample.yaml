@@ -3,9 +3,8 @@
 
 mqtt:
   # Use the FQDN (not 127.0.0.1): TLS verifies the hostname against the broker
-  # certificate, whose SAN is smartcampus.fsa.uliege.be (the shared Let's Encrypt
-  # cert). Connecting to 127.0.0.1 would fail certificate hostname verification.
-  host: smartcampus.fsa.uliege.be
+  # certificate. Connecting to 127.0.0.1 would fail certificate hostname verification.
+  host: <SERVER>
   port: 8883
   username: smartcampus_bridge
   password: CHANGE_ME
@@ -20,7 +19,7 @@ db:
   pass: CHANGE_ME
 
 sites:
-  - b49
+  - demo
 
 bridge:
   poll_interval_sec: 3

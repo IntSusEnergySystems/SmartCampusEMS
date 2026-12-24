@@ -1,6 +1,6 @@
 # Allowlist for tools/check_public.py --strict (ROADMAP.md, step B1).
 # Format: <path>:<text-fragment>
 # Lines matching a path and containing the fragment are allowed as WARN.
-# Only reference copies of site files (config/) belong here.
+# Only reference copies of site files (tests/fixtures/sites/campus/) belong here.
 
-config/devices.b49.yaml:# B49 domestic lab — direct Modbus on 10.0.0.0/24 (Rlabo Pi).
+tests/fixtures/sites/campus/config/devices.b49.yaml:# B49 domestic lab — direct Modbus on 10.0.0.0/24 (Rlabo Pi).

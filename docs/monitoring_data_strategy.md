@@ -5,8 +5,8 @@ served, why the page used to get slower as history grew, the strategy that fixes
 it, and the storage sizing / extrapolation that drives the retention policy.
 
 Audience: maintainers of `/monitoring/`, `api/monitoring.php`, the `ems_*`
-tables and the `EMS/server/` bridge + rollup jobs. § 8 covers a different data
-path on the same page — the B52 AC chargers, read live from SteVe's `stevedb`.
+tables and the `EMS/server/` bridge + rollup jobs. § 8 covers devices the
+website reads from a source of its own. The figures are those of the campus (sites b49 and b52).
 
 ---
 
@@ -265,111 +265,10 @@ rollup tables populated by the backfill.
 
 ---
 
-## 8. The B52 AC chargers — live `stevedb` reads, not `ems_readings`
+## 8. Devices the host already knows
 
-Design: `docs/B52_ac_chargers_monitoring.md` (site repository).
-
-Everything above this section is about `ems_readings` and the data the Pi EMS
-pushes into it every minute, Modbus-polled whether or not anything is
-happening. The ten Autel AC chargers at B52 do not go through that path at all.
-`api/monitoring.php` answers their two actions, `ocpp_latest` and `ocpp_series`,
-by querying SteVe's own database, `stevedb`, live, on every request — through
-the badge module's read account (config `ocpp.db`), on a UTC connection of its
-own. No AC reading is ever copied into `ems_readings`.
-
-### 8.1 Why: OCPP only talks during a transaction
-
-The Autel speak OCPP 1.6J to SteVe, and OCPP is event-driven: a charger reports
-meter values while a session is open and nothing otherwise. Measured 2026-10-12
-over every meter value the ten Autel have ever sent:
-
-| `reading_context` | rows | with a transaction | without |
-|---|---:|---:|---:|
-| `Sample.Periodic` | 20 440 | 20 440 | **0** |
-| `Transaction.Begin` | 200 | 200 | **0** |
-| `Transaction.End` | 200 | 200 | **0** |
-| `Sample.Clock` | 60 | 60 | **0** |
-
-`ClockAlignedDataInterval = 1800` is configured on these chargers and still
-produced zero readings outside a transaction. Since 2026-06-18 there are meter
-values on six separate days total — the days somebody actually charged. A page
-that simply mirrored the DC widgets against this data would show an empty chart
-and a table stuck on whatever was last measured, days or weeks ago, under a
-heading that says "real time".
-
-### 8.2 Why not copy it into `ems_readings` anyway
-
-`ems_readings` is 21.5 M rows / 3.5 GB, growing ~249 000 rows/day from 174
-series (§ 4 is now out of date on the exact figures, current as of this page's
-original write-up — the trend is the same). Ten chargers × 8 channels is 80
-more series: **+46 %** on a table whose query cost already caused the
-performance incident in § 1.
-
-Size is the weaker reason. The real one is that most of what the AC page shows
-while idle is **derived**, not measured — see § 8.3. Written into the same
-table as genuine readings, a derived 0 W becomes indistinguishable from a
-measured one; nothing in `ems_readings` would ever again mark the difference.
-A later change to the idle rule (a different threshold, a different fallback
-value) would then leave a historical record that nobody can reinterpret,
-because the record no longer says which rows were real. Computed at render
-time instead, the rule lives in exactly one place — `includes/ocpp_monitoring.php`
-— and can change without rewriting history.
-
-### 8.3 What is derived vs. what is stored
-
-| | Rule |
-|---|---|
-| **0 W** (chart and table) | charger reachable, connector status known and not `Charging` |
-| **Gap** (chart); "sans contact" (table) | charger not reachable (nothing heard from it — heartbeat, status or meter value — within the presence threshold) |
-| **Gap** | connector claims `Charging` but no meter value exists for the bucket — should not happen; the page does not invent a number to paper over it |
-
-Reachability itself is the one fact in this whole page that SteVe does not keep
-a history of, so it is the one thing persisted. SteVe's `charge_box` row holds
-only the *last* heartbeat, not a series, and a charger that disconnects writes
-nothing anywhere — `charge_box_status_event` is 0 rows on this install and
-exists for firmware jobs, not presence. "Was AC 4 offline Tuesday afternoon?" is
-unanswerable from SteVe alone.
-
-Migration 029 adds `ocpp_presence` (`charge_box_id, since_ts, present`), one row
-per **change** of reachability, written every minute by `bin/ocpp_presence.php`
-(`includes/ocpp_presence.php` holds the pure threshold function and the
-read/write helpers — 180 s, three missed beats at the configured 60 s
-`HeartbeatInterval`). "Heard from" is the latest of the heartbeat, the newest
-StatusNotification and the newest meter value (`sc_ocpp_last_contact()`):
-OCPP 1.6 lets a charger skip its heartbeat while it exchanges other messages,
-so a charger busy charging must not be judged on its heartbeat alone. A stable
-fleet costs a few rows a month. All 16 charge
-points are recorded, not only the ten Autel, because the B49 Sigenergy unit is
-already known to drop its session every 3 h on a firmware timer
-(`docs/ocpp_server.md` (site repository)) and the same presence logic covers it for
-free.
-
-### 8.4 Two performance limits, both deliberate
-
-**The `latest` lookups are bounded to 30 days** (`SC_OCPP_LATEST_LOOKBACK_S` in
-`includes/ocpp_monitoring.php`). A charger silent longer than that renders a
-dash instead of a figure last measured months ago under a panel titled "real
-time" — the same staleness problem this whole design exists to avoid, just
-pushed from "wrong number" to "no number".
-
-**`stevedb.connector_meter_value` has no index on `measurand`.** The table
-ships with only the three single-column indexes SteVe itself creates —
-`transaction_pk`, `value_timestamp`, `evse_pk` — so a query shaped
-
-```sql
-WHERE evse_pk = ? AND measurand = ? ORDER BY value_timestamp DESC LIMIT 1
-```
-
-is served by walking `cmv_value_timestamp_idx` **backwards** and filtering
-every row for a `measurand` match, which runs to the start of the table
-whenever the charger has nothing recent. Measured 2026-10-12 on a charger idle
-since June: **25 697 rows read, 24.8 ms, for one value** — and that shape runs
-several times per device per poll, with idle being the normal state for most of
-the fleet. The 30-day bound above (§ 8.4) is what stops that walk early, since
-the index leads on `value_timestamp` and a lower bound on it limits how far
-back the scan goes.
-
-The real fix is a composite index `(evse_pk, measurand, value_timestamp)`, but
-that is SteVe's schema, not ours — the root setup script
-(`bin/setup_ocpp_monitoring.sh`) offers it as an opt-in (`--with-index`)
-rather than applying it unilaterally.
+A website may have its own source for some devices (car chargers in an OCPP server, for example).
+Its `monitoring_action` hook ([hosting.md](hosting.md)) then answers `ocpp_latest` and
+`ocpp_series` live, and nothing is copied into `ems_readings`: what such a page shows of an idle
+charger is mostly *derived* (0 W because it is reachable and not charging), and once stored a
+derived 0 W could no longer be told from a measured one.

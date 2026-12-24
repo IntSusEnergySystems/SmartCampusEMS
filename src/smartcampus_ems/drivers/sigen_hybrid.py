@@ -14,12 +14,12 @@ from smartcampus_ems import modbus
 log = logging.getLogger(__name__)
 
 # Hybrid inverter (slave 1): DC charger + integrated ESS on same Modbus device.
-# Plant-level registers use slave 247 — see docs/B49_sigen_modbus.md.
+# Plant-level registers use slave 247.
 
 # Real-time mode (`realtime: true` in config.yaml, docs/realtime.md): the
 # contiguous register spans below are read in one request each instead of one
 # request per channel, and the rated power — a nameplate value — once an hour.
-# A B52 DC charger then costs 2 requests per cycle instead of 10 on the shared
+# A DC charger then costs 2 requests per cycle instead of 10 on the shared
 # stack gateway, which is what makes a 10 s burst cadence affordable. Every
 # span is fully defined in the protocol (V2.9 §5.2); a unit that still refuses
 # one (Modbus exception) gets per-register reads for that span from then on.
@@ -35,7 +35,7 @@ _RATED_EVERY_S = 3600.0
 
 @register("sigen_hybrid")
 class SigenHybridDriver(Driver):
-    """Sigenergy SigenStor hybrid + DC charger — docs/B49_sigen_modbus.md."""
+    """Sigenergy SigenStor hybrid + DC charger."""
 
     CHANNELS = {
         "dc_output_power": Channel("W", "Puissance DC borne", "power", CHARGE),
@@ -60,16 +60,16 @@ class SigenHybridDriver(Driver):
         super().__init__(device)
         self._uid = device.unit_id
         self._plant_uid = 247
-        # ESS setpoint register family. B49 (SigenStor EC): mode 3/5 + fixed
-        # target in 40001. B52 Sigenstack: field-verified Eniris-style mapping
+        # ESS setpoint register family. SigenStor EC: mode 3/5 + fixed
+        # target in 40001. Sigenstack: field-verified Eniris-style mapping
         # — mode 3/5 + ceiling in 40032 (charge) / 40034 (discharge)
-        # (docs/B52_sigenstack.md §4.3). Selected per device via
+        # Selected per device via
         # `options.ess_setpoint: limit` in the registry.
         self._ess_setpoint_limit = str(
             (device.options or {}).get("ess_setpoint", "")
         ).lower() == "limit"
-        # ESS discharge mode written to 40031. 6 (« ESS first ») is the B49
-        # choice of 2026-08-31 and the default; the B52 Sigenstack runs 5 —
+        # ESS discharge mode written to 40031. 6 (« ESS first ») is the
+        # default (SigenStor EC, 2026-08-31); a Sigenstack runs 5 —
         # field-proven there (−15,0 kW for every 15 kW order, 2026-10-19) —
         # via `options.ess_discharge_mode: 5` in its registry.
         self._ess_discharge_mode = int((device.options or {}).get("ess_discharge_mode", 6))
@@ -219,8 +219,8 @@ class SigenHybridDriver(Driver):
 
         # Rated DC charge/discharge power (V2.9) — what an ev control restore
         # writes back into the 41002/41004 limits. Null on older firmware.
-        # Gain 1000 (raw IS watts): field-corrected 2026-08-26 — B52 EVDC reads
-        # raw 25000 = 25 kW nameplate, B49 reads 12500 = 12.5 kW; the earlier
+        # Gain 1000 (raw IS watts): field-corrected 2026-08-26 — one EVDC reads
+        # raw 25000 = 25 kW nameplate, another 12500 = 12.5 kW; the earlier
         # gain-100 guess made both 10× too high.
         rated_chg = self._read_ro_for("dc_rated_charge_w", 31523, 2)
         add("dc_rated_charge_w", modbus.sigen_power_w(rated_chg, gain=1000) if rated_chg else None, "W")
@@ -284,7 +284,7 @@ class SigenHybridDriver(Driver):
         # 41000 start/stop, 41002/41004 max charge/discharge power — V2.9).
         # Both controls may therefore be active simultaneously.
         # NOTE: 41002/41004 are *limits* (max power), not targets — there is no
-        # direct vehicle power setpoint in the protocol (docs/B49_sigen_modbus.md).
+        # direct vehicle power setpoint in the protocol.
         return {
             "ess": {
                 "label": "Batterie ESS (charge/décharge W)",
@@ -346,13 +346,13 @@ class SigenHybridDriver(Driver):
             # Mode 6 = « Command discharging, ESS FIRST » — le mode qui
             # correspond à l'usage (couvrir la charge du site, la batterie
             # d'abord). ⚠ Établi au banc puis sur une session voiture RÉELLE
-            # le 2026-08-31 (docs/B49_strategy_review_2026-08.md §4.1) : CE
+            # le 2026-08-31 (SigenStor EC) : CE
             # firmware n'exécute AUCUNE décharge remote-EMS — 10 variantes
             # (modes 0/5/6, cibles plant 40001 ± et device 41501 ±, plafonds
             # 40034/40036) laissées à 0 W, même face à un appel de 9,5 kW.
             # La décharge ne suit que la logique propre du plant, contrôle
             # relâché (40029=0). La CHARGE (import) n'est pas concernée.
-            # Le Sigenstack B52, lui, décharge en mode 5 : voir
+            # Le Sigenstack, lui, décharge en mode 5 : voir
             # self._ess_discharge_mode (options.ess_discharge_mode).
             mode = self._ess_discharge_mode
             self.bus.write_single(self._plant_uid, 40031, mode)
@@ -376,7 +376,7 @@ class SigenHybridDriver(Driver):
             return self._ev_pause()
         if command == "ev_charge":
             # DC charger: cap FIRST (41002 is a MAX limit, gain 1000 kW —
-            # protocol V2.9; see docs/B49_sigen_modbus.md), then ask for a
+            # protocol V2.9), then ask for a
             # session. Both halves of that order are deliberate: see
             # _try_start_session().
             power_w = self._ev_power_w(params)
@@ -404,8 +404,8 @@ class SigenHybridDriver(Driver):
         the EMS. A pause (0 W) or a release re-arms the start.
 
         41000 means "start". A charger whose session a badge has already
-        opened refuses a second start with **exception 4** — measured on B52
-        DC 5 on 2026-10-07 with a car plugged in and charging. Until this was
+        opened refuses a second start with **exception 4** — measured on a
+        DC charger on 2026-10-07 with a car plugged in and charging. Until this was
         split out, that exception propagated out of ``ev_charge`` *before*
         41002 was written, so the power limit the operator asked for never
         reached the charger and the whole control looked dead. The limit is
@@ -459,7 +459,7 @@ class SigenHybridDriver(Driver):
         a Pi restart and can come from outside the EMS (README §9.22). Until
         2026-11-09 only a limit this process had written was raised.
         Legacy note: firmware V2.8 deleted the old dispatch-enable 41500 —
-        it is intentionally NOT written anymore (docs/B49_sigen_modbus.md).
+        it is intentionally NOT written anymore.
         """
         parts: list[str] = []
         do_ess = control in ("", "ess")
@@ -497,7 +497,7 @@ class SigenHybridDriver(Driver):
             if chg is None or dis is None:
                 return None
             # U32, gain 1000 — raw IS watts (field-corrected 2026-08-26:
-            # B52 EVDC raw 25000 = 25 kW nameplate; the earlier gain-100
+            # EVDC raw 25000 = 25 kW nameplate; the earlier gain-100
             # guess returned 10× the rated power).
             return (
                 int(modbus.sigen_u32(chg)),

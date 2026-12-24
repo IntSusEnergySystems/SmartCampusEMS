@@ -4,7 +4,7 @@ Each signal is a small self-contained service: a background refresh, an
 on-disk cache, and a snapshot the control loop reads without ever blocking.
 :mod:`smartcampus_ems.signals.dayahead` is the reference implementation
 (Belgian day-ahead prices); :mod:`smartcampus_ems.signals.household` replays
-a yearly household load profile (the simulated house of the B49 overview page).
+a yearly household load profile (a simulated house, for a lab without occupants).
 """
 
 from smartcampus_ems.signals.dayahead import DayAheadService, build_service

@@ -21,7 +21,7 @@ from unittest import mock
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "config"
+CONFIG = ROOT / "tests" / "fixtures" / "sites" / "campus" / "config"
 PAGES = ROOT / "tests" / "web" / "pages"
 for name in ("paho", "paho.mqtt", "paho.mqtt.client"):
     sys.modules.setdefault(name, types.ModuleType(name))
@@ -69,7 +69,7 @@ class YamlReader(unittest.TestCase):
         self.assertEqual(plain(php(self.READ, str(path))), plain(json.loads(json.dumps(expected, default=str))))
 
     def test_every_site_file_reads_like_pyyaml(self) -> None:
-        files = sorted(CONFIG.glob("*.yaml"))
+        files = sorted([*CONFIG.glob("*.yaml"), *(ROOT / "config").glob("*.yaml")])
         self.assertGreater(len(files), 6)
         for path in files:
             with self.subTest(path.name):

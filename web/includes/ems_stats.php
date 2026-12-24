@@ -1,9 +1,9 @@
 <?php
 /**
- * Smart Campus V2G — daily operation statistics of a stationary battery.
+ * SmartCampusEMS — daily operation statistics of a stationary battery.
  *
  * Which batteries: the `stats:` list of each site's web configuration
- * (web.<site>.yaml). The figures below were established on the B52 Sigenstack,
+ * (web.<site>.yaml). The figures below were established on a 193 kWh Sigenstack,
  * driven by its price-arbitrage strategy since 2026-10-06.
  * One row per local day in `ems_daily_stats` (migration 032), computed once
  * from the raw 60-s telemetry, then summed over any window by
@@ -31,9 +31,9 @@
  *   e_out      Σ  ac while discharging         (kWh delivered to the building)
  *   dc_in/out  Σ ess_power over the same samples (battery side)
  *   cost_in    Σ e_in  × p_buy(t)   value_out   Σ e_out × p_buy(t)   (€)
- *              p_buy = ULiège's cost of a kWh drawn at B52 — the formula of
+ *              p_buy = the cost of a kWh drawn, given by the host, e.g. the formula of
  *              /recharge/ and of the strategy: (1+λ)·1,21·(p_DAM + 91,07)
- *              €/MWh (docs/B52_marginal_price.md). B52 never exports: a
+ *              €/MWh. That building never exports: a
  *              discharged kWh displaces a bought one, worth p_buy, not p_sell.
  *   idle_dc    Σ −ess_power while idle (kWh): the battery's own consumption.
  */

@@ -26,6 +26,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 EMS_ROOT = Path(__file__).resolve().parents[1]
+CAMPUS = EMS_ROOT / "tests" / "fixtures" / "sites" / "campus" / "config"      # two real installations
 sys.path.insert(0, str(EMS_ROOT / "src"))
 
 from smartcampus_ems.config import DeviceConfig, load_config  # noqa: E402
@@ -671,7 +672,7 @@ class ControlIndexTest(unittest.TestCase):
     would hide a control from the strategy fails here."""
 
     def setUp(self):
-        raw = yaml.safe_load((EMS_ROOT / "config" / "devices.b49.yaml").read_text(encoding="utf-8"))
+        raw = yaml.safe_load((CAMPUS / "devices.b49.yaml").read_text(encoding="utf-8"))
         self.devices = [
             DeviceConfig(
                 dkey=d["dkey"], type=d["type"], enabled=bool(d.get("enabled", True)),
@@ -750,7 +751,7 @@ class SampleScriptTest(unittest.TestCase):
 
     def test_b49_sample_runs_and_is_inert_by_default(self):
         result = self._run(
-            EMS_ROOT / "config" / "strategy.b49.sample.py",
+            CAMPUS / "strategy.b49.sample.py",
             {"sma_b49": {"battery_soc": 55.0, "ac_power": 1200.0},
              "eem_b49": {"p": -300.0}},
             {("sma_b49", "battery"): sma_info(), ("sma_b49", "pv"): sma_info("pv")},
@@ -759,7 +760,7 @@ class SampleScriptTest(unittest.TestCase):
 
     def test_b52_sample_runs(self):
         result = self._run(
-            EMS_ROOT / "config" / "strategy.b52.sample.py",
+            CAMPUS / "strategy.b52.sample.py",
             {"eniris_b52": {"pv": 12000.0, "grid": 4000.0}},
             {},
         )

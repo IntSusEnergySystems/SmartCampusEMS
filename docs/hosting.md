@@ -50,8 +50,10 @@ See `examples/host/ems_host.minimal.php` and
 A host site that serves the EMS web pages must:
 
 1. Serve `/assets/css/style.css` and `/assets/js/site.js` (its look, header,
-   and footer; empty files are allowed).
-2. Expose the EMS files at the URLs listed in `ROADMAP.md` § 2.2 (for example
+   and footer; empty files are allowed), and its mark, `/assets/img/site_mark.svg`
+   (tab icon and link home of the overview). The pages name no project: `site.js` may
+   complete their titles and texts, it runs before their own scripts.
+2. Expose the EMS files at the URLs below (for example
    via symlinks into the `SmartCampusEMS` submodule):
    - `/control/` (and per-site aliases such as `/controlb49/`, `/controlb52/`)
    - `/monitoring/`
@@ -61,6 +63,3 @@ A host site that serves the EMS web pages must:
 3. Protect `/control*` with its authentication layer (for example HTTP Basic
    Auth in the host's root `.htaccess` — never inside the submodule).
 4. Keep `EMS/core/` and `includes/` unreachable over HTTP.
-
-Note for 1.0.0 parity: the funder logos in `web/control/overview.html` remain
-as imported; R3 moves them into site configuration.

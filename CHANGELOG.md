@@ -5,6 +5,38 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 2.0.0 — 2026-12-24
+
+Nothing of the campus is left outside the tests. No device is driven differently. 2.0.0 because a
+site with web pages must bring its mark (below).
+
+### Changed
+- **`sc.py` reads the site's registry** instead of tables of the B49 and B52 devices: any site can
+  use it. `status` shows every value the EMS last read (`ems-top`) instead of asking two devices.
+  Where several devices know a command and none is a battery, it lists them instead of choosing
+  (before: the first DC charger of B52). Setting something needs the packages of
+  `requirements.txt` on the operator's computer; `status`, `show`, `template`, `clear` do not.
+- **Pages without a project name**: neutral titles; the tab icon and the link home of the overview
+  are `/assets/img/site_mark.svg`, supplied by the host; the host's `site.js` may complete the
+  texts. The banner of the control page is hidden for a site without `warning:`, and begins with
+  « Attention » instead of « Conflit Eniris ».
+- Defaults and samples name no server: `mqtt.host` is `localhost` when absent;
+  `install_mosquitto.sh` needs `BROKER_HOST`; `web_snapshot.py` needs `--urls`.
+- `deploy/assemble.sh` adds the `scripts/` of a site to those of the core.
+
+### Moved
+- To the repository of the campus: `scripts/sma.py`, `ambibox.py`, `autel.py`, the tests of the
+  B49 and B52 registries, the list of URLs, `docs/history/`, `docs/deployments.md`, the production
+  facts and deployment records.
+- The B49 and B52 example files: from `config/` to `tests/fixtures/sites/campus/config/`.
+
+### Production impact
+- DB migrations: none. Bridge: none.
+- Edge: nothing changes in what the collector does; installed at the next deployment.
+- Web: yes, texts only (above).
+- **Site changes (campus):** `assets/img/site_mark.svg`; `EMS/scripts/` with its three tools;
+  optional texts in `site.js`. A site without web pages: none.
+
 ## 1.9.0 — 2026-12-24
 
 ### Added

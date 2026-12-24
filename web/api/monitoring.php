@@ -1,8 +1,8 @@
 <?php
 /**
- * Smart Campus V2G — EMS monitoring API.
+ * SmartCampusEMS — EMS monitoring API.
  *
- * Reads the homemade Smart Campus EMS tables (`ems_devices`, `ems_channels`,
+ * Reads the EMS tables (`ems_devices`, `ems_channels`,
  * `ems_readings`) populated by the Pi collector → MQTT → bridge pipeline.
  * The Monitoring tab (`/monitoring/`, assets/js/monitoring.js) polls this endpoint.
  *
@@ -58,7 +58,7 @@
  *   }
  *
  * GET ?action=ocpp_latest&site=<site>
- *   Host hook `monitoring_action`. On B52: the ten Autel AC chargers, read live
+ *   Host hook `monitoring_action`. For example AC chargers, read live
  *   from SteVe (`stevedb`) rather than from ems_readings, through the badge module's account (config
  *   `ocpp.db`). Same shape as `latest` above. With that account missing or
  *   SteVe's database unreachable it degrades to

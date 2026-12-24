@@ -140,6 +140,7 @@ function parse(html, root) {
 function serialize(n, pad = "") {
   const attrs = { ...n.attrs };
   if (n.style.toString()) attrs.style = n.style.toString();
+  if (n.hidden === false) delete attrs.hidden;
   for (const k of ["disabled", "readOnly", "hidden", "checked"]) if (n[k]) attrs["." + k] = "1";
   for (const k of ["value", "min", "max", "step", "type", "title", "href"]) if (n[k] !== undefined) attrs["." + k] = n[k];
   const head = Object.keys(attrs).sort().map((k) => ` ${k}="${encode(attrs[k])}"`).join("");

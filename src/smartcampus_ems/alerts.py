@@ -15,8 +15,7 @@ Operators can also inject free-text alerts from ``data/alerts.yaml`` (see
 bridge can resolve them when the file entry disappears or expires.
 
 The collector publishes the result on the telemetry payload (``alerts`` key);
-the MQTT bridge upserts ``ems_alerts`` (active / resolved). See
-``docs/B52_solaredge_modbus.md`` and ``EMS/README.md``.
+the MQTT bridge upserts ``ems_alerts`` (active / resolved).
 """
 
 from __future__ import annotations

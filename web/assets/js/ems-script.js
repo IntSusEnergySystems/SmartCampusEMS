@@ -1,5 +1,5 @@
 /* ============================================================
-   Smart Campus V2G — site strategy editor (/control/script.html)
+   SmartCampusEMS — site strategy editor (/control/script.html)
    ------------------------------------------------------------
    ONE IDEA: edit the Python file the EMS actually runs, and see
    immediately whether it compiled.

@@ -1,7 +1,7 @@
 """T-R3-pages: what the overview, monitoring and control pages of B49 and B52 show.
 
 The page scripts run in node on a small simulated browser (tests/web/pages/),
-with the layouts PHP makes of config/web.<site>.yaml.
+with the layouts PHP makes of tests/fixtures/sites/campus/config/web.<site>.yaml.
 The references in tests/fixtures/pages/ were recorded on 2026-12-23 from the
 code that still held the two sites in its scripts (ROADMAP R3d): the pages must
 not change when their definitions move elsewhere. Those of the control page are of
@@ -45,14 +45,14 @@ def render(what: str, given: Any = None) -> Any:
     return json.loads(done.stdout)
 
 
-def site_devices(site: str, config: Path = ROOT / "config") -> dict[str, Any]:
+def site_devices(site: str, config: Path = ROOT / "tests" / "fixtures" / "sites" / "campus" / "config") -> dict[str, Any]:
     done = subprocess.run(["php", str(PAGES / "devices.php"), str(config), site],
                           capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
     return json.loads(done.stdout)
 
 
 def layouts() -> dict[str, Any]:
-    done = subprocess.run(["php", str(PAGES / "layout.php"), str(ROOT / "config")],
+    done = subprocess.run(["php", str(PAGES / "layout.php"), str(ROOT / "tests" / "fixtures" / "sites" / "campus" / "config")],
                           capture_output=True, text=True, encoding="utf-8", timeout=60, check=True)
     return json.loads(done.stdout)
 

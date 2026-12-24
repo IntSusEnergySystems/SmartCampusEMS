@@ -1,13 +1,13 @@
 """SolarEdge SE66.6K (Synergy) — SunSpec monitoring over Modbus TCP.
 
-Read-only by default. One ``DeviceConfig`` per inverter; on B52 all three unit
-IDs are reached through the leader Ethernet port (``10.0.0.41:1502``). A
+Read-only by default. One ``DeviceConfig`` per inverter; the unit IDs of a
+chain are all reached through the leader Ethernet port (TCP 1502). A
 missing follower (tripped / AC-off) times out on its unit ID — this driver
 returns nulls and ``reachable() is False`` so the site PV sum and alerts keep
 working.
 
-Register map: ``docs/B52_solaredge_modbus.md``. Do **not** write setpoints
-(Eniris owns PV control on B52 via RS485) unless the device registry
+Do **not** write setpoints (another controller may own the inverters
+through RS485) unless the device registry
 deliberately enables the optional ``pv`` power-limit control below.
 
 Optional ``pv`` control (per-device opt-in via ``options.limit_register``):

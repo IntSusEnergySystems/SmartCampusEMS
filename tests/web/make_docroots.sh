@@ -27,7 +27,7 @@ site_stubs() {   # the smartcampus files the EMS pages use, stubbed
   mkdir -p "$site/includes" "$site/EMS"
   cp "$HERE/sc_like_db.php" "$site/includes/db.php"
   cp "$STUB/billing.php" "$STUB/charge_live.php" "$STUB/ocpp_monitoring.php" "$STUB/ocpp_presence.php" "$site/includes/"
-  cp -a "$ROOT/config" "$site/EMS/config"
+  cp -a "$ROOT/tests/fixtures/sites/campus/config" "$site/EMS/config"
 }
 
 # --- old: the import, laid out as smartcampus was before the split -----------

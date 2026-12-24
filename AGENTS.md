@@ -13,8 +13,8 @@
 3. **One home for each thing.** Generic code here; device registries, strategies
    and host names in the site repositories, which pin a release of this one as
    the submodule `EMS/core`. Never edit files under a site's `EMS/core/`.
-4. The B49/B52 files in `config/` are test fixtures copied from the site
-   repository, not what runs ([config/README.md](config/README.md)).
+4. The B49/B52 files in `tests/fixtures/sites/campus/` are copies for the tests, not what
+   runs. Elsewhere, no file of this repository depends on a site.
 5. A behaviour change comes with a test and a CHANGELOG line under "Unreleased",
    with its production impact. Never weaken a test to make it pass.
 

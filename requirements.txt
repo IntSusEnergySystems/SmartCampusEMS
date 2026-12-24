@@ -1,5 +1,5 @@
 paho-mqtt>=2.0.0
 PyYAML>=6.0
 # HTTP client for the Eniris REST API driver (eniris_api). Stdlib urllib is
-# avoided for readability + connection pooling; see docs/B52_eniris_api.md.
+# avoided for readability + connection pooling.
 requests>=2.28.0

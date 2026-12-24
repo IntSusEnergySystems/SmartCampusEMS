@@ -1,4 +1,7 @@
-# Overview pages — `/controlb49/overview.html`, `/controlb52/overview.html`
+# Overview pages — `/control<site>/overview.html`
+
+> **B49 and B52** in the examples are two real installations, a domestic lab and a university
+> building; their files are in [`tests/fixtures/sites/campus/`](../tests/fixtures/sites/campus/README.md).
 
 Two live, self-explanatory pages for showing the installation to visitors
 (designed to sit on two 1920×1080 screens, one above the other), each with the
@@ -11,9 +14,6 @@ configuration: [web_config.md](web_config.md).
 | **B49 — Maison, autoconsommation** | A typical house: PV + battery behind the SMA hybrid inverter, a car on the Ambibox bidirectional charger, the grid. The household consumption is **simulated** (a measured household year, 2 750 kWh/yr, replayed minute by minute); everything else is measured. | SMA battery, Ambibox — each *Automatique / Manuel* + the control bar of `/controlb49/` |
 | **B52 — Bâtiment, arbitrage de prix** | The building, its PV, the 193 kWh Sigenstack doing price arbitrage, 10 AC + 5 DC chargers (cars connected, power), the grid with the buy / sell price. | Sigenstack (*Automatique / Manuel* + bar). AC and DC chargers are shown **locked on automatic** (Eniris / OCPP server own their caps — a manual hand-over would conflict) |
 
-The SigenStor of B49 is deliberately left out (it will be removed); the new
-B49 strategy no longer drives it.
-
 ## 1. What is on the page
 
 - **Diagram** (SVG). Nodes around a hub (the switchboard / TGBT). Every link
@@ -23,7 +23,7 @@ B49 strategy no longer drives it.
   (*soutirage / injection*, *en charge / en décharge*). Batteries show SoC
   and kWh, the car its SoC, the grid the **buy** price
   `(1+λ)·1,21·(p_DAM + 91,07)` and the **sell** price `p_DAM − 5`
-  (c€/kWh, `docs/B52_marginal_price.md`), the chargers one slot per charge
+  (c€/kWh), the chargers one slot per charge
   point (dashed = no contact, outlined = free, tinted = car connected, solid
   pulsing = charging). Clicking a node opens its detail in a new tab: the
   control page on that device (`#dkey/control` deep link, added to
@@ -120,71 +120,7 @@ Load during a burst: B49 ≈ 15 Modbus requests / 5 s on the house LAN; B52 a
 full cycle every 10 s (≈ 12 requests on the stack gateway — the budget of
 `docs/realtime.md` §4) and one ~10 kB mirror upsert per cycle.
 
-## 4. B49 strategy — `EMS/config/strategy.b49.autoconso.py`
-
-Replaces the price arbitrage (`strategy.b49.arbitrage2.py`, kept). Rules
-(corrected twice on 2026-11-26, see below):
-
-- surplus (PV > house + car): the **car first** (Ambibox in *Automatique*,
-  plugged in; from 1,5 kW, 500 W steps, stop under 1 kW), then the
-  **battery** stores what is left — only PV: a manual V2G is never stored;
-- deficit: the **battery** gives house + car − PV, and only that; no grid
-  charging of the car, no automatic V2G;
-- full (≥ 97 %): no more charge, the surplus is exported; empty (≤ 10 %): no
-  more discharge, the grid covers — 3 % hysteresis on both.
-
-**What the SMA's external setpoint really is** (measured 2026-11-26): the
-**battery power**, honoured in amplitude in both directions, with the PV
-**added on top** by the inverter:
-
-    AC = PV + setpoint − losses        (setpoint > 0 discharge, < 0 charge)
-
-| Setpoint | PV (DC) | Battery | AC out |
-|---|---|---|---|
-| discharge 536 W | 695 W | −519 W | 1 158 W |
-| charge 300 W | ~1 390 W | +303…+322 W | ~1 030 W |
-| charge 700 W | ~1 390 W | +700…+728 W | ~600 W |
-| 0 / released | 1 464 W | 0 | 1 417 W |
-
-A charge taken from the PV therefore imports nothing. At night a discharge
-looks like an AC target (500 W → 438 W out), which is how it was misread.
-
-**Two errors corrected that day.**
-
-1. The first version of this script took the setpoint for an AC-output
-   target and sent `discharge(house + car + offset)`: in the sun it drained
-   the battery to export the PV (reported: battery discharging while PV >
-   house; SoC 8 → 4 %, under the 10 % floor, which it checked only in a
-   deficit). Its learned « offset » even shrank as the PV rose (31 → 3 W,
-   08:17 → 08:28) — the PV it was not accounting for.
-2. « A charge setpoint only sets a direction, ~5,3 kW whatever the value »
-   (bench 31/08, review §4.4; README §9.18) was **our encoding bug**:
-   `modbus.write_u32` sent negative values low word first, so −300 W went
-   out as −19 595 265 W and the battery charged at its maximum. Fixed
-   (high word first, `EMS/tests/test_modbus_s32_encoding.py`); a 300 W
-   charge order then gave 303–322 W.
-
-**The control law** — one signed setpoint:
-`battery = house + car − PV_dc + losses` (discharge if > 0, charge if < 0,
-bounded ±5 kW), PV read at the SMA's DC string inputs (`dc_power`,
-independent of the battery). Losses learned online as (PV + setpoint) −
-measured AC, once a setpoint has been held two cycles and the battery
-actually follows it (same direction, ≥ half — a BMS refusal at low SoC is
-not a loss), start 65 W, bounded 0–250 W (the ~4,2 kW battery ceiling is not
-a loss either); 47–93 W measured. **The battery's own limit**: at low SoC
-its BMS caps the charge — ~810–850 W for 1 371 W asked at SoC 10 % (10:57),
-while it took 1 246 W at 10:48; the rest of the surplus is then exported.
-The journal prints the measured battery power next to the setpoint, and the
-learning ignores cycles where the battery does not follow within max(50 W,
-10 %). The 0 W setpoint is held, not released —
-the inverter stays in external mode. Live from 10:46: house 445 W, PV
-~1,7 kW → charge ~1,2 kW, AC 455–491 W, no import. Dead band max(20 W, 5 %);
-15 s cycle (5 s in fast mode). Tests: `EMS/tests/test_strategy_autoconso.py`
-(they simulate the measured SMA).
-
-Physical reality to keep in mind (and to say to visitors): the house load
-being simulated, what the SMA « gives the house » is in fact exported, and the
-grid shown is the balance of the simulated house.
+## 4. The simulated house
 
 **The household** — `EMS/src/smartcampus_ems/signals/household.py`, config
 `signals.household` (see `config.sample.yaml`). Profile
@@ -198,10 +134,6 @@ weekday within ±3 days of the same day-of-year, local wall-clock minute.
 Published as `signals_b49/house_demand_w` (migration 031 = its label; also on
 the Monitoring page *B49 — Signaux externes*). Tests:
 `EMS/tests/test_overview_live.py`.
-
-Default pilot (EMS `data/pilot.yaml`): `sma_b49/battery: auto`,
-`ambibox_b49: manual`. The page never forces it — it shows and changes the
-EMS's own map, shared with `/controlb49/`.
 
 ## 5. Files
 
@@ -217,22 +149,14 @@ EMS's own map, shared with `/controlb49/`.
 | `EMS/src/smartcampus_ems/publisher.py` | `_live` mirror block, `_engagement_key` |
 | `EMS/src/smartcampus_ems/collector.py` | household signal |
 | `EMS/src/smartcampus_ems/signals/household.py` | the simulated household |
-| `EMS/config/strategy.b49.autoconso.py` | B49 self-consumption strategy |
 | `sql/migrations/031_household_profile.sql` | channel label |
 
 ## 6. Deploy / rollback
 
-Deploy: website (`git pull` + `EMS/deploy/update_server.sh` for migration
-031), then the B49 Pi (`EMS/deploy/deploy.sh --pi-only`) and, in its `config.yaml`:
-`realtime: true` and the `signals.household` block; install the strategy
-(`data/strategy.b49.py` ← `config/strategy.b49.autoconso.py`, old one kept as
-`.bak`), restart. The B52 Pi only needs the new collector (realtime already
-on).
-
-Rollback, softest first: switch a control to *Manuel*; restore
-`data/strategy.b49.py` from its `.bak` (re-read on mtime, no restart);
-`realtime: false` (burst refused, the page then says so); revert the commit.
-The pages themselves write nothing but queue rows.
+The pages come with the web part; « Mode rapide » needs `realtime: true` in the `config.yaml` of
+the edge computer, a simulated house the `signals.household` block. The pages themselves write
+nothing but queue rows. Softest rollback first: switch a control to *Manuel*; `realtime: false`
+(burst refused, the page then says so); the previous release.
 
 ## 7. Resource use (the screens may be driven by a Raspberry Pi)
 

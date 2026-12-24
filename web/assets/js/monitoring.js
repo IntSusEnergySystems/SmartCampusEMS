@@ -1,5 +1,5 @@
 /* ============================================================
-   Smart Campus V2G — EMS monitoring (config-driven)
+   SmartCampusEMS — EMS monitoring (config-driven)
    ------------------------------------------------------------
    Render model
    - The pages of every site come from GET ?action=layout, i.e. from the
@@ -284,7 +284,7 @@ function bindingStaleSince(data, binding) {
 
 /** Flow value: null when any reading behind it is stale, so the node shows
  *  "—" and the arrows go neutral instead of drawing a frozen value as live
- *  (B52 charger_ac kept showing 3,7 kW for days after Eniris stopped). A sum
+ *  (a charger total kept showing 3,7 kW for days after its source stopped). A sum
  *  with one stale term is dashed too — a partial total would be just as false. */
 function freshBinding(data, binding) {
   return bindingStaleSince(data, binding) ? null : resolveBinding(data, binding);

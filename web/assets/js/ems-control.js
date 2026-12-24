@@ -1,5 +1,5 @@
 /* ============================================================
-   Smart Campus V2G — EMS control interface (/control<site>/)
+   SmartCampusEMS — EMS control interface (/control<site>/)
    ------------------------------------------------------------
     ONE IDEA: a consigne timeline. Every line is a power setpoint —
     the first one ("Maintenant") applies immediately, the following
@@ -8,7 +8,7 @@
     (floor on the discharge side / ceiling on the charge side).
 
     SITE: one codebase serves every site — the site (and the device
-    catalogue, page title, Eniris warning, telemetry site) comes
+    catalogue, page title, warning, telemetry site) comes
     from ?action=devices, which derives it from the URL alias
     (/control<site>/, symlinks to the same control/ directory).
 
@@ -1248,7 +1248,7 @@ function renderRows(force) {
  * 0 W, or keeps charging, while the consigne says otherwise — so the operator
  * has no way to tell "my order is queued" from "my order can never apply".
  * Channels a device does not publish read as null, so anything other than the
- * Ambibox simply never warns. See docs/V2G_charging.md.
+ * Ambibox simply never warns.
  *
  * @returns {string|null} HTML message, or null when the session is healthy.
  */
@@ -1271,7 +1271,7 @@ function sessionWarning() {
   // during Setup / CableChk and with no car: only a settled ChargeLoop is a
   // verdict.) A wake_up does not renegotiate it (tested 2026-11-26). The car
   // opens such a session when its own charging mode is not bidirectional:
-  // set it in the car, then replug (docs/V2G_charging.md §8).
+  // set it in the car, then replug.
   if (
     num("ev_connected") === 1 && num("session_state") === 5 &&
     num("ev_max_charge_w") === 0 && num("ev_max_discharge_w") === 0 &&
@@ -1841,7 +1841,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (cfg.warning) {
       const warn = el("ems-warn");
       if (warn) {
-        warn.innerHTML = "⚠ <strong>Conflit Eniris</strong> — " + esc(cfg.warning);
+        warn.innerHTML = "⚠ <strong>Attention</strong> — " + esc(cfg.warning);
+        warn.hidden = false;
       }
     }
     // Site-strategy availability (pilot switch); null when it is off.

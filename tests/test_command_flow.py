@@ -19,6 +19,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 EMS_ROOT = Path(__file__).resolve().parents[1]
+CAMPUS = EMS_ROOT / "tests" / "fixtures" / "sites" / "campus" / "config"      # two real installations
 
 # Stub paho-mqtt before importing the collector (local runs without the lib).
 for name in ("paho", "paho.mqtt", "paho.mqtt.client"):
@@ -53,8 +54,8 @@ from smartcampus_ems.drivers.solaredge import SolarEdgeDriver  # noqa: E402
 from smartcampus_ems.override import OverrideManager  # noqa: E402
 from smartcampus_ems.setpoint_hold import SetpointHolder  # noqa: E402
 
-SAMPLE = EMS_ROOT / "config" / "override.sample.b49.yaml"
-SAMPLE_B52 = EMS_ROOT / "config" / "override.sample.b52.yaml"
+SAMPLE = CAMPUS / "override.sample.b49.yaml"
+SAMPLE_B52 = CAMPUS / "override.sample.b52.yaml"
 
 
 class CommandFlowTest(unittest.TestCase):
@@ -380,7 +381,7 @@ class B52CommandFlowTest(unittest.TestCase):
         self.assertTrue(msg.startswith("ESS discharge mode (40031=6, ESS first) target 3.000 kW via 40001 — ⚠"))
         # The B52 registry pins 5 on the Sigenstack (a former hand edit on the Pi).
         import yaml
-        reg = yaml.safe_load((EMS_ROOT / "config" / "devices.b52.yaml").read_text(encoding="utf-8"))
+        reg = yaml.safe_load((CAMPUS / "devices.b52.yaml").read_text(encoding="utf-8"))
         stack = next(d for d in reg["devices"] if d["dkey"] == "sigen_b52_stack")
         self.assertEqual(stack["options"], {"ess_setpoint": "limit", "ess_discharge_mode": 5})
         drv = SigenHybridDriver(DeviceConfig(

@@ -63,13 +63,13 @@ status and control pages instead of MQTT, MySQL and PHP ([docs/local_site.md](do
 |---|---|
 | `src/smartcampus_ems/` | the collector package (Python ≥ 3.11) |
 | `server/` | MQTT ↔ MySQL bridge, rollups, install scripts |
-| `web/` | pages, JavaScript, CSS, PHP API (same layout as the Smart Campus docroot) |
+| `web/` | pages, JavaScript, CSS, PHP API (no project name, no device) |
 | `sql/mysql/migrations/` | schema of the EMS tables |
-| `scripts/` | operator command-line tools (`sc.py` for overrides; device probes) |
+| `scripts/` | command-line tools: `ems-top`, `sc.py` (manual setpoints over SSH) |
 | `deploy/` | `assemble.sh` + `push_pi.sh` (collector to an edge computer), `push_server.sh` (bridge) |
-| `config/` | reference copies of the B49 and B52 site files, used by the tests ([config/README.md](config/README.md)) |
-| `tests/` | unit and integration tests |
-| `docs/` | how the strategy, control pages, real-time mode and history work; `docs/history/` is finished work |
+| `config/` | samples a site starts from ([config/README.md](config/README.md)) |
+| `tests/` | unit and integration tests; example sites in [`tests/fixtures/sites/`](tests/fixtures/sites/) |
+| `docs/` | how the strategy, control pages, real-time mode and history work |
 | `tools/` | test runner, public-repository scan, register capture, web snapshots |
 
 ## Running the tests

@@ -119,12 +119,12 @@ show_logs() {
 rc=0
 EMS_MYSQL_CNF="$CNF" EMS_MYSQL_DB="$MYSQL_DB" python3 "$HERE/test_api.py" || rc=1
 
-# Changed since the import (R3d: no site in the code; R5: other kinds of controls). What these files show is
+# Changed since the import (R3d: no site in the code; R5: other kinds of controls; D11: no campus name). What these files show is
 # compared with the import by tests/test_web_pages.py.
-REWRITTEN=(/control{b49,b52}/ /control{b49,b52}/overview.html
+REWRITTEN=(/control{b49,b52}/ /control{b49,b52}/overview.html /controlb49/script.html /monitoring/
            /assets/js/{ems-control,ems-overview,ems-script,monitoring}.js /assets/css/ems-{control,overview}.css)
 echo "==> T-WEB-6: old web code (8084) vs this checkout in the production layout (8083)"
-python3 "$ROOT/tools/web_snapshot.py" pair http://127.0.0.1:8084 http://127.0.0.1:8083 \
+python3 "$ROOT/tools/web_snapshot.py" --urls "$HERE/urls.txt" pair http://127.0.0.1:8084 http://127.0.0.1:8083 \
   "${EMS_PAIR_OUT:-$TMP/pair}" "${REWRITTEN[@]}" || rc=1
 
 echo "==> T-DEMO: a site from its devices to its pages (8085)"

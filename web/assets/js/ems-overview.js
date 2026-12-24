@@ -1,5 +1,5 @@
 /* ============================================================
-   Smart Campus V2G — live overview pages
+   SmartCampusEMS — live overview pages
    (/control<site>/overview.html — docs/ems_overview.md)
    ------------------------------------------------------------
    One script for every site: the nodes of the diagram, how readings
@@ -334,7 +334,7 @@ const KINDS = {
  * Why a charger cannot follow a consigne right now, from its telemetry, or
  * null. By charger type: `health:` of a control.
  *
- * ambibox (docs/V2G_charging.md): a session the car sets up as *direct
+ * ambibox: a session the car sets up as *direct
  * charge* — in ChargeLoop with no ISO 15118 limits (ev_max_* and
  * max_discharge_w all 0) — charges at the car's own rate whatever the
  * setpoint: the borne stores it and ignores it, a wake does not change that
@@ -1569,6 +1569,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("ov").dataset.site = st.site;
   document.title = `${def.title} — vue d’ensemble ${def.project}`.trim();
   $("ov-title").textContent = def.title;
+  if (def.project) $("ov-brand").title = `${def.project} — site du projet`;
   $("ov-sub").textContent = def.sub;
   $("ov-plot-title").textContent = def.plotTitle;
   $("ov-nav").innerHTML = def.nav.map((l) => `<a href="${esc(l.href)}"${newTab(l)}>${esc(l.label)}</a>`).join("");

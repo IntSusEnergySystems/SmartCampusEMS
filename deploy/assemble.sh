@@ -7,6 +7,7 @@
 # Builds <out dir>/EMS/ containing:
 #   src/, scripts/, deploy/, requirements.txt   from <core dir>
 #   config/                                     from <site EMS dir>/config/
+#   scripts/ (added to the core's)              from <site EMS dir>/scripts/, if any
 #   pages/  (if the site has its own pages)     from <site EMS dir>/pages/
 # Refuses to run if <out dir> already exists and is non-empty.
 set -euo pipefail
@@ -45,6 +46,9 @@ rsync -a --exclude='__pycache__/' --exclude='*.pyc' "$CORE_DIR/scripts/" "$DST/s
 rsync -a --exclude='__pycache__/' --exclude='*.pyc' "$CORE_DIR/deploy/" "$DST/deploy/"
 cp -p "$CORE_DIR/requirements.txt" "$DST/requirements.txt"
 rsync -a --exclude='__pycache__/' --exclude='*.pyc' "$SITE_EMS_DIR/config/" "$DST/config/"
+if [ -d "$SITE_EMS_DIR/scripts" ]; then
+  rsync -a --exclude='__pycache__/' --exclude='*.pyc' "$SITE_EMS_DIR/scripts/" "$DST/scripts/"
+fi
 if [ -d "$SITE_EMS_DIR/pages" ]; then
   rsync -a "$SITE_EMS_DIR/pages/" "$DST/pages/"
 fi

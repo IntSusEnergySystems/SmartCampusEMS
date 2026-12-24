@@ -24,6 +24,7 @@ from typing import Any
 import yaml
 
 EMS_ROOT = Path(__file__).resolve().parents[1]
+CAMPUS = EMS_ROOT / "tests" / "fixtures" / "sites" / "campus" / "config"      # two real installations
 sys.path.insert(0, str(EMS_ROOT / "src"))
 
 from smartcampus_ems.command_handler import CommandRefused, _parse_value  # noqa: E402
@@ -41,7 +42,7 @@ GOLDEN = EMS_ROOT / "tests" / "golden" / "controls.json"
 
 def site_controls(site: str) -> dict[str, Any]:
     """What the strategy and the pages' palette get for one site."""
-    raw = yaml.safe_load((EMS_ROOT / "config" / f"devices.{site}.yaml").read_text(encoding="utf-8"))
+    raw = yaml.safe_load((CAMPUS / f"devices.{site}.yaml").read_text(encoding="utf-8"))
     devices = [DeviceConfig(dkey=d["dkey"], type=d["type"], enabled=True, ip="192.0.2.1",
                             label=d.get("label") or "", control=d["control"], options=d.get("options") or {})
                for d in raw["devices"] if d.get("control")]

@@ -1,5 +1,5 @@
 # =============================================================================
-#  Smart Campus EMS — operator / test alerts
+#  EMS — operator / test alerts
 # =============================================================================
 #  Copy to data/alerts.yaml on the Pi (git-ignored, not overwritten by rsync):
 #    cp config/alerts.sample.yaml data/alerts.yaml
@@ -7,7 +7,7 @@
 #
 #  The collector re-reads this file every poll. Each enabled, in-window entry
 #  is published as an active ems_alerts row (id stored as manual:<id>) and
-#  shown on B52 — État du système. Several entries can be active at once.
+#  shown on the monitoring pages that have `showAlerts: true`. Several entries can be active at once.
 #
 #  An alert stops (row marked resolved) when you:
 #    - delete its block, OR

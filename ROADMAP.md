@@ -9,7 +9,7 @@ Contents:
 0. [Rules for whoever executes this plan](#0-rules-for-whoever-executes-this-plan)
 1. [Goal and end state](#1-goal-and-end-state)
 2. [What lives where](#2-what-lives-where)
-3. [Production facts](#3-production-facts-measured-2026-12-20)
+3. [Placeholders](#3-placeholders)
 4. [Phases A, B and C (finished)](#46-phases-a-b-and-c-finished) (4 to 6)
 7. [Phase D — refactoring releases](#7-phase-d--refactoring-releases)
 8. [Phase E — the house and other new sites](#8-phase-e--the-house-and-other-new-sites)
@@ -37,51 +37,14 @@ Contents:
 | `ems-top` opens on every value (1.6.1) | released; **on both Pis since 2026-12-24** (08:39 and 08:40, owner's "go") |
 | E1 a site on one computer (1.7.0) | released; **on the house since 2026-12-24 09:00**, owner's "go"; B49 and B52 do not need it (§ 8) |
 | E2 control page of a local site (1.8.0) | released 2026-12-24; **not deployed**: nothing to control at the house before its guard relay (§ 8) |
-| E3 room thermostats in dry run, pages brought by a site (1.9.0) | released 2026-12-24; **not deployed**; drives nothing; B49 and B52 do not need it (§ 8) |
-| E: the house | running since 2026-12-23 from its private repository; **on 1.7.0 since 2026-12-24 09:00**, with this repository's code only (§ 8) |
-
-Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
-in between, because the owner wanted `ems-top` at once. Before: both Pis held exactly
-v1.1.0, no manual setpoint, no car charging. After: every device answers, strategies
-running, no `ERROR`. A cycle on B52 takes 0.6 s; on B49 0.7 s, and 4 s when the
-strategy writes a setpoint to the SMA. Rollback: push v1.1.0 with `push_pi.sh`.
-The web server followed the same day, from 1.0.0: no migration, pages and device lists
-identical before and after; its bridge already had the current code (1.0.1).
-
-1.4.0 followed at 12:25, owner's "go" given knowing that a car was plugged in and a
-charge session open (0 W). Migration, web, bridge (restarted as root by the owner, under
-1 s), B49, B52. No minute of readings missing on either site, 175 channels described, no
-row lost, manual setpoints and pilot files unchanged. The addresses stored are those the
-collector really uses (after its MAC lookup), not those written in the registry.
-Rollback: bridge file `.bak-20261223-1225`, pin and Pis back to 1.3.0; the columns stay.
-
-1.5.0, web server, 13:09, owner's "go": no migration. API answers (devices, statistics,
-channels, shape of the overview answers), HTTP codes and page layouts checked before and
-after. Rollback: the pin back to 1.4.0 (`web.<site>.yaml` may stay: old code ignores them).
-Both Pis at 14:20, owner's "go" given knowing that a car was plugged in and a charge
-session open (0 W); no manual setpoint active, no command queued. After: every device
-answers, strategies running, no `ERROR`, no minute of readings missing on either site,
-setpoint, pilot and configuration files unchanged. The day-ahead price service answered
-503 at that moment: the prices kept on disk were used, as designed. Rollback: push v1.4.0.
-
-1.6.0, web server, 16:16, owner's "go": no migration, no bridge restart. Device lists,
-layouts, history, HTTP codes identical before and after. Rollback: the pin back to 1.5.0.
-Both Pis on 2026-12-24, B49 at 08:13 and B52 at 08:15, owner's "go" given knowing that a
-car was plugged in at B49 (0 W; its charge session had closed in the meantime); no manual
-setpoint active, no command queued. After: every device answers, strategies running, no
-`ERROR`, no minute of readings missing on either site, setpoint, pilot and configuration
-files unchanged. The day-ahead price service answered 503 again: prices kept on disk.
-Rollback: push v1.5.0.
-
-The night on 1.5.0 (2026-12-23 14:20 to 2026-12-24 08:13), from both journals: no `ERROR`,
-no restart. Cycles take 0.6 s on average on B49 (longest 3.6 s) and 0.6 to 1.4 s on B52
-(longest 15 s). On B52 the SolarEdge gateway failed twice (18:31 and 04:31, up to two minutes)
-and the Eniris box twice (one read each); each came back by itself.
+| E3 room thermostats in dry run, pages brought by a site (1.9.0) | released; **on the house since 2026-12-24 10:01**, owner's "go"; drives nothing; B49 and B52 do not need it (§ 8) |
+| D11 nothing of the campus outside the tests (2.0.0) | released 2026-12-24; **not deployed**; changes the web pages' texts and `sc.py`, not the control of any device |
+| E: the house | running since 2026-12-23 from its private repository; **on 1.9.0 since 2026-12-24 10:01**, with this repository's code only (§ 8) |
 
 **Next, in this order** (⛔ = production, needs the owner's "go", rule 4):
 1. Owner: the two checks left from the cut-over (compare the pages with the
    snapshot; toggle « Mode rapide »), then the C+7 clean-up of the large dump
-   ([history](docs/history/ROADMAP_phases_A-C.md), "After the cut-over").
+   (record in the private repository of the campus, "After the cut-over").
 2. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
 
@@ -222,53 +185,32 @@ SmartCampusEMS/
     production_stamps.txt         B3
   deploy/                         install_pi.sh update.sh smartcampus-ems.service
                                   + assemble.sh push_pi.sh push_server.sh check_dry_run.py (B6)
-  scripts/                        sc.py sma.py ambibox.py autel.py
-  config/                         reference site files (config/README.md)
-  tests/                          core tests (+ tests/web/ in B5)
+  scripts/                        ems-top sc.py
+  config/                         samples (config/README.md)
+  tests/                          core tests; example sites in fixtures/sites/ (demo, local, campus)
   examples/host/                  B4: minimal host adapter, smartcampus adapter template
   docs/                           ems_strategy, ems_control, ems_overview, realtime,
-                                  monitoring_data_strategy, ems_battery_stats, devices/, history/
-  tools/                          public scan + allowlist, web snapshots and their URL list,
+                                  monitoring_data_strategy, ems_battery_stats, devices/
+  tools/                          public scan + allowlist, web snapshots,
                                   register capture, size check, test runner
 ```
 
-### 2.2 smartcampus (private), after the cut-over
+### 2.2 A site repository (private)
 
 ```
-smartcampus/
-  EMS/
-    core/                 git submodule → SmartCampusEMS at a tag (https URL)
-    config/               devices.b49.yaml devices.b52.yaml devices.b52.eniris-fallback.yaml
-                          config.sample.yaml config.b52.sample.yaml alerts.sample.yaml
-                          override.sample.b49.yaml override.sample.b52.yaml
-                          strategy.b49.*.py strategy.b52.*.py profiles/
-    tests/                the 7 strategy tests (116 cases), run against core
-    deploy/               deploy.sh (site hosts), update_server.sh, HOSTS.md, pi-root/
-    eniris/               vendor exploration scripts (unchanged)
-    ems_host.php          host adapter for the web pages (B4, B8)
-    ems_host_ocpp.php     OCPP part of the overview, moved out of overview-api.php (B4, B8)
-    README.md             site operations manual (was EMS/README.md)
-  control      -> EMS/core/web/control                 (symlink)
-  controlb49   -> control                             (unchanged)
-  controlb52   -> control                             (unchanged)
-  monitoring   -> EMS/core/web/monitoring              (symlink)
-  api/monitoring.php        -> ../EMS/core/web/api/monitoring.php
-  includes/ems_devices.php  -> ../EMS/core/web/includes/ems_devices.php   (ocpp/rfid_sync.php, tests/run.php use it)
-  includes/ems_stats.php    -> ../EMS/core/web/includes/ems_stats.php     (bin/programme_cron.php uses it)
-  bin/ems_stats.php         -> ../EMS/core/web/bin/ems_stats.php
-  assets/js/{ems-control,ems-overview,ems-script,monitoring,chart-theme}.js -> ../../EMS/core/web/assets/js/…
-  assets/css/{ems-control,ems-overview,ems-script}.css                     -> ../../EMS/core/web/assets/css/…
-  sql/migrations/          site migrations only (booking, RFID, participants, billing,
-                           OCPP, and the historic per-device rows); the 11 EMS
-                           schema files are deleted (they live in core)
-  … everything else unchanged (booking/, recharge/, ocpp/, technical/, docs/ site docs …)
+<site>/EMS/
+  core/                 git submodule → this repository, at a tag
+  config/               config.sample.yaml, devices.<site>.yaml, override.sample.<site>.yaml,
+                        strategy.<site>.*.py, web.<site>.yaml
+  scripts/  pages/      its own tools and pages, if any: deploy/assemble.sh adds them to the core's
+  tests/                its strategies and registries, run against core
+  deploy/               host names (HOSTS.md), deployment, list of URLs for tools/web_snapshot.py
+  ems_host.php          host adapter of the web pages (docs/hosting.md), if it has a website
 ```
 
-Why symlinks: the URLs stay the same (`/controlb49/`, `/monitoring/`,
-`/api/monitoring.php`, `/assets/js/…`), so bookmarks, the screens in the hall
-and smartcampus's own pages (`index.html`, `recharge/`, `live.js` load
-`chart-theme.js`) keep working. PHP resolves symlinks in `__DIR__`, so the
-relative `require`s inside `web/` find their files inside the submodule.
+A website serves the pages through symlinks into `EMS/core/web/` ([docs/hosting.md](docs/hosting.md)):
+the addresses are the site's. PHP resolves symlinks in `__DIR__`, so the relative `require`s
+inside `web/` find their files. The folder tree of the campus is in its own repository.
 
 ### 2.3 Contracts between the two sides
 
@@ -293,9 +235,10 @@ reads `config/` and `data/` under that root, and the code can be elsewhere
 
 ---
 
-## 3. Production facts (measured 2026-12-20)
+## 3. Placeholders
 
-Placeholders (values in `smartcampus/EMS/deploy/HOSTS.md`):
+Names of real machines are never written here; each site keeps them, with the facts and
+the record of its deployments, in its own repository.
 
 | Placeholder | Meaning |
 |---|---|
@@ -306,50 +249,14 @@ Placeholders (values in `smartcampus/EMS/deploy/HOSTS.md`):
 | `<HTPASSWD>` | password file of the control pages |
 | `<PI_B49>`, `<PI_B52>` | SSH aliases (root) of the two edge Pis |
 | `<PI_DIR>` | install root on the Pis |
-| `<SITE_URL>` | `https://smartcampus.fsa.uliege.be` (public) |
-
-Facts (read-only checks of 2026-12-20):
-
-- **Web server:** Ubuntu 24.04, MySQL 8.0.46 (not MariaDB), PHP 8.3, Python
-  3.12, Apache. `<WEBROOT>` is the smartcampus checkout at `858a4f4` (=
-  origin/main). The control pages use HTTP Basic Auth (`control/.htaccess`).
-- **Bridge:** service `smartcampus-ems-bridge`, runs as `<BRIDGE_USER>` from
-  `<BRIDGE_DIR>` (a manual copy, **not** from `<WEBROOT>`), with its own
-  `.venv` and `config.yaml` (database and MQTT credentials). Its `bridge.py` and
-  `rollup.py` are byte-identical to the imported ones (md5 checked).
-- **Rollups:** cron of `<BRIDGE_USER>`, every 15 min:
-  `cd <BRIDGE_DIR> && .venv/bin/python rollup.py --incremental`.
-- **Migrations:** `<WEBROOT>/.migrations/` holds 32 stamp files, one per
-  applied migration, named after the file: `002_booking.sql.done` …
-  `032_ems_daily_stats.sql.done`. `EMS/deploy/update_server.sh` (run as
-  `<WEB_SSH>` after a `git pull`; it does not pull) lints the PHP, then applies
-  any `sql/migrations/*.sql` without a stamp. It passes the database password
-  with `-p` on the `mysql` command line; B8 replaces that with an option file.
-- **Database size:** `ems_readings` ≈ 21.5 M rows, 3.5 GB; `ems_readings_15m`
-  233 MB; `ems_readings_1h` 68 MB; every other table < 5 MB. 19 devices
-  (b49: 6, b52: 13), 171 channels. Triggers `ems_readings_ai`/`_au` keep
-  `ems_latest` up to date. Event scheduler on.
-- **Disk:** `/` (MySQL data) 8.9 GB free of 42 GB; `/home` 94 GB free. Backups
-  go to `/home`, never to `/` or `/tmp`.
-- **MQTT:** the bridge connects with a new client id at each start (clean
-  session): **while it is stopped, telemetry is lost**, not queued. Keep bridge
-  stops short.
-- **Commands:** a `pending` command more than 10 min overdue is refused
-  (`stale`) since 1.0.1. Still, do not queue commands during a maintenance window.
-- **Pis:** no git; the assembled tree (core + site `config/`) is pushed by
-  `deploy/push_pi.sh` into `<PI_DIR>/EMS/`, excluding `config/config.yaml`,
-  `config/*.local.yaml`, `data/`, `.requirements.sha256`; venv
-  `<PI_DIR>/.venv`; service `smartcampus-ems` with
-  `SMARTCAMPUS_EMS_ROOT=<PI_DIR>/EMS` and `PYTHONPATH=<PI_DIR>/EMS/src`.
-  Python 3.11.2 on both (`docs/deployments.md`).
+| `<SITE_URL>` | public address of the website |
 
 ---
 
 ## 4–6. Phases A, B and C (finished)
 
-Import, release 1.0.0 and cut-over:
-[docs/history/ROADMAP_phases_A-C.md](docs/history/ROADMAP_phases_A-C.md).
-Steps named A, B1–B9, N1–N13 or C0 anywhere in this repository are described there.
+Import, release 1.0.0 and cut-over. Their record is in the private repository of the campus
+(`docs/ems/`), with the production facts and the deployments of its sites. Steps named A, B1–B9, N1–N13 or C0 anywhere in this repository are described there.
 
 ---
 
@@ -956,4 +863,4 @@ Status as of 2026-12-22. "Open" decisions are asked, never guessed (rule 8).
 | D8 | Branch protection on `main`, required CI, who reviews. **Open** (GitHub settings, owner) | B2 |
 | D9 | Bridge: refuse stale commands (recommended) and persistent MQTT session. **Decided 2026-12-22:** refuse commands more than 10 minutes overdue. Persistent session (optional): **open** | R0 |
 | D10 | Bring both Pis to smartcampus `main` with the old tooling (B6a), before the freeze. **Decided 2026-12-22:** yes; the `*.bak-20261215` file on B52 may be deleted; the executor picks a quiet window and asks the owner's "go" that day | B6a |
-| D11 | This repository must stay generic (owner, 2026-12-24). Still tied to B49 and B52 on that day, and where to move it: the site files in `config/` (tests to be rewritten on the demo site), the device tables of `scripts/sc.py`, the project name, logo and site names in the pages of `web/`, the default broker name in `config.py`, site history in `docs/`, comments and this file. **Open:** what to move, and when | before a third site |
+| D11 | This repository stays generic (owner, 2026-12-24: move what belongs to the campus, some may stay for tests and demonstration). **Decided and done (2.0.0):** the files of B49 and B52 are test material in `tests/fixtures/sites/campus/`; the device tools, the tests of a site's own registry, the list of URLs to check, the history, production facts and deployment records went to the private repository of the campus; `sc.py` reads the site's registry; the pages, defaults, samples and comments name no project. **Kept on purpose:** B49/B52 as the examples of `docs/` and of the finished steps in this file; the names `smartcampus_ems` and `smartcampus/…` (D6); the applied migrations, which never change |

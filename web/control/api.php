@@ -1,6 +1,6 @@
 <?php
 /**
- * Smart Campus V2G — EMS control API (web interface backend).
+ * SmartCampusEMS — EMS control API (web interface backend).
  *
  * Lives inside the Basic-Auth protected /control/ directory (see .htaccess),
  * so every request is already authenticated. Writes commands into the

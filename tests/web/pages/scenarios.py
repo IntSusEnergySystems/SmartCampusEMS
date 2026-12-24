@@ -1,6 +1,6 @@
 """The situations in which both overview pages are drawn (tests/test_web_pages.py):
 what each server answer contains. Site names are fine here: these are the two
-sites of config/."""
+sites of tests/fixtures/sites/campus/."""
 
 from __future__ import annotations
 

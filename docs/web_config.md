@@ -4,8 +4,8 @@ One file per site, next to its `devices.<site>.yaml`, in the folder the host ada
 calls `site_config_dir` ([hosting.md](hosting.md)). Only the web server reads it, at
 every request: a change shows at the next page load, and no EMS restarts. The
 shortest complete example is the [demo site](../tests/fixtures/sites/demo/config/web.demo.yaml);
-the two real ones are [config/web.b49.yaml](../config/web.b49.yaml) (a house) and
-[config/web.b52.yaml](../config/web.b52.yaml) (a building).
+the two real ones are [web.b49.yaml](../tests/fixtures/sites/campus/config/web.b49.yaml) (a house) and
+[web.b52.yaml](../tests/fixtures/sites/campus/config/web.b52.yaml) (a building).
 
 The sites of a host are its `web.*.yaml` files; without any, its `devices.*.yaml`
 files: the control pages then work with default titles, the overview answers that it
@@ -15,7 +15,7 @@ is not configured, and the monitoring menu is empty.
 web:
   label: Maison                    # short name; default: the site name in capitals
   title: "Contrôle — Maison"       # of the control pages
-  warning: "…"                     # banner of the control pages (optional)
+  warning: "…"                     # banner of the control pages (none by default)
   default: true                    # the site of /control/ without a name
   order: 1                         # place in the menus
   overview: …                      # /control<site>/overview.html
@@ -31,7 +31,7 @@ text with a colon, a comma or a `#`.
 
 | Key | Meaning |
 |---|---|
-| `title`, `sub`, `project` | heading, line below, end of the browser tab title |
+| `title`, `sub`, `project` | heading, line below, end of the browser tab title and name of the link home |
 | `links`, `logos` | header: `{ label, href, new_tab }`, `{ src, alt, class }` |
 | `scene` | the drawing: `house` or `building`; `hub`: the word under the central point |
 | `full_scale_w`, `idle_w` | power of the thickest link; below `idle_w` a flow is drawn as idle |
@@ -128,5 +128,5 @@ first day ([ems_battery_stats.md](ems_battery_stats.md)).
 ## Checks
 
 `tests/test_web_config.py` checks that every device, channel and control named in the two
-examples exists; `tests/test_web_pages.py` that the pages of B49 and B52 are drawn exactly
-as before they were configurable (26 situations, node and PHP, no database).
+examples exists; `tests/test_web_pages.py` that the pages of B49 and B52 are drawn as
+recorded (26 situations, node and PHP, no database).

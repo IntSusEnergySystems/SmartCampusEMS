@@ -2,14 +2,14 @@
 """Before/after snapshots of the EMS web pages and their JSON API.
 
 Used to prove that a deployment changed nothing visible (ROADMAP.md: staging
-test B8 and cut-over C). It only sends GET requests to the URLs listed in
-tools/web_snapshot_urls.txt; that list must never contain a URL that changes
+test B8 and cut-over C). It only sends GET requests to the URLs listed in the
+file given with --urls (kept by the site; tests/web/urls.txt is an example); that list must never contain a URL that changes
 state (no POST, no `burst`, no script `command`).
 
     # take a snapshot (credentials from the environment, never on the command line;
     # without them, or with wrong ones, `take` refuses: exit 2 or 1)
     export EMS_WEB_AUTH='user:password'
-    python3 tools/web_snapshot.py take https://smartcampus.fsa.uliege.be snap/before
+    python3 tools/web_snapshot.py --urls <list> take https://<website> snap/before
 
     # compare two snapshots; exit 1 if they differ
     python3 tools/web_snapshot.py compare snap/before snap/after
@@ -50,7 +50,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-URLS = Path(__file__).resolve().parent / "web_snapshot_urls.txt"
+URLS = Path("--urls")                   # set by main()
 NO_AUTH = ("status401", "denied")       # modes requested without credentials
 
 
@@ -266,6 +266,12 @@ def pair(base_a: str, base_b: str, out: Path, rounds: int = 3, rewritten: tuple[
 
 
 def main() -> int:
+    global URLS
+    if len(sys.argv) > 2 and sys.argv[1] == "--urls":
+        URLS = Path(sys.argv[2])
+        del sys.argv[1:3]
+    elif sys.argv[1:2] in (["take"], ["pair"]):
+        raise SystemExit("which pages? --urls <list> comes first (example: tests/web/urls.txt)")
     if len(sys.argv) == 4 and sys.argv[1] == "take":
         return take(sys.argv[2], Path(sys.argv[3]))
     if len(sys.argv) == 4 and sys.argv[1] == "compare":

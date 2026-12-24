@@ -1,8 +1,9 @@
 # Real-time mode — a badge or a charging session on the pages in seconds
 
-**Status (2026-10-20):** deployed and tested on production (§6). **On** on the
-web server and on `<PI_B52>` (B52); **off** on `<PI_B49>` (B49) — deployed, not needed
-there yet.
+> **B49 and B52** in the examples are two real installations, a domestic lab and a university
+> building; their files are in [`tests/fixtures/sites/campus/`](../tests/fixtures/sites/campus/README.md).
+
+In production on the campus since 2026-10-20 (web server and B52), and on B49 since 2026-11-25.
 
 Before this mode, a newly associated badge or a session that had just started
 took up to a minute or more to appear on `/recharge/`. Every stage waited for its own clock,
@@ -15,8 +16,7 @@ load on Modbus, MQTT or the database.
 | Machine | Switch | Takes effect |
 |---|---|---|
 | Web server (`<SERVER>`) | `includes/config.php` → `'realtime' => true` — flip it with `bash ~/public_html/bin/set_realtime.sh true\|false` (as smartcampus: edits the file in place, keeps Apache's access) | pages: next request · badge worker: next cron minute |
-| Pi B49 (`<PI_B49>`) | `EMS/config/config.yaml` → `realtime: true` | `sudo systemctl restart smartcampus-ems` |
-| Pi B52 (`<PI_B52>`) | `EMS/config/config.yaml` → `realtime: true` | `sudo systemctl restart smartcampus-ems` |
+| Each edge computer | `EMS/config/config.yaml` → `realtime: true` | `sudo systemctl restart smartcampus-ems` |
 
 **Off means off.** With `false` every machine runs exactly the code paths it ran
 before the switch existed: the badge worker does one pass per cron minute in
@@ -37,7 +37,7 @@ answers `failed` (hidden from the control-page history).
 whole cycle — every device, aggregates, the strategy — runs every 3–30 s for
 ≤ 15 min, and its readings ride the setpoint mirror (`_live`) instead of
 telemetry, so `ems_readings` does not grow. Same switch: refused with
-`realtime: false`. `<PI_B49>` (B49) was switched on for it.
+`realtime: false`.
 
 ## 2. Where the minute went, and what changed
 
@@ -144,90 +144,3 @@ tap → bound + whitelisted 0.7–0.8 s; StartTransaction → session imported
 → session closed 1.3 s; DB-only transaction 0.7 s; heartbeats ignored; burst
 throttle held; a second worker waits then falls back to one pass; switch off →
 one pass, exits after ~1 s.
-
-## 6. Deployment record — night of 2026-10-20
-
-**State found before deploying (read-only checks, 03:45–04:10).** Web server
-at `73ba86e`, clean tree, migrations up to 030 — the deploy was exactly
-`97ab36b`. The two Pis did **not** run git:
-
-| Pi | Drift found | Resolution |
-|---|---|---|
-| `<PI_B52>` (B52) | hand-edited `drivers/sigen_hybrid.py` (no git commit has it): ESS discharge **mode 5** where git writes mode 6; `devices.b52.yaml` reordered (functionally identical); older `sma_tripower.py` (unused on B52) | mode 5 is what the Sigenstack is proven to obey (15 kW orders → −15,0 kW within a minute, 2026-10-19) → new registry option `options.ess_discharge_mode: 5` on the B52 Sigen devices; the git driver then writes exactly what `<PI_B52>`'s file wrote (all 6 devices × 11 commands compared) |
-| `<PI_B49>` (B49) | `drivers/sigen_hybrid.py` from `73a5237` (31 Aug) | deployed from git: ESS paths identical, EV commands now write the power limit **before** the session start (`1f1f584`, already running on `<PI_B52>`) |
-
-Hand-made `*.bak*` files in the Pis' `EMS/` (deleted by `sync_pi.sh --delete`)
-are kept in the pre-deploy tarballs below.
-
-**Way back.**
-
-1. *Behaviour only* — set the switches back to `false`: web
-   `bash ~/public_html/bin/set_realtime.sh false` (as smartcampus; the worker
-   follows at the next minute); Pi: `realtime: false` in
-   `EMS/config/config.yaml` + `systemctl restart smartcampus-ems`. Proven by
-   the switch-off tests below.
-2. *Code, web* — `ssh smartcampus@… 'cd ~/public_html && git reset --hard 73ba86e'`
-   then restore `includes/config.php` from the backup (the switch line only).
-3. *Code, Pi* — the pre-deploy tarball restores `EMS/` (code + config, not
-   `data/`) and restarts the service: `bash /root/realtime-backup/rollback.sh`
-   on the Pi.
-
-**Deployed (switches off), 04:04–04:10 local.** Web `73ba86e` → `7d27866` with
-`git pull --ff-only` + `update_server.sh` (lint OK, no migration). `<PI_B52>` and
-`<PI_B49>` with `sync_pi.sh`; afterwards both run exactly git `7d27866` (checksum
-dry-run: 0 differences) and published every device every cycle.
-
-**Live tests on production (02:11–02:26 UTC), each run with the switch on
-then off.** Scripts in `~smartcampus/backups/realtime-20261020/` (`t_*.php`,
-`t_worker.sh`, `set_realtime.sh`); the RemoteStart driver ran from the
-workstation.
-
-| # | Test | Switch on | Switch off (= before tonight) |
-|---|---|---|---|
-| W1 | badge worker processes, sampled every second | one loop per minute, never two at once, ~57 s each, hand-off gap 2–3 s, lock held | a < 1 s pass per minute, no loop, lock free |
-| W2 | real OCPP `Authorize` (REST RemoteStart of test tag `SCTEST-RT01` on Autel AC 1, no car) → tap recorded by the site | **≈ 1 s** after SteVe logged it | **53 s** (next cron pass) |
-| P1 | `realtime` flag in `/recharge/` and `/api/monitoring.php` | present | absent |
-| E1 | `_ems` command, INSERT → `done` (what the operator sees), steady state | **2.4–2.6 s** | **11.4–11.6 s** (10 s spent by the feedback publish waiting on paho's own thread) |
-| E2 | `_ems`/`burst` 60 s on B52 | `done` in 5.8 s; the 5 DC chargers every **10 s**, other devices unchanged at 60 s | `failed: unknown site command 'burst'`, 60 s everywhere |
-| E3 | Sigen block reads vs per-register reads | every channel of the 5 DC chargers + the Sigenstack identical (rated 25 kW, state, session counters, SoC 60,2 %), no span refused | per-register reads, same values |
-
-The charger side of W2: `RemoteStartTransaction` → `Accepted` → `Authorize`
-→ `Accepted` → `Preparing` (`eCp_12V`, no vehicle) → `Available` 30 s later,
-no transaction, both times. SteVe refuses a RemoteStart for a blocked tag
-(*not eligible*) before contacting the charger — hence the dedicated test tag,
-blocked again right after (it stays in SteVe's tag list, inert; the site's
-account cannot delete there) and the two test taps deleted.
-
-**Found on the way (not part of this change).** The bridge polls
-`ems_commands` with autocommit off and never commits after the SELECT: under
-REPEATABLE READ a newly queued command stays invisible until the bridge's next
-write commits (the next telemetry flush) — **up to ~30 s before dispatch**
-(27–31 s in the history, 20–28 s measured tonight). It delays every first
-command of the control page and the OCPP → EMS burst alike. Fix: one
-`conn.commit()` after the SELECT in `_publish_pending_commands`; the bridge
-runs from `<BRIDGE_DIR>/` and needs a root restart.
-
-**Final state (02:26 UTC).** Web switch **on**, `<PI_B52>` **on**, `<PI_B49>` **off**
-(deployed, switch never turned on). Test residue: tag `SCTEST-RT01` left
-**blocked** in SteVe's tag list (inert, labelled); its two test taps deleted;
-the `_ems` test commands #169–#179 kept as audit rows (the control page's
-history hides `script_status` and `burst`). Pre-deploy backups:
-`~smartcampus/backups/realtime-20261020/` (commit, `config.php`, crontab,
-`rollback.sh`) and `/root/realtime-backup/` on each Pi (tarball, manifest,
-`rollback.sh` — dry-run: 0 differences with the code it replaced); off-host
-copies on the workstation.
-
-**Bridge snapshot fix — applied 2026-10-20 07:35 local (`67cefb4`).** The
-running bridge (`<BRIDGE_DIR>/bridge.py`, a manual
-copy — it was byte-identical to `EMS/server/bridge.py`) now commits after its
-command poll. Installed with scp as `<BRIDGE_USER>` (previous file kept as
-`bridge.py.bak-20261020-pre-commitfix`), restarted **without root**: the unit
-runs as `<BRIDGE_USER>` with `Restart=always`, so `kill -TERM <MainPID>` → clean
-stop, systemd restart 5 s later. Timed between the two sites' publishes: no
-telemetry cycle lost. Result, each command sent after 35 s of idle (the case
-that stalled): **2.4 s, 0.4 s, 0.4 s** INSERT → `done`, against 20–28 s
-before. Way back: `mv bridge.py.bak-20261020-pre-commitfix bridge.py` in that
-directory, then the same `kill -TERM`. `EMS/tests/test_bridge_dispatch.py`
-reproduces the stale snapshot with a fake connection and fails without the fix.
-(The Pis' copies of `EMS/server/` and `EMS/tests/` are not updated — not used
-there; the next `sync_pi.sh` carries them.)

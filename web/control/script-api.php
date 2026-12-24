@@ -1,6 +1,6 @@
 <?php
 /**
- * Smart Campus V2G — site strategy script API (web editor backend).
+ * SmartCampusEMS — site strategy script API (web editor backend).
  *
  * Lives inside the Basic-Auth protected control directory (see the root
  * .htaccess), so every request is already authenticated. Like api.php it

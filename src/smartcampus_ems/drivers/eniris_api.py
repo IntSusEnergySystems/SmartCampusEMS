@@ -1,9 +1,7 @@
 """Eniris cloud REST driver — site-level aggregates.
 
-Fallback PV path for B52 (preferred is direct SolarEdge Modbus —
-``docs/B52_solaredge_modbus.md``). Still used for battery / Autel AC / grid /
-loads when the Pi has internet. Methodology: ``docs/B52_eniris_api.md``.
-Read-only (MQTT control is separate — ``EMS/eniris/mqtt_demo_25-03-21/``).
+Fallback PV path (preferred is direct SolarEdge Modbus). Used for
+battery / AC chargers / grid / loads when the edge computer has internet. Read-only.
 """
 
 from __future__ import annotations
@@ -60,7 +58,7 @@ class EnirisClient:
         if not path.is_file():
             raise EnirisAuthError(
                 f"Eniris credentials file not found: {path} "
-                "(copy eniris.local.yaml with username/password; see docs/B52_eniris_api.md)"
+                "(a YAML file with username and password)"
             )
         import yaml  # local import: PyYAML is a core EMS dep but rarely needed by drivers
 
@@ -190,7 +188,7 @@ class EnirisApiDriver(Driver):
         creds = cfg.get("credentials_file", "config/eniris.local.yaml")
         if not self._site_node_id:
             raise ValueError(
-                f"{device.dkey}: eniris.site_node_id is required (see docs/B52_eniris_api.md)"
+                f"{device.dkey}: eniris.site_node_id is required"
             )
         self._client = _client_for(creds)
 

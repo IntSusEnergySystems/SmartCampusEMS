@@ -110,8 +110,8 @@ class DeviceConfig:
     map: str | None = None
     # Per-device driver options, free-form. Used when one hardware family
     # needs different register behaviour per site, e.g. Sigen
-    # `ess_setpoint: limit` (B52 Sigenstack drives the ESS through the
-    # 40032/40034 limit registers, Eniris-style, instead of the B49 40001
+    # `ess_setpoint: limit` (a Sigenstack drives the ESS through the
+    # 40032/40034 limit registers, Eniris-style, instead of the 40001
     # fixed target) and SolarEdge `limit_register` (power-limit holding
     # register when a site exposes PV curtailment).
     options: dict[str, Any] = field(default_factory=dict)
@@ -154,7 +154,7 @@ class AggregateConfig:
 
     e.g. charger_dc = Σ dc_output_power of the five DC chargers — the Eniris
     controller does not see the locally-modbus'd DC chargers, so the collector
-    sums them itself each cycle (root README §6b / EMS README "B52 aggregates").
+    sums them itself each cycle (`aggregates:` of the registry).
     """
 
     target_device: str
@@ -364,7 +364,7 @@ def load_config(config_path: Path | None = None) -> AppConfig:
         setpoint_refresh_s=int(raw.get("setpoint_refresh_s", 30)),
         devices=devices,
         mqtt=MqttConfig(
-            host=str(mqtt_raw.get("host", "smartcampus.fsa.uliege.be")),
+            host=str(mqtt_raw.get("host", "localhost")),
             port=int(mqtt_raw.get("port", 8883)),
             username=str(mqtt_raw.get("username", "")),
             password=str(mqtt_raw.get("password", "")),

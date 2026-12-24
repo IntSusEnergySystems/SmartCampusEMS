@@ -1,6 +1,6 @@
 <?php
 /**
- * Smart Campus V2G — shared helpers for the EMS control pages.
+ * SmartCampusEMS — shared helpers for the EMS control pages.
  *
  * Lives in includes/ (404'd by the root .htaccess) so every page under
  * /control<site>/ can use it without including another page's request

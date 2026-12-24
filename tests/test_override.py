@@ -12,12 +12,15 @@ devices.b49.yaml registry (v2 items + v1 flat).
 
 from __future__ import annotations
 
+import os
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 EMS_ROOT = Path(__file__).resolve().parents[1]
+CAMPUS = EMS_ROOT / "tests" / "fixtures" / "sites" / "campus" / "config"      # two real installations
 sys.path.insert(0, str(EMS_ROOT / "src"))
 
 from smartcampus_ems.config import control_items  # noqa: E402
@@ -29,7 +32,7 @@ from smartcampus_ems.override import (  # noqa: E402
 from smartcampus_ems.setpoint_hold import SetpointHolder  # noqa: E402
 import yaml  # noqa: E402
 
-SAMPLE = EMS_ROOT / "config" / "override.sample.b49.yaml"
+SAMPLE = CAMPUS / "override.sample.b49.yaml"
 
 SMA_CONTROLS = {
     "battery": {"modes": {
@@ -341,7 +344,7 @@ class TestRegistry(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         raw = yaml.safe_load(
-            (EMS_ROOT / "config" / "devices.b49.yaml").read_text(encoding="utf-8")
+            (CAMPUS / "devices.b49.yaml").read_text(encoding="utf-8")
         )
         cls.devices = {d["dkey"]: d for d in raw["devices"]}
 
@@ -424,18 +427,52 @@ class TestScPyPatch(unittest.TestCase):
         self.assertEqual(raw["ambibox_b49"]["mode"], "discharge")
         self.assertEqual(raw["ambibox_b49"]["value"], 3000)
 
+    def devices(self, site: str) -> dict:
+        with mock.patch.dict(os.environ, SC_CONFIG=str(CAMPUS)):
+            return self.sc.site_devices(site)
+
+    def test_devices_come_from_the_registry(self):
+        """Two installations: what sc.py had in tables of its own until 1.9.0."""
+        self.assertEqual({k: list(d.controls) for k, d in self.devices("b49").items()},
+                         {"sma_b49": ["battery", "pv"], "sigen_b49": ["ess", "ev"], "ambibox_b49": [""]})
+        b52 = self.devices("b52")
+        self.assertEqual(list(b52["sigen_b52_stack"].controls), ["ess"])
+        for n in (152, 153, 154, 155, 156):
+            self.assertLessEqual({"charge", "discharge", "charger_on", "charger_off"},
+                                 b52[f"sigen_b52_dc_{n}"].controls["ev"])
+        for n in (1, 2, 3):
+            self.assertEqual(b52[f"solaredge_b52_inv_{n}"].controls, {"pv": {"limit"}})
+
+    def test_default_device(self):
+        for site, mode, wanted in (("b49", "charge", "sma_b49"), ("b49", "limit", "sma_b49"),
+                                   ("b49", "charger_on", "sigen_b49"), ("b49", "wake", "ambibox_b49"),
+                                   ("b52", "charge", "sigen_b52_stack"), ("b52", "remote_ems", "sigen_b52_stack")):
+            with self.subTest(site=site, mode=mode):
+                self.assertEqual(self.sc.default_device(self.devices(site), mode), wanted)
+        # One of several alike is never chosen by the tool.
+        for mode in ("limit", "charger_on", "nonsense"):
+            with self.subTest(mode=mode), self.assertRaises(SystemExit):
+                self.sc.default_device(self.devices("b52"), mode)
+
+    def test_no_registry(self):
+        with mock.patch.dict(os.environ, SC_CONFIG="/nowhere"), self.assertRaisesRegex(SystemExit, "SC_CONFIG"):
+            self.sc.site_devices("b49")
+
     def test_resolve_control(self):
-        sc = self.sc
-        self.assertEqual(sc.resolve_control("sma_b49", "limit", None), ("pv", True))
-        self.assertEqual(sc.resolve_control("sma_b49", "charge", None), ("battery", True))
-        self.assertEqual(sc.resolve_control("sigen_b49", "remote_ems", None), ("ess", True))
-        self.assertEqual(sc.resolve_control("ambibox_b49", "charge", None), ("", False))
+        devices = self.devices("b49")
+
+        def resolve(device, mode, wanted):
+            return self.sc.resolve_control(devices[device].controls, device, mode, wanted)
+        self.assertEqual(resolve("sma_b49", "limit", None), ("pv", True))
+        self.assertEqual(resolve("sma_b49", "charge", None), ("battery", True))
+        self.assertEqual(resolve("sigen_b49", "remote_ems", None), ("ess", True))
+        self.assertEqual(resolve("ambibox_b49", "charge", None), ("", False))
         # ambiguous mode on sigen demands --control
         with self.assertRaises(SystemExit):
-            sc.resolve_control("sigen_b49", "charge", None)
-        self.assertEqual(sc.resolve_control("sigen_b49", "charge", "ev"), ("ev", True))
+            resolve("sigen_b49", "charge", None)
+        self.assertEqual(resolve("sigen_b49", "charge", "ev"), ("ev", True))
         with self.assertRaises(SystemExit):
-            sc.resolve_control("sma_b49", "charge", "ess")
+            resolve("sma_b49", "charge", "ess")
 
 
 if __name__ == "__main__":

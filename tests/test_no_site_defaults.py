@@ -82,6 +82,13 @@ class RequiredSettings(Sandbox):
         self.assertIn(" some-pi ", self.calls())
 
 
+class InstallMosquitto(Sandbox):
+    def test_the_broker_name_is_required(self):
+        r = self.run_script("bash", EMS_ROOT / "server/install_mosquitto.sh", BROKER_HOST="")
+        self.assertEqual((r.returncode, self.calls()), (1, ""))
+        self.assertIn("BROKER_HOST is not set", r.stderr)
+
+
 class InstallBridge(Sandbox):
     def setUp(self) -> None:
         super().setUp()

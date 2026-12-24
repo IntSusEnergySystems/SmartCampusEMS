@@ -1,6 +1,6 @@
 """Raw-socket Modbus TCP helpers (stdlib only).
 
-Register decoding matches docs/B49_local_network.md and docs/EEM_MA371_modbus.md.
+Register decoding was checked against real devices (docs/devices/).
 """
 
 from __future__ import annotations
@@ -208,7 +208,7 @@ def s32_fix0(regs: Sequence[int]) -> int:
 
     Non-negative values that fit in 16 bits use (0, value). Negative values use
     lo=0xFFFF with a sign-extended int16 in the high register, or full 32-bit
-    encoding for large magnitudes (see docs/B49_local_network.md).
+    encoding for large magnitudes.
     """
     if len(regs) < 2:
         raise ValueError("s32_fix0 requires at least 2 registers")
@@ -284,7 +284,7 @@ def write_sigen_s32(
 
 # --- Ambibox 32-bit word order (ABCD vs CDAB) ---
 # Byte order inside a register is always big-endian. The pair order flipped on
-# the B49 unit after an OCPP config change — see docs/B49_ambibox.md.
+# a real unit after an OCPP config change.
 
 
 def _ambibox_pack32(regs: Sequence[int], offset: int, order: str) -> bytes:

@@ -2,7 +2,10 @@
 # install_mosquitto.sh — Smart Campus EMS MQTT broker (TLS :8883, password auth)
 #
 # RUN AS ROOT on the server, from this directory:
-#   sudo bash install_mosquitto.sh
+#   sudo BROKER_HOST=<name of the server> bash install_mosquitto.sh
+#
+#   BROKER_HOST  (required) the name the clients connect to; in the certificate
+#   CERT_DIR     (default: /etc/letsencrypt/live/$BROKER_HOST) fullchain.pem, privkey.pem
 #
 # Credentials: set env vars before running, or leave unset to auto-generate and print.
 #   MQTT_PI_USER      (default: smartcampus_pi)
@@ -14,12 +17,18 @@
 
 set -euo pipefail
 
+BROKER_HOST="${BROKER_HOST:-}"
+if [[ -z "${BROKER_HOST}" ]]; then
+  echo "ERROR: BROKER_HOST is not set (the name of this server in its certificate)" >&2
+  exit 1
+fi
+CERT_DIR="${CERT_DIR:-/etc/letsencrypt/live/${BROKER_HOST}}"
+
 if [[ "${EUID:-$(id -u)}" -ne 0 ]]; then
   echo "ERROR: run this script as root (sudo bash $0)" >&2
   exit 1
 fi
 
-CERT_DIR="/etc/letsencrypt/live/autoconso.fsa.uliege.be"
 FULLCHAIN="${CERT_DIR}/fullchain.pem"
 PRIVKEY="${CERT_DIR}/privkey.pem"
 CONF_D="/etc/mosquitto/conf.d"
@@ -67,7 +76,7 @@ echo "[3/6] Writing TLS listener on port 8883 (all interfaces)..."
 mkdir -p "${CONF_D}"
 cat > "${EMS_CONF}" <<EOF
 # Smart Campus EMS — added by install_mosquitto.sh (${STAMP})
-# Broker FQDN: smartcampus.fsa.uliege.be
+# Broker FQDN: ${BROKER_HOST}
 # Pi connects remotely on :8883; bridge connects via 127.0.0.1:8883
 
 per_listener_settings true
@@ -123,7 +132,7 @@ fi
 # Save credentials for operator (root-readable)
 cat > "${CREDS_FILE}" <<EOF
 # Smart Campus EMS MQTT credentials — $(date -Iseconds)
-# Broker: smartcampus.fsa.uliege.be:8883 (TLS)
+# Broker: ${BROKER_HOST}:8883 (TLS)
 # Copy passwords into EMS/server/config.yaml (bridge) and Pi-side EMS config.
 #
 PI_USER=${MQTT_PI_USER}
@@ -143,7 +152,7 @@ echo "Credentials saved to: ${CREDS_FILE}  (root only, chmod 600)"
 echo
 echo "NEXT STEPS (non-root unless noted):"
 echo "  1. Copy bridge password into EMS/server/config.yaml (mqtt.username/password)."
-echo "  2. Configure the Pi EMS with PI_USER/PI_PASSWORD and broker smartcampus.fsa.uliege.be:8883."
+echo "  2. Configure the Pi EMS with PI_USER/PI_PASSWORD and broker ${BROKER_HOST}:8883."
 echo "  3. Apply DB migration: mysql -u smartcampus -p smartcampus < sql/migrations/003_ems.sql"
 echo "  4. Run install_bridge.sh as user smartcampus."
 echo

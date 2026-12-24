@@ -1,4 +1,7 @@
-# EMS control interface (`/controlb49/`, `/controlb52/`) — web control of the EMS
+# EMS control interface (`/control<site>/`) — web control of the EMS
+
+> **B49 and B52** in the examples are two real installations, a domestic lab and a university
+> building; their files are in [`tests/fixtures/sites/campus/`](../tests/fixtures/sites/campus/README.md).
 
 Operator web page that sends setpoints to the Smart Campus EMS **without SSH**,
 plus the mechanism that makes the EMS apply them immediately (instead of at its
@@ -13,9 +16,8 @@ next ~30 s override-file read).
 > control is dropped and reported. With the strategy disabled on the EMS the
 > switch is not rendered and this page is exactly as documented below.
 
-- **URLs (unlisted):** https://smartcampus.fsa.uliege.be/controlb49/ (site **b49**)
-  and https://smartcampus.fsa.uliege.be/controlb52/ (site **b52**). One codebase:
-  `controlb49` / `controlb52` are git-tracked **symlinks** to `control/` (the
+- **URLs:** `<SITE_URL>/controlb49/` (site **b49**) and `<SITE_URL>/controlb52/`
+  (site **b52**). One codebase: `controlb49` / `controlb52` are git-tracked **symlinks** to `control/` (the
   Apache vhost allows `FollowSymLinks`), `control/api.php` derives the site
   from the URL, and everything downstream (queue `site`, device YAML, telemetry
   `?site=`) follows. The legacy `/control/` URL is **308-redirected** to
@@ -132,7 +134,7 @@ single-subsystem devices keep the flat v1 form:
     soc: { channel: vehicle_soc, … }
     # no `actions:` — the « Réveiller la borne » button was removed on
     # 2026-11-26 (it replaced the held setpoint, and a wake cannot
-    # renegotiate a direct-charge session: docs/V2G_charging.md §8)
+    # renegotiate a direct-charge session)
 ```
 
 **Other kinds of controls** (`kind:`, default `power`, the slider above):
@@ -194,16 +196,14 @@ is understood too.
 
 - `sigen_b52_stack` `ess` uses the **Eniris-style limit registers** — the
   driver's `options.ess_setpoint: limit` switches `charge`/`discharge` to
-  mode 3/5 + ceiling via **40032/40034** (field-verified,
-  `docs/B52_sigenstack.md` §4.3) instead of the B49 fixed target 40001.
+  mode 3/5 + ceiling via **40032/40034** (field-verified) instead of the B49 fixed target 40001.
   Plant caps ≈ +96/−48 kW; the slider is bounded to ±50 kW. ⚠ Eniris
   normally pilots this plant — disable its control first. `restore`
   writes `40029=0`: re-enable remote EMS afterwards if Eniris must keep
   controlling (the « Activer le remote EMS » button does exactly that).
 - `sigen_b52_dc_*` `ev` commands are routed at the unit the registry maps
   (DC 1 direct TCP 502; DC 2–5 as plant uids through the stack gateway).
-  The 41002/41004 power limits remain **bench-verify** items (§9.11 +
-  `docs/B49_sigen_modbus.md`); Eniris does **not** control these chargers.
+  The 41002/41004 power limits remain **bench-verify** items; Eniris does **not** control these chargers.
 - `solaredge_b52_inv_*` `pv` writes the SolarEdge active-power limit
   (holding **62810**, % of nominal — Power Control app note) via the
   driver's `options.limit_register`. ⚠ **Non testé** and normally

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -7,6 +8,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSEMBLE = ROOT / "deploy" / "assemble.sh"
+CAMPUS = ROOT / "tests" / "fixtures" / "sites" / "campus"
 
 
 class AssembleTests(unittest.TestCase):
@@ -14,7 +16,7 @@ class AssembleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "tree"
             subprocess.run(
-                ["bash", str(ASSEMBLE), str(ROOT), str(ROOT), str(out)],
+                ["bash", str(ASSEMBLE), str(ROOT), str(CAMPUS), str(out)],
                 check=True,
             )
             ems = out / "EMS"
@@ -25,16 +27,22 @@ class AssembleTests(unittest.TestCase):
             self.assertTrue((ems / "deploy" / "assemble.sh").is_file())
             self.assertTrue((ems / "config" / "devices.b49.yaml").is_file())
 
-            # A site with its own pages, and nothing else changes.
-            site = ROOT / "tests" / "fixtures" / "sites" / "local"
+            # A site with its own pages and tools; nothing else changes.
+            site = Path(tmp) / "site"
+            shutil.copytree(ROOT / "tests" / "fixtures" / "sites" / "local", site)
+            (site / "scripts" / "__pycache__").mkdir(parents=True)
+            (site / "scripts" / "probe.py").write_text("")
             other = Path(tmp) / "other"
             subprocess.run(["bash", str(ASSEMBLE), str(ROOT), str(site), str(other)], check=True)
             self.assertEqual({p.name for p in (other / "EMS").iterdir()} - set(top), {"pages"})
             self.assertTrue((other / "EMS" / "pages" / "rooms.html").is_file())
+            # Its tools next to the ones of the core.
+            self.assertEqual({p.name for p in (other / "EMS" / "scripts").iterdir()}
+                             - {p.name for p in (ems / "scripts").iterdir()}, {"probe.py"})
 
             # Non-empty output directory must be refused.
             rc = subprocess.run(
-                ["bash", str(ASSEMBLE), str(ROOT), str(ROOT), str(out)],
+                ["bash", str(ASSEMBLE), str(ROOT), str(CAMPUS), str(out)],
                 capture_output=True,
             ).returncode
             self.assertNotEqual(rc, 0)

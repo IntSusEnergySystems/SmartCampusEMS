@@ -1,6 +1,6 @@
 <?php
 /**
- * Smart Campus EMS — daily battery statistics (ems_daily_stats, migration 032).
+ * SmartCampusEMS — daily battery statistics (ems_daily_stats, migration 032).
  *
  * Normally run by bin/programme_cron.php once a day (14:30); by hand for a
  * backfill or a check:

@@ -22,7 +22,7 @@ _MAX_POWER_W = 15_000
 
 @register("sma_tripower")
 class SmaTripowerDriver(Driver):
-    """SMA Tripower 5.0 — docs/B49_local_network.md."""
+    """SMA Tripower 5.0."""
 
     CHANNELS = {
         "ac_power": Channel("W", "Puissance AC", "power", SUPPLY),
@@ -233,7 +233,7 @@ class SmaTripowerDriver(Driver):
         # ⚠ Jusqu'au 26/11, modbus.write_u32 envoyait les négatifs mot bas
         # en premier : −300 partait comme −19 595 265 W, la batterie chargeait
         # au maximum quoi qu'on demande, d'où la « commande en sens seul »
-        # du banc du 31/08 (docs/B49_strategy_review_2026-08.md §4.4) et du
+        # du banc du 31/08 et du
         # 26/11 matin — c'était l'encodage, pas l'onduleur.
         self._battery_charge_limit(7500)
         self._external_active(-abs(int(power_w)))
@@ -265,7 +265,7 @@ class SmaTripowerDriver(Driver):
             # battery. Resetting BatChaMaxW alone left WMod=1079 with the last
             # external setpoint (40149/44425) still in force, so the inverter
             # kept discharging long after the EMS logged "Override cleared" —
-            # observed on B49 2026-08-26, 4,2 kW for minutes after release.
+            # observed 2026-08-26, 4,2 kW for minutes after release.
             # ⚠ WMod=1078 seul ne suffit pas non plus : le 31/08, une charge
             # externe a continué (~5,2 kW) pendant 1-2 min après le passage
             # en 1078. On remet donc la consigne à ZÉRO en mode externe
@@ -274,8 +274,7 @@ class SmaTripowerDriver(Driver):
             # logique d'autoconsommation prend le relais » : FAUX sur cette
             # installation — l'onduleur ne voit pas de compteur grid, sa
             # logique propre ne recharge donc jamais la batterie ; c'est la
-            # stratégie qui la charge aux creux (bench 31/08,
-            # docs/B49_strategy_review_2026-08.md §4.4).
+            # stratégie qui la charge aux creux (bench 31/08).
             self._battery_charge_limit(7500)
             self._external_active(0)
             self._power_limit(100)

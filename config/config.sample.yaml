@@ -1,6 +1,6 @@
 # Copy to config/config.yaml and fill in real credentials (gitignored).
 
-site: b49
+site: demo                 # short name, a-z and 0-9; also names devices.<site>.yaml
 
 poll_interval_s: 60
 
@@ -23,7 +23,7 @@ realtime: false
 #snapshot_path: /run/ems/snapshot.json
 
 # Re-send active setpoints this often while a hold is active (SMA).
-# Ambibox overrides this per device (`setpoint_refresh_s: 2` in devices.b49.yaml).
+# Ambibox overrides this per device (`setpoint_refresh_s: 2` in the registry).
 setpoint_refresh_s: 30
 
 # Manual override file — the single operator control path. Edited by hand (nano)
@@ -34,7 +34,7 @@ override_path: data/override.yaml
 # Missing file = no extra alerts. Re-read every poll; until: is local naive time.
 # alerts_path: data/alerts.yaml
 
-devices_file: devices.b49.yaml
+devices_file: devices.demo.yaml
 
 # ---------------------------------------------------------------------------
 # Telemetry publication rate — decoupled from the poll rate.
@@ -55,7 +55,7 @@ strategy:
   enabled: false
   # Script on this host. Kept under data/ so a deploy (rsync --delete) never
   # touches it. Created from config/strategy.<site>.sample.py at first start.
-  path: data/strategy.b49.py
+  path: data/strategy.demo.py
   # Which controls the script may drive (manual | auto, one line per control).
   # Missing file = everything manual.
   pilot_path: data/pilot.yaml
@@ -90,18 +90,18 @@ signals:
     # file: data/signals/dayahead.input.json
     # Publish the price as ordinary telemetry so it can be plotted next to
     # power on the monitoring pages. Blank = do not publish.
-    publish_device: signals_b49
-  # Simulated household (B49 self-consumption — docs/ems_overview.md): a
+    publish_device: signals_demo
+  # Simulated household (for a lab without occupants): a
   # measured yearly load profile, one value per minute, replayed live and
   # published as <publish_device>/house_demand_w. Read once at start-up.
   household:
     enabled: false
     file: config/profiles/household_fr2007_2750kwh.csv.gz
-    publish_device: signals_b49
+    publish_device: signals_demo
     # scale: 1.0        # multiply every value (another annual consumption)
 
 mqtt:
-  host: smartcampus.fsa.uliege.be
+  host: <SERVER>
   port: 8883
   username: YOUR_MQTT_USERNAME
   password: YOUR_MQTT_PASSWORD
@@ -111,7 +111,7 @@ mqtt:
 # Fallback when MQTT is unavailable (best-effort JSON lines over SSH).
 ssh_fallback:
   enabled: false
-  host: smartcampus.fsa.uliege.be
+  host: <SERVER>
   user: YOUR_SSH_USER
   # remote_path: /var/lib/smartcampus/ems-ingest/spool.jsonl
 

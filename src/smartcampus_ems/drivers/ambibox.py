@@ -28,7 +28,7 @@ _IDLE_STATES = {0, 1, 7, 8}  # Setup, Auth, Paused, Stopped → send wake_up
 # run used to send wake_up, i.e. a wake every 2 s until the next poll saw the
 # session running again. Under a 1 kW hold on 2026-12-03 the car paused every
 # 2–5 min, was woken at once each time, and the wallbox went to Error after
-# 26 min (docs/V2G_charging.md §6, docs/tests/2026-12-03_extreme_prices.md).
+# 26 min.
 # Now: at most one wake per minute and three per 15 min for the same command;
 # a new command or a release starts afresh.
 _WAKE_MIN_GAP_S = 60.0
@@ -38,7 +38,7 @@ _WAKE_WINDOW_S = 900.0
 
 @register("ambibox")
 class AmbiboxDriver(Driver):
-    """Ambibox ambiCHARGE 11 kW Home BiDi DC — docs/B49_ambibox.md."""
+    """Ambibox ambiCHARGE 11 kW Home BiDi DC."""
 
     CHANNELS = {
         "ac_power": Channel("W", "Puissance AC", "power", DISCHARGE),
@@ -63,7 +63,6 @@ class AmbiboxDriver(Driver):
         # (bidirectional) session from a *direct charge* one: in a direct-charge
         # session the EV publishes no limits (both ev_max_* read 0) and
         # max_discharge_w is 0 — target_power is then stored but never obeyed.
-        # See docs/V2G_charging.md.
         "max_charge_w": Channel("W", "Charge max autorisée (session)", "other"),
         "max_discharge_w": Channel("W", "Décharge max autorisée (session)", "other"),
         "ev_max_charge_w": Channel("W", "Limite charge annoncée par le véhicule", "other"),
@@ -181,7 +180,7 @@ class AmbiboxDriver(Driver):
                 self._wake_held_back = True
                 log.warning(
                     "%s: session idle again after %d wake-ups in %d min — not waking it "
-                    "before %.0f min (rapid cycling ends in Error, docs/V2G_charging.md §6); "
+                    "before %.0f min (rapid cycling ends in Error); "
                     "the order may be below what the car holds (3 kW holds, 1 kW did not)",
                     self.device.dkey, len(self._wakes), _WAKE_WINDOW_S // 60,
                     (_WAKE_WINDOW_S - (now - self._wakes[0])) / 60.0,
@@ -279,7 +278,7 @@ class AmbiboxDriver(Driver):
         otherwise shows « Override applied » while the car keeps charging at
         its own rate (2026-11-26: +7 000 W held, −10,4 kW measured for 20 min).
         Only a settled ChargeLoop is a verdict — Setup / CableChk read the
-        same zeros. docs/V2G_charging.md."""
+        same zeros."""
         if session != 5:
             self._direct_warned = False
             return
@@ -291,7 +290,7 @@ class AmbiboxDriver(Driver):
             log.warning(
                 "%s: direct-charge session — target_power %+d W is stored but IGNORED "
                 "(the EV announced no bidirectional limits — is the car's charging mode "
-                "bidirectional?); set it in the car, then unplug and replug (docs/V2G_charging.md §8)",
+                "bidirectional?); set it in the car, then unplug and replug",
                 self.device.dkey, target,
             )
 

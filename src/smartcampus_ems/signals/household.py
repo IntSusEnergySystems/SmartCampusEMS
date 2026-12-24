@@ -1,6 +1,6 @@
 """Synthetic household demand — a measured yearly load profile replayed live.
 
-The B49 lab house has no real occupants: its own load is ~140 W of standby.
+A lab house has no real occupants: its own load is ~140 W of standby.
 To demonstrate self-consumption on real hardware (PV, SMA battery, Ambibox
 car charger) the site strategy needs a *household* to serve. This service
 replays one: a measured French household year at one-minute resolution,

@@ -1,11 +1,13 @@
 # Site strategy — an editable Python script drives the EMS
 
-Supervisory control for the Smart Campus EMS: **one Python script per site**,
+> **B49 and B52** in the examples are two real installations, a domestic lab and a university
+> building; their files are in [`tests/fixtures/sites/campus/`](../tests/fixtures/sites/campus/README.md).
+
+Supervisory control: **one Python script per site**,
 running on the EMS host, deciding setpoints every cycle from the site's
 telemetry and from external variables (day-ahead prices for now).
 
-- **Editor (unlisted):** https://smartcampus.fsa.uliege.be/controlb49/script.html (and
-  `/controlb52/script.html`) — same Basic Auth as the control pages
+- **Editor:** `/control<site>/script.html` — same Basic Auth as the control pages
 - **On the EMS host:** `nano ~/smartcampus/EMS/data/strategy.b49.py`
 - **Master switch:** `strategy.enabled` in `EMS/config/config.yaml` —
   `false` (the default) means the EMS behaves exactly as it did before this
@@ -93,45 +95,10 @@ def step(ems):
         ems.set_interval(5)          # watch this more closely while it lasts
 ```
 
-A second, complete example is `EMS/config/strategy.b49.dayahead.py`: day-ahead
-arbitrage on both batteries, with the economics worked out in its header (why a
-behind-the-meter battery must *never* export, and what spread makes charging
-worthwhile) — but with discharge capped at the site's measured consumption.
-Its behaviour is pinned by `EMS/tests/test_strategy_dayahead.py`. It ran on B49
-from 2026-08-26 to 2026-08-27, until the site turned out to be so lightly
-loaded (~140 W by day) that the cap made every peak decision "rien à faire".
+Real strategies (self-consumption, price arbitrage, an optimiser) belong to a site and are in its
+own repository, with their tests.
 
-**Since 2026-11-25 B49 runs `EMS/config/strategy.b49.autoconso.py`**: the
-house of the overview page (`docs/ems_overview.md`) in self-consumption —
-a simulated household, the car first on the PV surplus then the SMA battery,
-the battery covering the deficit, driven through ONE setpoint (SMA AC output
-= house + car). Pinned by `EMS/tests/test_strategy_autoconso.py`.
-For the extreme-price days of 3–5 Dec 2026 both sites ran dated variants that
-are the usual scripts outside their window: `strategy.b52.optim.py` (a
-dynamic-programming optimiser on the Sigenstack) and
-`strategy.b49.autoconso_v2g.py` (ID. Buzz V2G cycles). Results, +154 € net, in
-`docs/tests/2026-12-03_extreme_prices.md` (site repository).
-Before that, **from 2026-09-03, B49 ran `EMS/config/strategy.b49.arbitrage2.py`
-(v3b)**: pure **retail-price
-arbitrage** — consumption is out of the loop. One gain formula, evaluated at
-buy and sell time, valuing the returned MWh at **retail**:
-`gain = p_achat(p_pointe) − p_achat(p_creux)/η ≥ 10 €/MWh` (operator's
-choice; the caveat — exported energy earns only `p_DAM − 5` — is documented
-in the script header). Cheap tier of the [−6 h, +24 h] price window → both
-batteries charge from the grid; expensive tier → the SMA discharges at full
-power (export included) while the Sigen ESS is *released* — its firmware
-ignores discharge commands, but released, its own logic feeds a load if one
-exists (a plugged-in car). Flat markets and missing prices release
-everything; the meter only bounds charging headroom; the journal line always
-reflects the actual decision. Its behaviour is pinned by
-`EMS/tests/test_strategy_arbitrage2.py`. History: v1 (retail-valued but
-import-blind) exported 6 kWh at a loss — v3a (02-09) over-corrected with an
-injection-priced gain that no real market day ever satisfies (permanently
-inert for a day, `B49_strategy_review_2026-08.md`) — v3b keeps the retail
-valuation the operator asked for. Full evidence and bench results in
-`docs/B49_strategy_review_2026-08.md` (site repository).
-
-The fully commented reference lives in **`EMS/config/strategy.b49.sample.py`**
+The fully commented reference lives in **[`strategy.b49.sample.py`](../tests/fixtures/sites/campus/config/strategy.b49.sample.py)**
 (and `strategy.b52.sample.py`), which is what a fresh EMS installs as its first
 script. That file is the model shipped with the code; the live script is
 `EMS/data/strategy.<site>.py`, which a deploy never overwrites.
@@ -412,10 +379,6 @@ Nothing a script does may take the EMS down.
 | `…/collector.py` | EMS | runs the strategy, dynamic cadence |
 | `…/command_handler.py` | EMS | `_ems` verbs, `pilot` |
 | `EMS/config/strategy.b49.sample.py` · `.b52.` | EMS | commented model scripts (installed into `data/` once) |
-| `EMS/config/strategy.b49.dayahead.py` | EMS | worked example: day-ahead arbitrage on both B49 batteries |
-| `EMS/config/strategy.b49.arbitrage.py` | EMS | v1 (2026-08-27→31), kept as a rollback — price-only, nominal-power peaks, retail-valued (wrong) |
-| `EMS/config/strategy.b49.arbitrage2.py` | EMS | **live since 2026-09-03 (v3b)** — pure retail-price arbitrage: retail-valued gain, SMA export at profitable peaks, ESS released |
-| `docs/B49_strategy_review_2026-08.md` | docs | the log/evidence review that produced v2 |
 | `EMS/config/config.sample.yaml` | EMS | `strategy:` and `signals:` blocks |
 | `includes/ems_devices.php` | server | shared YAML parser, device list, `ems_enqueue()`, strategy status |
 | `control/api.php` | server | `?action=pilot`, pilot state in `?action=devices` |
@@ -583,13 +546,8 @@ Recorded here rather than half-built. See also
 - **Script status polling is a `SELECT`, not a push.** Good enough at 10 s. A
   `smartcampus/<site>/script/status` topic + a bridge subscription would make
   it live, at the cost of a bridge change.
-- **B52 strategies are untested on hardware.** B52 *is* controllable since the
-  per-site control pages landed (5 DC chargers, the Sigenstack ESS, the three
-  SolarEdge PV limits — `EMS/config/devices.b52.yaml`), and the strategy layer
-  exposes all of them. But no B52 strategy has been run: the shipped
-  `strategy.b52.sample.py` only observes, and the SolarEdge PV limit is itself
-  marked *non testé* in `docs/ems_control.md`. Hand a B52 control to a script
-  only after the manual page has been shown to drive it.
+- **A script proves nothing about the hardware.** Hand a control to a script only after the
+  manual page has been shown to drive it.
 - **No back-test harness.** A strategy can be unit-tested by hand
   (build a `StrategyContext`, call `step`, inspect `ctx.requests` — see
   `SampleScriptTest`), but there is no replay of historical telemetry. That

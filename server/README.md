@@ -24,8 +24,7 @@ Telemetry-only operation (no commands) is safe alongside Eniris.
 
 **A `status=done` command does NOT mean the inverter obeyed it.** If Eniris is
 still writing, it wins the setpoint race within seconds and the measured power
-will not match your setpoint. Symptoms observed on B49 (see
-`docs/B49_local_network.md` § Field test 2026-06-24):
+will not match your setpoint. Symptoms observed on a real site (2026-06-24):
 
 - `battery_charge 0 W` held → battery kept charging at ~2.8 kW (Eniris override).
 - After setting Eniris storage to **“Don’t control”** → `battery_charge 0 W`
@@ -49,7 +48,7 @@ behaviour.
    anonymous clients:
 
    ```bash
-   sudo bash <WEBROOT>/EMS/server/install_mosquitto.sh
+   sudo BROKER_HOST=<SERVER> bash <WEBROOT>/EMS/server/install_mosquitto.sh
    ```
 
    Credentials are written to `/etc/mosquitto/smartcampus_ems_credentials.txt`
@@ -87,14 +86,14 @@ in `config.yaml` on the server — **not** in `includes/config.php`.
 
 | Section | Purpose |
 |---------|---------|
-| `mqtt` | Broker at `smartcampus.fsa.uliege.be:8883` (TLS), bridge credentials |
+| `mqtt` | Broker at `<SERVER>:8883` (TLS), bridge credentials |
 | `db` | MySQL `smartcampus` database credentials |
 | `sites` | Known site codes (informational / CLI validation) |
 | `bridge` | Poll interval, batch size for readings flush |
 
 Both the Pi and the bridge connect using the **FQDN**
-`smartcampus.fsa.uliege.be:8883` — **not** `127.0.0.1` — because TLS verifies the
-broker hostname against the certificate (SAN `smartcampus.fsa.uliege.be`).
+`<SERVER>:8883` — **not** `127.0.0.1` — because TLS verifies the
+broker hostname against the certificate (its SAN).
 Connecting to `127.0.0.1` would fail certificate hostname verification.
 
 ---
@@ -234,11 +233,8 @@ PY'
 
 - Mosquitto requires TLS + username/password on port 8883; anonymous access is
   disabled.
-- TLS uses the existing Let's Encrypt certificate
-  (`/etc/letsencrypt/live/autoconso.fsa.uliege.be/`), which covers
-  `smartcampus.fsa.uliege.be`.
-- Port 443 is OpenVPN; Apache SSL is on localhost 4443 — MQTT is intentionally
-  on **8883** for Pi/EWON firewall rules.
+- TLS uses the Let's Encrypt certificate of the server (`BROKER_HOST`, `CERT_DIR` of
+  `install_mosquitto.sh`).
 - `config.yaml` must be mode `600`, owned by `smartcampus`.
 - Do not expose MySQL or MQTT credentials in the git repository.
 
@@ -258,7 +254,7 @@ PY'
 Local MQTT test (on server, bridge user):
 
 ```bash
-mosquitto_sub -h smartcampus.fsa.uliege.be -p 8883 \
+mosquitto_sub -h <SERVER> -p 8883 \
   --cafile /etc/ssl/certs/ca-certificates.crt \
   -u smartcampus_bridge -P '<password>' -t 'smartcampus/#' -v
 ```

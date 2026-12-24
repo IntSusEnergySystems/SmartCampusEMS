@@ -1,6 +1,6 @@
 """MAC -> IPv4 resolver via raw ARP (stdlib only; needs root / CAP_NET_RAW).
 
-DHCP devices on the lab LANs change address across power cuts (the B49 SigenStor
+DHCP devices on the lab LANs change address across power cuts (one SigenStor
 has moved .153 -> .150 -> .152). Identifying them by MAC and resolving the
 current IP at runtime keeps the collector off the hardcoded-IP treadmill. This
 module is the discovery half: it sends ARP requests for every host on the local
@@ -10,7 +10,7 @@ open TCP port — unlike a ping sweep, no host needs to speak IP back to us.
 
 The collector wires this into device config: a ``mac:`` field on a device makes
 its IP auto-resolved at startup and re-resolved when reads go silent
-(``EMS/src/smartcampus_ems/collector.py``). See ``docs/B49_sigen_modbus.md``.
+(``EMS/src/smartcampus_ems/collector.py``).
 """
 
 from __future__ import annotations
@@ -194,9 +194,9 @@ def sweep(
 ) -> dict[str, str]:
     """Every host that answers ARP on the local subnet: ``{mac_lowercased: ip}``.
 
-    For finding devices whose MAC is not known in advance — the B52 Autel
+    For finding devices whose MAC is not known in advance — ten Autel
     chargers switched to new MAC addresses on 2026-12-14
-    (``docs/B52_autel_modbus.md``), so ``scripts/autel.py`` matches them by
+    after a reboot, so a site tool matches them by
     vendor prefix and then by the serial number they report over Modbus.
     Waits the full ``timeout`` (there is no "all found" to stop early on).
     """

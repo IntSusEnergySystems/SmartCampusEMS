@@ -1,5 +1,5 @@
 /* ============================================================
-   Smart Campus V2G — live overview pages (/control<site>/overview.html). Kiosk layout for a 1920×1080 screen in
+   SmartCampusEMS — live overview pages (/control<site>/overview.html). Kiosk layout for a 1920×1080 screen in
    a browser: everything fits in one viewport above ~880 px of
    height, and falls back to a scrolling single column on small
    screens. Every rule is namespaced .ov-* / .dn / .dl / .dc so

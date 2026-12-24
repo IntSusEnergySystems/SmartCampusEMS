@@ -105,7 +105,7 @@ class TableTest(unittest.TestCase):
         for site, wanted in (("b49", {"grid": 1, "pv": 1, "battery": 2, "ev": 2, "house": 1}),
                              ("b52", {"grid": 1, "pv": 3, "battery": 1, "ev": 6, "house": 1})):
             with self.subTest(site), self.assertNoLogs("smartcampus_ems.roles", logging.WARNING):
-                cfg = load((ROOT / f"config/devices.{site}.yaml").read_text(encoding="utf-8"))
+                cfg = load((ROOT / f"tests/fixtures/sites/campus/config/devices.{site}.yaml").read_text(encoding="utf-8"))
                 table = role_table(cfg, self.drivers(cfg))
                 roles = [r["role"] for r in table]
                 self.assertEqual({r: roles.count(r) for r in roles}, wanted)
