@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.7.0 — 2026-12-24
+
 ### Added
 - **A site on one computer**: `transport: local` in `config.yaml` keeps readings, averages
   (15 min, 1 h, 1 day), alerts, names and the command queue in SQLite files, without broker,
