@@ -34,7 +34,7 @@ Contents:
 | R3c catalogue (1.4.0) | released; **deployed 2026-12-23** (migration, web, bridge, both Pis) |
 | R3d pages from configuration, R3e demo site, repeated commands fixed (1.5.0) | released; **deployed 2026-12-23** (web 13:09, both Pis 14:20) |
 | R4 register maps, R5 kinds of controls (1.6.0) | released 2026-12-23; **deployed** (web 2026-12-23 16:16, both Pis 2026-12-24 08:13 and 08:15) |
-| E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
+| E: the house | running since 2026-12-23 from its private repository; **on 1.6.0 with `ems-top` since 2026-12-24 08:25** (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
 in between, because the owner wanted `ems-top` at once. Before: both Pis held exactly
@@ -78,9 +78,7 @@ and the Eniris box twice (one read each); each came back by itself.
 1. Owner: the two checks left from the cut-over (compare the pages with the
    snapshot; toggle « Mode rapide »), then the C+7 clean-up of the large dump
    ([history](docs/history/ROADMAP_phases_A-C.md), "After the cut-over").
-2. ⛔ The house: its branch `core-1.3`, after a few quiet days, once its computer is
-   reachable (it was not on 2026-12-23).
-3. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
+2. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
 
 ---
@@ -592,7 +590,7 @@ for a day.
   `power:` formula: this is where the roles are shown to draw a page.
 - **R3e found** that a repeated command erased the manual setpoints of the other devices,
   on every version so far (CHANGELOG), by asking what a site without an
-  `override.sample` entry would do. The house (1.1.0) has it too.
+  `override.sample` entry would do. The house had it until 1.6.0 (2026-12-24).
 - **R3d:** the web YAML reader was replaced: dashboards need commas inside quotes. A test
   holds it to PyYAML on every site file.
 
@@ -697,8 +695,8 @@ columns stay (nullable, ignored by old code).
 
 ## 8. Phase E — the house and other new sites
 
-*Status 2026-12-23:* the house has its private repository, with this one pinned
-at 1.1.0 and used unchanged. A LOGO! driver, a local transport, a SQLite store
+*Status 2026-12-24:* the house has its private repository, with this one pinned
+at 1.6.0 and used unchanged. A LOGO! driver, a local transport, a SQLite store
 and a read-only status page live there and will move here. Its start-up module
 replaces `transport.mqtt_transport` and adds a driver type: keep `MqttTransport`
 and `DRIVER_TYPES` where they are until the core can be told which transport to
