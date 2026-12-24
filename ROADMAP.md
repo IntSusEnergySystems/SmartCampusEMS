@@ -40,8 +40,8 @@ Contents:
 | Folders among the pages of a local site (2.1.0) | released; **on the house since 2026-12-24 11:58**, owner's "go": its technical notes next to its readings; B49 and B52 do not need it |
 | E3 room thermostats in dry run, pages brought by a site (1.9.0) | released; **on the house since 2026-12-24 10:01**, owner's "go"; drives nothing; B49 and B52 do not need it (§ 8) |
 | D11 nothing of the campus outside the tests (2.0.0) | released; **on the campus since 2026-12-24** (web 10:51, both Pis 10:52 and 10:53), owner's "go"; changes the web pages' texts and `sc.py`, not the control of any device |
-| E4 heartbeat and watchdog, E5 strategy page and figures per day, E6 login (2.2.1) | released 2026-12-24; **not deployed**; B49 and B52 do not need it (§ 8) |
-| E: the house | running since 2026-12-23 from its private repository; **on 2.1.0 since 2026-12-24 11:58**, with this repository's code only (§ 8) |
+| E4 heartbeat and watchdog, E5 strategy page and figures per day, E6 login (2.2.1) | released; **on the house since 2026-12-24 12:25**, owner's "go": figures per day and systemd watchdog in use; heartbeat, login and strategy page wait for something to control; B49 and B52 do not need it (§ 8) |
+| E: the house | running since 2026-12-23 from its private repository; **on 2.2.1 since 2026-12-24 12:25**, with this repository's code only (§ 8) |
 
 Nothing is left to develop in this plan. **What remains needs the owner** (⛔ = production, rule 4):
 1. Owner: the two checks left from the cut-over (compare the pages with the
@@ -49,7 +49,7 @@ Nothing is left to develop in this plan. **What remains needs the owner** (⛔ =
    (record in the private repository of the campus, "After the cut-over").
 2. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-3. ⛔ Deploy 2.2.1 on the house. Driving its valves then waits for its guard relay, wired and tested
+3. Driving the valves of the house waits for its guard relay, wired and tested
    ([docs/heartbeat.md](docs/heartbeat.md)).
 4. Decide D8 (protection of `main`) and the optional half of D9 (persistent MQTT session).
 
