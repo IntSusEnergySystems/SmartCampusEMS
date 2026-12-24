@@ -11,9 +11,10 @@ from __future__ import annotations
 import json
 import sqlite3
 import threading
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +27,11 @@ TIERS = (("ems_readings_15m", 900), ("ems_readings_1h", 3600), ("ems_readings_1d
 ROLLUP_OVERLAP = timedelta(hours=2)
 # As the bridge: a command nobody could take in time must not act later.
 COMMAND_MAX_AGE_S = 600
+# In the figures of a day, a reading counts until the next one. After a longer hole it
+# counts for a minute, and the rest is missing.
+MAX_GAP_S = 300
+GAP_COUNTS_S = 60
+POWER_UNITS = {"W": 0.001, "kW": 1.0}
 
 
 def db_time(value: str | None = None) -> str:
@@ -35,6 +41,31 @@ def db_time(value: str | None = None) -> str:
     else:
         moment = datetime.now(timezone.utc)
     return moment.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _utc(epoch: int) -> str:
+    return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+
+
+def day_figures(rows: list[tuple[int, float | None]], end: int, unit: str) -> dict[str, float] | None:
+    """One channel over one day: mean (weighted by time), min, max, hours covered; for a
+    power, also the energy in each direction, in kWh. None without any value."""
+    hours = total = plus = minus = 0.0
+    values = []
+    for i, (ts, value) in enumerate(rows):
+        if value is None:
+            continue
+        lasts = (rows[i + 1][0] if i + 1 < len(rows) else end) - ts
+        h = (lasts if lasts <= MAX_GAP_S else GAP_COUNTS_S) / 3600
+        values.append(value)
+        hours, total = hours + h, total + value * h
+        plus, minus = plus + max(value, 0) * h, minus + max(-value, 0) * h
+    if not values:
+        return None
+    out = {"mean": total / hours if hours else values[0], "min": min(values), "max": max(values), "hours": hours}
+    if unit in POWER_UNITS:
+        out |= {"plus_kwh": plus * POWER_UNITS[unit], "minus_kwh": minus * POWER_UNITS[unit]}
+    return {k: round(v, 3) for k, v in out.items()}
 
 
 def _open(path: Path, schema: str) -> sqlite3.Connection:
@@ -198,6 +229,55 @@ class History(_Database):
                 " max_value = excluded.max_value, cnt = excluded.cnt",
                 (site, device, channel, self._rollup_start(last, seconds))).rowcount
 
+    # -------------------------------------------------------- figures per day
+
+    def update_days(self, now: float | None = None) -> int:
+        """Compute the days that are over and not yet there; how many were added.
+
+        A day is a day of this computer's time zone (23 or 25 h twice a year). Never
+        computed again: it waits for the late readings, like the averages.
+        """
+        last = datetime.fromtimestamp(now if now is not None else time.time()) - ROLLUP_OVERLAP
+        with self._transaction() as conn:
+            devices = conn.execute(
+                "SELECT l.site, l.device, (SELECT MAX(day) FROM ems_daily_stats s WHERE s.device = l.device)"
+                " FROM ems_latest l GROUP BY l.site, l.device").fetchall()
+        added = 0
+        for site, device, done in devices:
+            day = date.fromisoformat(done) + timedelta(days=1) if done else self._first_day(device)
+            while day and day < last.date():
+                added += self._add_day(site, device, day)
+                day += timedelta(days=1)
+        return added
+
+    def _channels(self, conn: sqlite3.Connection, device: str) -> list[str]:
+        return [c for (c,) in conn.execute("SELECT channel FROM ems_latest WHERE device = ? ORDER BY channel", (device,))]
+
+    def _first_day(self, device: str) -> date | None:
+        with self._transaction() as conn:
+            starts = [ts for c in self._channels(conn, device) for (ts,) in conn.execute(
+                "SELECT MIN(ts) FROM ems_readings WHERE device = ? AND channel = ?", (device, c)) if ts]
+        return datetime.fromisoformat(min(starts) + "+00:00").astimezone().date() if starts else None
+
+    def _add_day(self, site: str, device: str, day: date) -> int:
+        start, end = (int(datetime.combine(d, datetime.min.time()).timestamp()) for d in (day, day + timedelta(days=1)))
+        with self._transaction() as conn:
+            stats = {}
+            for channel in self._channels(conn, device):
+                rows = conn.execute(
+                    "SELECT CAST(strftime('%s', ts) AS INTEGER), value FROM ems_readings"
+                    " WHERE device = ? AND channel = ? AND ts >= ? AND ts < ? ORDER BY ts",
+                    (device, channel, _utc(start), _utc(end))).fetchall()
+                unit = conn.execute("SELECT unit FROM ems_channels WHERE device_dkey = ? AND ckey = ?",
+                                    (device, channel)).fetchone()
+                if figures := day_figures(rows, end, (unit or ("",))[0]):
+                    stats[channel] = figures
+            if not stats:
+                return 0
+            conn.execute("INSERT OR REPLACE INTO ems_daily_stats (device, day, site, stats, computed_at)"
+                         " VALUES (?,?,?,?,?)", (device, day.isoformat(), site, json.dumps(stats), db_time()))
+        return 1
+
     @staticmethod
     def _rollup_start(last: str | None, seconds: int) -> str:
         """Start of a bucket: a part of one would replace its average by a wrong one."""
@@ -205,7 +285,7 @@ class History(_Database):
             return ""
         moment = datetime.fromisoformat(last).replace(tzinfo=timezone.utc) - ROLLUP_OVERLAP
         epoch = int(moment.timestamp()) // seconds * seconds
-        return datetime.fromtimestamp(epoch, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+        return _utc(epoch)
 
 
 class CommandQueue(_Database):
@@ -244,13 +324,15 @@ class CommandQueue(_Database):
         return [{"id": i, "device": d, "command": c, "params": json.loads(p or "{}")} for i, d, c, p in rows]
 
     def recent(self, site: str, count: int) -> list[dict[str, Any]]:
-        """The orders still waiting, then the last ones, newest first; times in epoch."""
+        """The orders still waiting, then the last ones, newest first; times in epoch.
+        Without the text of the scripts: anybody who reads the page sees this list."""
         with self._transaction() as conn:
             rows = conn.execute(
                 "SELECT id, device, command, params, status, result, strftime('%s', created_at),"
                 " strftime('%s', execute_at) FROM ems_commands WHERE site = ?"
                 " ORDER BY status = 'pending' DESC, id DESC LIMIT ?", (site, count)).fetchall()
-        return [{"id": i, "device": d, "command": c, "params": json.loads(p or "{}"), "status": s, "result": r or "",
+        return [{"id": i, "device": d, "command": c, "status": s, "result": r or "",
+                 "params": {} if c.startswith("script_") else json.loads(p or "{}"),
                  "created": int(created), "at": at and int(at)} for i, d, c, p, s, r, created, at in rows]
 
     def cancel(self, site: str, command_id: int) -> bool:
@@ -259,6 +341,26 @@ class CommandQueue(_Database):
             return conn.execute("UPDATE ems_commands SET status = 'cancelled', done_at = ?"
                                 " WHERE id = ? AND site = ? AND status = 'pending'",
                                 (db_time(), command_id, site)).rowcount == 1
+
+    def add_script(self, site: str, body: str, sha: str, origin: str, note: str = "",
+                   command_id: int | None = None) -> int:
+        with self._transaction() as conn:
+            return int(conn.execute(
+                "INSERT INTO ems_scripts (site, body, sha256, note, command_id, origin) VALUES (?,?,?,?,?,?)",
+                (site, body, sha, note or None, command_id, origin)).lastrowid or 0)
+
+    def scripts(self, site: str, count: int) -> list[dict[str, Any]]:
+        """The versions of the strategy, newest first, without their text."""
+        with self._transaction() as conn:
+            rows = conn.execute("SELECT id, sha256, note, origin, strftime('%s', created_at) FROM ems_scripts"
+                                " WHERE site = ? ORDER BY id DESC LIMIT ?", (site, count)).fetchall()
+        return [{"id": i, "sha": sha, "note": note or "", "origin": origin, "created": int(created)}
+                for i, sha, note, origin, created in rows]
+
+    def script(self, site: str, version: int) -> str | None:
+        with self._transaction() as conn:
+            row = conn.execute("SELECT body FROM ems_scripts WHERE site = ? AND id = ?", (site, version)).fetchone()
+        return row and row[0]
 
     def finish(self, command_id: int, status: str, result: str) -> None:
         with self._transaction() as conn:

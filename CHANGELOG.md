@@ -5,6 +5,11 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 2.2.0 — 2026-12-24
+
+What a site on one computer lacked before it drives anything. Everything is off until configured, except
+the page « Jours ».
+
 ### Added
 - **Heartbeat for a guard relay**: `heartbeat: <output>` in the options of a LOGO! toggles that output
   every minute, only while the full cycles succeed. A relay that watches it takes over when the EMS
@@ -14,6 +19,20 @@ migrations, edge restart, bridge update, web change, site changes required.
   Such a name could give no order before ([docs/local_site.md](docs/local_site.md), "Login").
 - **systemd watchdog**: with `WatchdogSec=` in the unit, systemd restarts an EMS whose main loop is
   stuck. Without it, nothing changes.
+- **Strategy page of a local site**: editor, versions, state and journal of the script, behind a login
+  ([docs/local_site.md](docs/local_site.md), "The strategy page").
+- **Figures per day of a local site**: mean, minimum, maximum, energy; page « Jours ».
+
+### Changed
+- On a phone, the table of readings of a local site scrolls sideways instead of being cut.
+- `jours` and `strategie` can no longer name a page or a folder of a site.
+
+### Production impact
+- Site with `transport: local`: update, then restart the EMS and the pages. The first start computes
+  the past days. Two tables are added to the SQLite files by themselves; an older version ignores them.
+- B49, B52, web server, bridge, MySQL: nothing to do. The collector behaves as before
+  without `heartbeat:` and `WatchdogSec=`.
+- Site changes: none.
 
 ## 2.1.0 — 2026-12-24
 

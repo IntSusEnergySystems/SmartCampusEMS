@@ -42,3 +42,14 @@ button{min-height:34px}button:disabled{opacity:.45;cursor:default}
 button.go{background:var(--series);border-color:var(--series);color:#fff}
 .said{min-height:1.4em;font-size:.88em}.bad{color:var(--warn)}
 .scroll{overflow-x:auto}
+/* the strategy page */
+.write{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}@media(max-width:800px){.write{grid-template-columns:minmax(0,1fr)}}
+textarea,pre{width:100%;font:13px/1.5 ui-monospace,monospace;background:var(--surface);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px 12px;tab-size:4}
+textarea{height:60vh;min-height:260px;resize:vertical;margin-bottom:8px}pre{overflow:auto;max-height:40vh;white-space:pre-wrap;margin:10px 0 0}
+.grow{flex:1;display:flex;gap:6px;align-items:center}.grow input{flex:1;min-width:100px}
+.names label{color:var(--muted);font-size:.88em}.names input{width:100%}#names{max-height:60vh;overflow:auto;margin-top:8px}
+#names button{display:block;width:100%;text-align:left;margin-bottom:4px}#names code{display:block;color:var(--muted);font-size:.85em;overflow-wrap:anywhere}
+/* the figures per day */
+.day:hover path,.day:hover circle{filter:brightness(1.15)}.day:hover rect[fill-opacity]{fill-opacity:.5}
+.chart details{margin-top:6px;font-size:.88em}.chart summary{color:var(--muted);cursor:pointer}.chart details .scroll{max-height:260px;overflow:auto;margin-top:6px}.chart td,.chart th{padding:4px 8px}
+.tip span{opacity:.8}

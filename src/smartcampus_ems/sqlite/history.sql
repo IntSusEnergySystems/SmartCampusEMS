@@ -21,6 +21,10 @@ CREATE TABLE IF NOT EXISTS ems_readings_1d (
   avg_value REAL, min_value REAL, max_value REAL, cnt INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (device, channel, ts_bucket)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS ems_daily_stats (
+  device TEXT NOT NULL, day TEXT NOT NULL, site TEXT NOT NULL, stats TEXT NOT NULL, computed_at TEXT NOT NULL,
+  PRIMARY KEY (device, day)
+) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS ems_latest (
   site TEXT NOT NULL, device TEXT NOT NULL, channel TEXT NOT NULL, ts TEXT NOT NULL, value REAL,
   PRIMARY KEY (site, device, channel)

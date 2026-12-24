@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS</title>
+<link rel="stylesheet" href="/page.css"></head><body><main>
+<header><h1 id="site">EMS</h1><span class="muted" id="when">Chargement…</span></header>
+<nav id="nav"></nav>
+<div class="bar"><h2>Jour par jour</h2><div class="ranges" id="ranges"></div></div>
+<div id="charts"></div>
+</main>
+<script src="/page.js"></script><script>
+'use strict';
+const RANGES=[[7,'7 j'],[30,'30 j'],[90,'90 j'],[366,'1 an']];
+let count=30;
+const DAY=86400000,at=day=>Date.parse(day+'T00:00:00Z');
+const short=day=>new Date(at(day)).toLocaleDateString('fr-BE',{day:'2-digit',month:'2-digit',timeZone:'UTC'});
+const long=day=>new Date(at(day)).toLocaleDateString('fr-BE',{weekday:'short',day:'numeric',month:'long',timeZone:'UTC'});
+
+// What is drawn for a channel: the bar from low to high, a dot if any, and the figures in words.
+function shape(c){
+  const both=c.days.some(([,f])=>f.minus_kwh>=.001)&&c.days.some(([,f])=>f.plus_kwh>=.001);
+  if('plus_kwh' in c.days[0][1])return {unit:'kWh',note:both?'énergie du jour ; vers le bas : quand la puissance est négative':'énergie du jour',zero:true,
+    of:f=>({low:-f.minus_kwh,high:f.plus_kwh}),heads:both?['Énergie (+)','Énergie (−)']:['Énergie'],
+    cells:f=>both?[fmt(f.plus_kwh,'kWh'),fmt(f.minus_kwh,'kWh')]:[fmt(f.plus_kwh>=f.minus_kwh?f.plus_kwh:-f.minus_kwh,'kWh')]};
+  if(c.kind==='state')return {unit:'h',note:'heures en marche ou à 1',zero:true,of:f=>({low:0,high:f.mean*f.hours}),
+    heads:['En marche'],cells:f=>[fmt(+(f.mean*f.hours).toFixed(1),'h')]};
+  return {unit:c.unit,note:'barre : du minimum au maximum ; point : moyenne',zero:false,of:f=>({low:f.min,high:f.max,dot:f.mean}),
+    heads:['Moyenne','Minimum','Maximum'],cells:f=>[f.mean,f.min,f.max].map(v=>fmt(v,c.unit))}}
+
+function card(c,from,to){
+  const s=shape(c),box=el('section',null,'chart');
+  box.append(el('h3',(c.label||c.channel)+' ('+(s.unit||'—')+')'),el('div',c.device_label+' · '+s.note,'muted'));
+  const W=460,H=190,L=44,R=10,T=10,B=22,n=Math.round((at(to)-at(from))/DAY)+1,band=(W-L-R)/n;
+  const marks=c.days.map(([day,f])=>({day,f,...s.of(f)}));
+  let lo=Math.min(...marks.map(m=>m.low),...(s.zero?[0]:[])),hi=Math.max(...marks.map(m=>m.high),...(s.zero?[0]:[]));
+  if(hi-lo<1e-3||!s.zero&&hi-lo<1){const m=(hi+lo)/2;if(s.zero)hi=lo+1;else{lo=m-.5;hi=m+.5}}
+  const step=niceStep(hi-lo,4),dec=Math.max(0,-Math.floor(Math.log10(step)));lo=Math.floor(lo/step+1e-9)*step;hi=Math.ceil(hi/step-1e-9)*step;
+  const x=i=>L+(i+.5)*band,y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const g=svg('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`${c.label||c.channel}, ${marks.length} jours ; valeurs dans le tableau`});
+  for(let k=0;lo+k*step<=hi+step/1e6;k++){const v=lo+k*step;
+    g.append(svg('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:Math.abs(v)<step/1e6&&s.zero?'var(--muted)':'var(--line)'}),
+      svg('text',{x:L-6,y:y(v)+4,'text-anchor':'end'},v.toFixed(dec).replace('.',',').replace(/^-(0(,0*)?)$/,'$1')))}
+  const every=Math.ceil(n/6);
+  for(let i=n-1;i>=0;i-=every)if(x(i)>L+14)g.append(svg('text',{x:Math.min(x(i),W-16),y:H-5,'text-anchor':'middle'},short(new Date(at(from)+i*DAY).toISOString().slice(0,10))));
+  const tip=el('div',null,'tip');tip.hidden=true;
+  const w=Math.max(1,Math.min(24,band-Math.min(2,band*.3)));
+  for(const m of marks){
+    const i=Math.round((at(m.day)-at(from))/DAY),group=svg('g',{class:'day'});
+    // Round at the end of the data, square on the zero line.
+    const bar=(top,bottom,up)=>{const h=Math.abs(y(bottom)-y(top)),r=Math.min(4,w/2,h),a=x(i)-w/2,b=a+w,t=y(top),u=y(bottom);
+      return up?`M${a} ${u}V${t+r}Q${a} ${t} ${a+r} ${t}H${b-r}Q${b} ${t} ${b} ${t+r}V${u}Z`:`M${a} ${t}V${u-r}Q${a} ${u} ${a+r} ${u}H${b-r}Q${b} ${u} ${b} ${u-r}V${t}Z`};
+    if(s.zero){let d='';if(m.high>0)d+=bar(m.high,0,true);if(m.low<0)d+=bar(0,m.low,false);
+      group.append(svg('path',{d,fill:'var(--series)'}))}
+    else{const h=Math.max(2,y(m.low)-y(m.high));
+      group.append(svg('rect',{x:x(i)-Math.min(w,12)/2,width:Math.min(w,12),y:(y(m.low)+y(m.high))/2-h/2,height:h,rx:Math.min(4,w/2,h/2),fill:'var(--series)','fill-opacity':.3}),
+        svg('circle',{cx:x(i),cy:y(m.dot),r:Math.max(1.5,Math.min(4,band/2-1)),fill:'var(--series)',stroke:'var(--surface)','stroke-width':band>10?2:0}))}
+    group.append(svg('rect',{x:x(i)-band/2,width:band,y:T,height:H-T-B,fill:'transparent'}));
+    const show=()=>{tip.hidden=false;tip.replaceChildren(el('strong',s.cells(m.f).map((v,k)=>s.heads.length>1?`${v} ${['+','−'][k]&&s.zero?'('+['+','−'][k]+')':['moy.','min.','max.'][k]}`:v).join(' · ')),el('span',' '+long(m.day)+(m.f.hours<23?` (${fmt(+m.f.hours.toFixed(1),'h')} mesurées)`:'')));
+      const half=tip.offsetWidth/2,scale=g.getBoundingClientRect().width/W;tip.style.left=Math.min(box.clientWidth-half-4,Math.max(half+4,12+x(i)*scale))+'px';tip.style.top='6px'};
+    group.addEventListener('pointerenter',show);group.addEventListener('pointerdown',show);group.addEventListener('pointerleave',()=>{tip.hidden=true});
+    g.append(group)}
+  box.append(g,tip);
+  const details=el('details'),table=el('table'),head=el('tr'),body=el('tbody'),scroll=el('div',null,'scroll');
+  for(const t of ['Jour',...s.heads,'Mesuré'])head.append(el('th',t,t==='Jour'?'':'num'));
+  for(const m of [...marks].reverse()){const tr=el('tr');tr.append(el('td',long(m.day)),...s.cells(m.f).map(v=>el('td',v,'num')),el('td',fmt(+m.f.hours.toFixed(1),'h'),'num'));body.append(tr)}
+  const th=el('thead');th.append(head);table.append(th,body);scroll.append(table);details.append(el('summary','Tableau'),scroll);box.append(details);
+  return box}
+
+async function draw(){
+  const wanted=count;let state,d;
+  try{[state,d]=await Promise.all([get('/api/state'),get('/api/days?days='+count)])}catch(e){$('when').textContent='EMS injoignable : '+e.message;return}
+  if(wanted!==count)return;
+  heading(state,'/jours');
+  const all=d.channels.flatMap(c=>c.days.map(x=>x[0])).sort();
+  // Not wider than what there is, but a week at least.
+  const weekAgo=new Date(at(d.to)-6*DAY).toISOString().slice(0,10),from=all.length?[weekAgo,all[0]].sort()[0]:d.from;
+  $('when').textContent=all.length?'Jusqu’à '+long(all.at(-1)):'';
+  $('charts').replaceChildren(...(d.channels.length?d.channels.map(c=>card(c,from,d.to)):[el('p','Rien encore : un jour s’ajoute peu après 2 h du matin, une fois terminé.','muted')]))}
+function setRange(n){count=n;for(const b of $('ranges').children)b.setAttribute('aria-pressed',+b.dataset.n===n);draw()}
+for(const [n,t] of RANGES){const b=el('button',t);b.type='button';b.dataset.n=n;b.onclick=()=>setRange(n);$('ranges').append(b)}
+setRange(count);setInterval(draw,900000);
+</script></body></html>

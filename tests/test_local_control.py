@@ -20,6 +20,7 @@ import tempfile
 import threading
 import time
 import unittest
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
@@ -204,9 +205,10 @@ class ServerTest(Site):
 
     def test_pages_and_files(self) -> None:
         port = self.serve()
-        for path in ("/", "/commande", "/page.css", "/page.js"):
+        for path in ("/", "/commande", "/jours", "/page.css", "/page.js"):
             self.assertEqual(self.call(port, path)[0], 200, path)
-        for path in ("/control.html", "/../config/config.yaml", "/static/page.js", "/api/order"):
+        for path in ("/control.html", "/../config/config.yaml", "/static/page.js", "/api/order",
+                     "/strategie", "/api/script"):                      # no strategy on this site
             self.assertEqual(self.call(port, path)[0], 404, path)
 
     def test_only_our_page_can_send_an_order(self) -> None:
@@ -225,6 +227,23 @@ class ServerTest(Site):
                         {"Host": "localhost:9000", "Origin": "http://localhost:9000"}):    # an SSH tunnel
             with self.subTest(headers=headers):
                 self.assertEqual(self.call(port, "/api/order", order, **headers)[0], 200)
+
+    def test_figures_per_day(self) -> None:
+        yesterday = datetime.combine(date.today() - timedelta(days=1), datetime.min.time())
+        for minute in range(3):
+            at = (yesterday + timedelta(hours=12, minutes=minute)).astimezone(timezone.utc)
+            self.history.write_telemetry({"site": "demo", "ts": at.isoformat(), "readings": [
+                {"device": "demo_grid", "channel": "p", "unit": "W", "value": 600.0}]})
+        self.history.update_days((yesterday + timedelta(days=3)).timestamp())
+        port = self.serve(control=False)
+        status, answer = self.call(port, "/api/days?days=7")
+        self.assertEqual((status, answer["to"]), (200, yesterday.date().isoformat()))
+        (channel,) = answer["channels"]
+        self.assertEqual((channel["device"], channel["channel"]), ("demo_grid", "p"))
+        self.assertEqual([(d, f["plus_kwh"], f["hours"]) for d, f in channel["days"]],
+                         [(yesterday.date().isoformat(), 0.03, 0.05)])
+        for bad in ("0", "367", "-1", "x", "1e3", "9" * 5000):
+            self.assertEqual(self.call(port, f"/api/days?days={bad}")[0], 400, bad[:9])
 
     def test_bad_requests(self) -> None:
         port = self.serve()

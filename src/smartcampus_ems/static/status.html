@@ -7,7 +7,7 @@
 <nav id="nav"></nav>
 <div id="alerts"></div>
 <h2>Mesures</h2>
-<table><thead><tr><th>Mesure</th><th>Appareil</th><th class="num">Valeur</th><th>Dernier relevé</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="scroll"><table><thead><tr><th>Mesure</th><th>Appareil</th><th class="num">Valeur</th><th>Dernier relevé</th></tr></thead><tbody id="rows"></tbody></table></div>
 <div class="bar"><h2>Courbes</h2><div class="ranges" id="ranges"></div></div>
 <div id="charts"></div>
 </main>
@@ -37,8 +37,6 @@ async function drawAll(){
   // A channel with nothing connected has a line in the table, no empty curve.
   if(wanted===hours)$('charts').replaceChildren(...cards.filter(Boolean));
 }
-
-function niceStep(span,n){const raw=span/n,p=10**Math.floor(Math.log10(raw));return [1,2,5,10].map(k=>k*p).find(s=>s>=raw)}
 
 function card(r,s){
   if(!s.points.length&&r.value==null)return null;

@@ -28,8 +28,8 @@ OUTSIDE = {"Host": PUBLIC, "Origin": f"https://{PUBLIC}", "X-Forwarded-For": "20
 ORDER = {**control.PUMP, "mode": "on"}
 
 
-class LoginTest(control.ServerTest):
-    """The checks of the page without account (ServerTest) run here too, unchanged."""
+class LoginTest(control.Site):
+    serve = control.ServerTest.serve
 
     def setUp(self) -> None:
         super().setUp()

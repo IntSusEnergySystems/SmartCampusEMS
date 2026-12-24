@@ -40,14 +40,18 @@ Contents:
 | Folders among the pages of a local site (2.1.0) | released; **on the house since 2026-12-24 11:58**, owner's "go": its technical notes next to its readings; B49 and B52 do not need it |
 | E3 room thermostats in dry run, pages brought by a site (1.9.0) | released; **on the house since 2026-12-24 10:01**, owner's "go"; drives nothing; B49 and B52 do not need it (§ 8) |
 | D11 nothing of the campus outside the tests (2.0.0) | released; **on the campus since 2026-12-24** (web 10:51, both Pis 10:52 and 10:53), owner's "go"; changes the web pages' texts and `sc.py`, not the control of any device |
-| E: the house | running since 2026-12-23 from its private repository; **on 1.9.0 since 2026-12-24 10:01**, with this repository's code only (§ 8) |
+| E4 heartbeat and watchdog, E5 strategy page and figures per day, E6 login (2.2.0) | released 2026-12-24; **not deployed**; B49 and B52 do not need it (§ 8) |
+| E: the house | running since 2026-12-23 from its private repository; **on 2.1.0 since 2026-12-24 11:58**, with this repository's code only (§ 8) |
 
-**Next, in this order** (⛔ = production, needs the owner's "go", rule 4):
+Nothing is left to develop in this plan. **What remains needs the owner** (⛔ = production, rule 4):
 1. Owner: the two checks left from the cut-over (compare the pages with the
    snapshot; toggle « Mode rapide »), then the C+7 clean-up of the large dump
    (record in the private repository of the campus, "After the cut-over").
 2. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
+3. ⛔ Deploy 2.2.0 on the house. Driving its valves then waits for its guard relay, wired and tested
+   ([docs/heartbeat.md](docs/heartbeat.md)).
+4. Decide D8 (protection of `main`) and the optional half of D9 (persistent MQTT session).
 
 ---
 
@@ -432,7 +436,7 @@ Production: restart both edge collectors (quiet time).
   one device after the other, because threads would share its fake clock.
 - Both sites' real device files, network blocked, against 1.1.0: same events.
 - **Released 2026-12-23** (`v1.2.0`, branch `release-1.2`), deployed the same day as
-  part of 1.3.0. **To do:** the comparison of the cycle times after a day.
+  part of 1.3.0. Compared after 21 hours, 2026-12-24: B52 reads in 0.89 s on average instead of 1.49 s one bus after the other, B49 0.60 s instead of 0.69 s.
 
 1. `src/smartcampus_ems/buses.py`: `ModbusTcpBus(host, port)`,
    `ModbusRtuGatewayBus(host, port)` (one transaction at a time on the RS485
@@ -620,10 +624,10 @@ the next one waits for a full interval, so one gap can last up to two minutes. H
 |---|---|---|
 | E1 | `transport: local`, SQLite store with averages, LOGO! driver, read-only status page ([local_site.md](docs/local_site.md)) | done (1.7.0) |
 | E2 | control page of the local site, its own (owner's choice of 2026-12-24, not the campus pages) | in 1.8.0; not used by the house yet: it has nothing to control |
-| E3 | zone thermostats ([thermostats.md](docs/thermostats.md)) | dry run in 1.9.0; driving the valves waits for E4 and the guard relay |
-| E4 | heartbeat output and systemd watchdog | open; needed before a relay is driven |
-| E5 | script editor and versions, daily statistics, in SQLite; the view « Vue d'ensemble » comes with the devices, in the house's repository | open |
-| E6 | a login, before the pages are opened to the local network | open |
+| E3 | zone thermostats ([thermostats.md](docs/thermostats.md)) | dry run in 1.9.0; driving the valves waits for the guard relay |
+| E4 | heartbeat output and systemd watchdog ([heartbeat.md](docs/heartbeat.md)) | done (2.2.0); not used before the guard relay is wired |
+| E5 | script editor and versions, figures per day, in SQLite ([local_site.md](docs/local_site.md)); the view « Vue d'ensemble » comes with the devices, in the house's repository | done (2.2.0) |
+| E6 | a login for the orders ([local_site.md](docs/local_site.md), "Login") | done (2.2.0) |
 
 The house (a private site: heat pump, Siemens LOGO! controllers, thermostats,
 consumption meters on RS485, part of the B49 equipment) runs everything on one
@@ -638,7 +642,7 @@ on B49/B52, each with its tests:
 | Pages of the local site, its own, on `ThreadingHTTPServer` with fixed routes (the plan of serving the campus pages from Python was dropped on 2026-12-24) | orders accepted and refused, orders from another web site, page to device and back |
 | S7 bus and LOGO! driver | replay of recorded S7 reads; a fake LOGO! for write tests |
 | Zone thermostats (hysteresis, minimum on/off times, sensor out of range → zone open) | scenario tests with a fake clock |
-| Heartbeat output and systemd watchdog (`sd_notify`) | heartbeat keeps its 60 s period whatever the cycle rate |
+| Heartbeat output and systemd watchdog (`sd_notify`) **(done)** | heartbeat keeps its 60 s period whatever the cycle rate |
 | `ems-top`, a live console like htop, reading a snapshot file. **Done 2026-12-23** (1.3.0), decisions below | snapshot JSON contract test; curses rendering on a fake screen |
 
 R2 (buses) comes first: the house needs one thread per RS485 line.
@@ -679,6 +683,19 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 - Left for the step that drives: forcing a room until an hour, a strategy that shifts a
   setpoint, the zones view of `ems-top`, preheating.
 
+**E4 to E6, decisions of 2026-12-24:**
+- The heartbeat is an option of the device that has the output, not of the site: two bases can
+  each have a guard relay. It beats from the main loop, after a cycle that succeeded: a thread of its
+  own would go on beating while the loop is stuck.
+- The watchdog gets 90 s, not the 30 s of the first specification: a slow cycle must not look like a
+  stuck one, and 90 s still lets the EMS come back before the guard relay falls.
+- Login before editor: a script is code that the computer runs, so its page always needs an account.
+- Reading stays open (owner's choice for the house); orders need a login as soon as there is an account,
+  and always from outside. The pages still listen on 127.0.0.1 only: opening them to a network goes
+  through an HTTPS proxy, else the password would travel in clear.
+- Figures per day are generic (every channel of every site), instead of a copy of the battery statistics
+  of the campus: their costs need the price formulas of the host, in PHP.
+
 **`ems-top`, decisions of 2026-12-23** (specification: the house's software page, § 9.6):
 - Off unless `snapshot_path:` is set, on every site.
 - « Mode rapide » is asked through a small file next to the snapshot, not through
@@ -689,8 +706,7 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
   strategy every 5 s, exactly like the switch of the overview page. `--no-fast` or `b`.
 - Energy of the day is integrated by the collector from the powers, and restarts
   with it; the column says since when. Meter indexes would be better, later.
-- Not done: the zones view and the heartbeat (their features are not in the core
-  yet), and keys that change setpoints (read-only at first, as specified).
+- Not done: the zones view (`canaux` shows the rooms), and keys that change setpoints (read-only at first, as specified).
 - Found on the way: on SIGTERM the collector finished its sleep before stopping, up
   to a cycle. Fixed in 1.3.0.
 
@@ -821,6 +837,10 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-SQL-SQLITE | every SQLite column exists in the MySQL snapshot with a compatible type | local, CI | every commit | E1 |
 | T-ROLLUP | averages of a local site same as `server/rollup.py` on the same readings | CI (MySQL) | every commit | E1 |
 | T-LOGO | LOGO! driver on a fake LOGO!, with values real bases answered | local, CI | every commit | E1 |
+| T-BEAT | heartbeat: period at any cadence, stops when cycles fail, silent device; systemd watchdog | local, CI | every commit | E4 |
+| T-LOGIN | accounts, sessions, wrong passwords, orders from outside, from another web site, behind a wrong proxy | local, CI | every commit | E6 |
+| T-LOCAL-SCRIPT | strategy page: who may see and change it, versions, new text up to the running EMS | local, CI | every commit | E5 |
+| T-DAYS | figures per day: energy, holes, days of 23 and 25 h | local, CI | every commit | E5 |
 | T-MAP | register maps: replay identical, schema valid | CI | every commit | R4 |
 | T-CTRL | control kinds: old blocks unchanged, new kinds, decimals end to end | CI | every commit | R5 |
 

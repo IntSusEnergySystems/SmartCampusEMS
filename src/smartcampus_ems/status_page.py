@@ -5,15 +5,18 @@
     /                                     readings, active alerts, curves
     /api/state                            latest value of every channel, active alerts
     /api/series?device=&channel=&hours=   averaged curve (about 600 points at most)
+    /jours, /api/days?days=               figures of the days that are over
     /<name>                               pages/<name>.html of the site, listed under `pages:`
     /<folder>/...                         the files of pages/<folder>/, listed there too
 
-and only with --control (local_control.py):
+and only with --control (local_control.py, local_scripts.py):
 
     /commande                             the control page
     /api/control                          controls, what holds them, last orders
     POST /api/order, /api/cancel          queue an order, withdraw a waiting one
     POST /api/login, /api/logout          local_auth.py
+    /strategie                            the editor of the site's strategy, when the site has one
+    /api/script, /api/script?version=     its state and versions, one text; POST: save, or restart it
 
 Listens on 127.0.0.1 only: reach it through SSH (``ssh -L 8080:127.0.0.1:8080 <computer>``)
 or an HTTPS proxy. Reading needs no login; orders do, as soon as there is an account.
@@ -32,6 +35,7 @@ import sqlite3
 import sys
 import time
 from contextlib import closing
+from datetime import date, timedelta
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -41,6 +45,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 from smartcampus_ems.config import AppConfig, ems_root, load_config
 from smartcampus_ems.local_auth import Login, LoginRefused, Origin, manage
 from smartcampus_ems.local_control import LocalControl, OrderRefused
+from smartcampus_ems.local_scripts import MAX_POST, LocalScripts
 from smartcampus_ems.local_store import TIERS
 from smartcampus_ems.thermostats import describe
 
@@ -48,13 +53,15 @@ log = logging.getLogger("smartcampus_ems.status_page")
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_HOURS = 24 * 366
+MAX_DAYS = 366
 POINTS = 600
 MAX_BODY = 4096
-FILES = {"/": ("status.html", "text/html"), "/page.css": ("page.css", "text/css"),
+FILES = {"/": ("status.html", "text/html"), "/jours": ("days.html", "text/html"), "/page.css": ("page.css", "text/css"),
          "/page.js": ("page.js", "text/javascript")}
 CONTROL_FILES = {"/commande": ("control.html", "text/html")}
+SCRIPT_FILES = {"/strategie": ("strategy.html", "text/html")}
 SESSION_POSTS = ("/api/login", "/api/logout")
-POSTS = ("/api/order", "/api/cancel", *SESSION_POSTS)
+POSTS = ("/api/order", "/api/cancel", "/api/script", *SESSION_POSTS)
 
 
 def _epoch(column: str) -> str:
@@ -110,6 +117,27 @@ def series(conn: sqlite3.Connection, config: AppConfig, device: str, channel: st
     return {"from": start, "to": now, "step": step, "points": [[t, round(v, 2)] for t, v in points]}
 
 
+def days(conn: sqlite3.Connection, config: AppConfig, count: int) -> dict[str, Any]:
+    """The last `count` days: for each channel, [day, figures] (local_store.day_figures)."""
+    yesterday = date.today() - timedelta(days=1)
+    first = yesterday - timedelta(days=count - 1)
+    known = {(d, c): (name, label or "", unit or "", kind or "") for d, name, c, label, unit, kind in conn.execute(
+        "SELECT d.dkey, d.name, c.ckey, c.label, c.unit, c.kind FROM ems_channels c"
+        " JOIN ems_devices d ON d.dkey = c.device_dkey WHERE d.site = ?", (config.site,))}
+    found: dict[tuple[str, str], list[Any]] = {}
+    for device, day, stats in conn.execute(
+            "SELECT device, day, stats FROM ems_daily_stats WHERE site = ? AND day >= ? ORDER BY device, day",
+            (config.site, first.isoformat())):
+        for channel, figures in json.loads(stats).items():
+            found.setdefault((device, channel), []).append([day, figures])
+    out = []
+    for (device, channel), rows in sorted(found.items()):
+        name, label, unit, kind = known.get((device, channel), (device, "", "", ""))
+        out.append({"device": device, "device_label": name, "channel": channel, "label": label,
+                    "unit": unit, "kind": kind, "days": rows})
+    return {"from": first.isoformat(), "to": yesterday.isoformat(), "channels": out}
+
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "ems-status"
     timeout = 20
@@ -117,11 +145,12 @@ class Handler(BaseHTTPRequestHandler):
     root: Path
     control: LocalControl | None = None         # None: read-only
     login: Login | None = None                  # with control only
+    scripts: LocalScripts | None = None         # with control, on a site with a strategy
 
     def do_GET(self) -> None:  # noqa: N802
         url = urlsplit(self.path)
         try:
-            files = FILES | (CONTROL_FILES if self.control else {})
+            files = FILES | (CONTROL_FILES if self.control else {}) | (SCRIPT_FILES if self.scripts else {})
             if url.path in files:
                 name, kind = files[url.path]
                 self._send(200, (STATIC / name).read_bytes(), f"{kind}; charset=utf-8")
@@ -131,10 +160,20 @@ class Handler(BaseHTTPRequestHandler):
                 self._folder_file(url.path)
             elif url.path == "/api/state":
                 with closing(open_history(self.root)) as conn:
-                    self._json(200, state(conn, self.config, self.control is not None) | {"login": self._who()})
+                    self._json(200, state(conn, self.config, self.control is not None)
+                               | {"login": self._who(), "strategy": self.scripts is not None})
             elif url.path == "/api/control" and self.control:
                 with closing(open_history(self.root)) as conn:
                     self._json(200, self.control.describe(conn))
+            elif url.path == "/api/script" and self.scripts:
+                self._script(self.scripts, parse_qs(url.query).get("version", [""])[0])
+            elif url.path == "/api/days":
+                asked = parse_qs(url.query).get("days", ["30"])[0]
+                if not asked.isdecimal() or not 0 < int(asked[:9]) <= MAX_DAYS:
+                    self._json(400, {"error": f"days must be in 1..{MAX_DAYS}"})
+                    return
+                with closing(open_history(self.root)) as conn:
+                    self._json(200, days(conn, self.config, int(asked)))
             elif url.path == "/api/series":
                 query = {k: v[0] for k, v in parse_qs(url.query).items()}
                 try:
@@ -152,6 +191,20 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(404, {"error": "not found"})
         except sqlite3.Error as exc:
             self._json(503, {"error": f"history unavailable: {exc}"})
+
+    def _script(self, scripts: LocalScripts, version: str) -> None:
+        """Its text may say more about the site than its readings: for who is logged in."""
+        if self.login is None or not self.login.name(self.headers):
+            self._json(401, {"error": "se connecter d'abord"})
+            return
+        try:
+            if version:
+                self._json(200, scripts.text(version))
+                return
+            with closing(open_history(self.root)) as conn:
+                self._json(200, scripts.describe(conn))
+        except OrderRefused as exc:
+            self._json(400, {"error": str(exc)})
 
     def _site_page(self, name: str) -> None:
         try:
@@ -208,12 +261,14 @@ class Handler(BaseHTTPRequestHandler):
         if not origin.trusted:
             self._json(403, {"error": "ordre refusé : il ne vient pas de cette page"})
             return
-        if self.path not in SESSION_POSTS and self.login.needed(origin.public) and not self.login.name(self.headers):
+        # A script is code that this computer will run: nobody changes it without a login.
+        needed = self.path == "/api/script" or self.login.needed(origin.public)
+        if self.path not in SESSION_POSTS and needed and not self.login.name(self.headers):
             self._json(401, {"error": "se connecter d'abord"})
             return
         try:
             size = int(self.headers.get("Content-Length") or 0)
-            if not 0 < size <= MAX_BODY:
+            if not 0 < size <= (MAX_POST if self.path == "/api/script" else MAX_BODY):
                 raise ValueError
             body = json.loads(self.rfile.read(size))
             if not isinstance(body, dict):
@@ -228,6 +283,10 @@ class Handler(BaseHTTPRequestHandler):
             if self.path == "/api/cancel":
                 self.control.cancel(body.get("id"))
                 self._json(200, {"ok": True})
+            elif self.path == "/api/script":
+                if self.scripts is None:
+                    raise OrderRefused("aucune stratégie sur ce site (strategy.enabled)")
+                self._json(200, {"id": self.scripts.change(body)})
             else:
                 with closing(open_history(self.root)) as conn:
                     self._json(200, {"id": self.control.order(body, conn)})
@@ -279,9 +338,11 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def make_server(config: AppConfig, port: int, control: bool = False) -> ThreadingHTTPServer:
+    orders = LocalControl(config) if control else None
     handler = type("BoundHandler", (Handler,), {
-        "config": config, "root": config.root, "control": LocalControl(config) if control else None,
-        "login": Login(config.root) if control else None})
+        "config": config, "root": config.root, "control": orders,
+        "login": Login(config.root) if control else None,
+        "scripts": LocalScripts(config, orders.queue) if orders and config.strategy.enabled else None})
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
 
 

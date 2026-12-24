@@ -64,10 +64,10 @@ class LocalControl:
         self._thermostats = Settings(
             config.root / "data" / "thermostats.yaml",
             [room.id for room in config.thermostats.rooms]) if config.thermostats else None
-        self._queue = CommandQueue(config.root / "data" / "control.sqlite")
+        self.queue = CommandQueue(config.root / "data" / "control.sqlite")
 
     def close(self) -> None:
-        self._queue.close()
+        self.queue.close()
 
     # --------------------------------------------------- what the page shows
 
@@ -102,7 +102,7 @@ class LocalControl:
             " LEFT JOIN ems_channels c ON c.device_dkey = l.device AND c.ckey = l.channel"
             " WHERE l.site = ?", (self._site,))}
         return {"controls": [self._describe_one(info, held, pilot, latest) for info in self._index.values()],
-                "orders": self._queue.recent(self._site, HISTORY)}
+                "orders": self.queue.recent(self._site, HISTORY)}
 
     def _describe_one(self, info: ControlInfo, held: dict[str, Any], pilot: dict[str, str] | None,
                       latest: dict[tuple[str, str], tuple]) -> dict[str, Any]:
@@ -155,7 +155,7 @@ class LocalControl:
                 raise OrderRefused("aucune stratégie ne tourne")
             if body["pilot"] not in (PILOT_AUTO, PILOT_MANUAL):
                 raise OrderRefused("pilotage : auto ou manual")
-            return self._queue.add(self._site, info.device, "pilot", params | {"pilot": body["pilot"]})
+            return self.queue.add(self._site, info.device, "pilot", params | {"pilot": body["pilot"]})
         if now_pilot == PILOT_AUTO:
             raise OrderRefused("en automatique : passer d'abord en manuel")
         mode, value = self._mode_and_value(info, body)
@@ -163,7 +163,7 @@ class LocalControl:
             params["value"] = value
         if mode != "none":
             params |= self._limits(info, body, value)
-        return self._queue.add(self._site, info.device, mode, params, self._execute_at(body))
+        return self.queue.add(self._site, info.device, mode, params, self._execute_at(body))
 
     def _thermostat_order(self, body: dict[str, Any]) -> int:
         """``{"thermostats": {season}}`` or ``{"thermostats": {room, comfort, …}}``"""
@@ -174,7 +174,7 @@ class LocalControl:
             self._thermostats.plan(params)
         except ValueError as exc:
             raise OrderRefused(str(exc)) from exc
-        return self._queue.add(self._site, EMS_PSEUDO_DEVICE, "thermostats", params)
+        return self.queue.add(self._site, EMS_PSEUDO_DEVICE, "thermostats", params)
 
     def _held_and_pilot(self, history: sqlite3.Connection) -> tuple[dict[str, Any], dict[str, str] | None]:
         row = history.execute("SELECT setpoints FROM ems_setpoint WHERE site = ?", (self._site,)).fetchone()
@@ -229,5 +229,5 @@ class LocalControl:
         return datetime.fromtimestamp(body["at"], timezone.utc).isoformat()
 
     def cancel(self, order_id: Any) -> None:
-        if isinstance(order_id, bool) or not isinstance(order_id, int) or not self._queue.cancel(self._site, order_id):
+        if isinstance(order_id, bool) or not isinstance(order_id, int) or not self.queue.cancel(self._site, order_id):
             raise OrderRefused("cet ordre n'est plus en attente")

@@ -106,5 +106,6 @@ class LocalTransport(Transport):
             wait = ROLLUP_S
             try:
                 self._history.update_rollups()
+                self._history.update_days()
             except sqlite3.Error as exc:
                 log.error("Averages not updated: %s", exc)

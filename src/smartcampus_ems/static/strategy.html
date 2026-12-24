@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS</title>
+<link rel="stylesheet" href="/page.css"></head><body><main>
+<header><h1 id="site">EMS</h1><span class="muted" id="when">Chargement…</span></header>
+<nav id="nav"></nav>
+<div id="alerts"></div>
+<p id="closed" hidden></p>
+<div id="editor" hidden>
+<p class="muted">Un script Python que l’EMS exécute à chaque cycle : <code>step(ems)</code>. Il n’agit que sur les commandes mises en automatique (page Commande) ; ailleurs, le manuel garde la main.</p>
+<div class="bar"><h2 id="file"></h2><div class="line"><label>Version <select id="versions"></select></label><button type="button" id="reload">Relancer</button></div></div>
+<div class="write">
+<div><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Script de stratégie"></textarea>
+<div class="line"><span class="muted" id="where"></span><label class="grow">Note <input id="note" maxlength="160" placeholder="ce qui change"></label><button type="button" class="go" id="save">Enregistrer</button></div>
+<div class="said" id="said" role="status"></div></div>
+<div class="names"><label>Noms à insérer <input type="search" id="find" placeholder="filtrer"></label><div id="names"></div></div>
+</div>
+<h2>Journal du script</h2>
+<div class="state" id="state"></div>
+<pre id="log"></pre>
+</div>
+</main>
+<script src="/page.js"></script><script>
+'use strict';
+const STATES={ok:'En marche',error:'En erreur : les dernières consignes sont maintenues',suspended:'Suspendue après plusieurs erreurs : les commandes automatiques sont rendues',missing:'Aucun script'};
+const code=$('code'),said=$('said');
+let base=null,loaded='',shown='live';
+const changed=()=>code.value!==loaded;
+function say(text,bad){said.className='said'+(bad?' bad':'');said.textContent=text}
+function insert(text){code.focus();code.setRangeText(text,code.selectionStart,code.selectionEnd,'end');place()}
+function place(){const before=code.value.slice(0,code.selectionStart).split('\n');$('where').textContent=`ligne ${before.length}, colonne ${before.at(-1).length+1}${changed()?' · modifié':''}`}
+async function open(version){
+  const t=await get('/api/script?version='+version);
+  code.value=loaded=t.body;shown=version;if(version==='live')base=t.sha;place()}
+
+function versions(list,live){
+  const s=$('versions'),keep=s.value||'live';
+  const option=(v,t)=>{const o=el('option',t);o.value=v;return o};
+  s.replaceChildren(option('live','celle de l’EMS'),...list.map(v=>option(v.id,`${v.id} — ${stamp(v.created)}${v.sha===live?' (en service)':''}${v.note?' : '+v.note:''}`)));
+  s.value=[...s.options].some(o=>o.value===keep)?keep:'live'}
+
+function names(state,controls){
+  const all=[...controls.map(c=>[`ems.control("${c.device}"${c.control?`, "${c.control}"`:''})`,c.label]),
+    ...state.readings.map(r=>[`ems.read("${r.device}", "${r.channel}")`,nameOf(r)+(r.unit?' ('+r.unit+')':'')])];
+  const draw=()=>{const q=$('find').value.toLowerCase();
+    $('names').replaceChildren(...all.filter(x=>x.join(' ').toLowerCase().includes(q)).map(([text,label])=>{
+      const b=el('button');b.type='button';b.append(el('span',label),el('code',text));b.onclick=()=>insert(text);return b}))};
+  $('find').oninput=draw;draw()}
+
+function status(s,live){
+  $('state').className='state'+(s&&s.state==='ok'?' held':'');
+  if(!s){$('state').textContent='L’EMS n’a pas encore donné de nouvelles de la stratégie';return}
+  $('state').textContent=(STATES[s.state]||s.state)+(s.last_ok?` · dernier cycle réussi à ${s.last_ok.slice(11)}`:'')+` · ${s.auto_count||0} commande(s) en automatique`+(s.sha&&s.sha!==live?' · une autre version vient d’être écrite':'');
+  $('log').textContent=[...(s.last_error?[s.last_error,'']:[]),...(s.conflicts||[]).map(c=>'ignoré (en manuel) : '+c),...(s.logs||[]).slice().reverse().map(l=>`${l.ts}  ${l.level==='info'?'':l.level+' : '}${l.msg}`)].join('\n')||'Rien pour l’instant'}
+
+let ready=false;
+async function refresh(){
+  let state,script;
+  try{state=await get('/api/state')}catch(e){$('when').textContent='EMS injoignable : '+e.message;return}
+  heading(state,'/strategie');
+  const newest=Math.max(0,...state.readings.map(r=>r.ts));
+  $('when').textContent=newest?'Dernière mesure il y a '+ago(Math.max(0,state.now-newest)):'Aucune mesure';
+  $('alerts').replaceChildren(...state.alerts.map(a=>el('div','⚠ '+a.message,'alert')));
+  const inside=!!state.login.name;
+  $('closed').hidden=inside;$('editor').hidden=!inside;
+  if(!inside){$('closed').textContent=state.login.needed?'Se connecter pour voir et modifier la stratégie.':'Un script est du code exécuté par cet ordinateur : créer d’abord un compte, avec « python3 -m smartcampus_ems.status_page --add-account <nom> ».';return}
+  try{script=await get('/api/script')}catch(e){say(e.message,true);return}
+  $('file').textContent=script.file;versions(script.versions,script.sha);status(script.status,script.sha);
+  if(!ready){ready=true;names(state,(await get('/api/control')).controls);await open('live')}
+  else if(shown==='live'&&script.sha!==base&&!changed())await open('live')}
+
+// The EMS compiles the script before it replaces the old one; its answer says where it is wrong.
+async function answer(id,done){
+  for(let i=0;i<15;i++){
+    await new Promise(r=>setTimeout(r,1000));
+    const o=(await get('/api/control')).orders.find(x=>x.id===id);
+    if(o&&o.status==='done'){say(done);return true}
+    if(o&&o.status==='failed'){say('Refusé, l’ancienne version reste en service. '+o.result,true);return false}}
+  say('Pas de réponse de l’EMS',true);return false}
+async function save(){
+  $('save').disabled=true;say('Envoi…');const text=code.value;
+  try{const {id}=await post('/api/script',{body:text,note:$('note').value,base});
+    if(await answer(id,'En service')){loaded=text;shown='live';base=(await get('/api/script?version=live')).sha;$('note').value='';$('versions').value='live'}}
+  catch(e){say(e.message,true)}
+  $('save').disabled=false;place();refresh()}
+$('save').onclick=save;
+$('reload').onclick=async()=>{say('Envoi…');try{await answer((await post('/api/script',{reload:true})).id,'Relancée')}catch(e){say(e.message,true)}refresh()};
+$('versions').onchange=async e=>{const v=e.target.value;if(changed()&&!confirm('Abandonner les modifications ?')){e.target.value=shown;return}
+  try{await open(v);say(v==='live'?'':'Version '+v+' ouverte : l’enregistrer la remet en service')}catch(x){say(x.message,true)}};
+code.onkeydown=e=>{if(e.key==='Tab'&&!e.shiftKey&&!e.ctrlKey&&!e.altKey){e.preventDefault();insert('    ')}else if(e.key==='s'&&(e.ctrlKey||e.metaKey)){e.preventDefault();save()}};
+code.oninput=code.onclick=code.onkeyup=place;
+addEventListener('beforeunload',e=>{if(changed())e.preventDefault()});
+refresh();setInterval(refresh,10000);
+</script></body></html>

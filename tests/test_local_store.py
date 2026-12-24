@@ -6,20 +6,24 @@ Run: PYTHONPATH=src python3 -m unittest tests.test_local_store -v
 
 from __future__ import annotations
 
+import json
+import os
 import re
 import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import unittest.mock
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 EMS_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(EMS_ROOT / "src"))
 
-from smartcampus_ems.local_store import SQL_DIR, TIERS, CommandQueue, History  # noqa: E402
+from smartcampus_ems.local_store import SQL_DIR, TIERS, CommandQueue, History, day_figures  # noqa: E402
 from smartcampus_ems.transport import local  # noqa: E402
 from smartcampus_ems.transport.local import LocalTransport  # noqa: E402
 
@@ -48,7 +52,7 @@ class Files(unittest.TestCase):
 class SchemaTest(Files):
     """T-SQL-SQLITE: the MySQL schema is the reference."""
 
-    TYPES = {"INTEGER": ("int", "bigint"), "REAL": ("double",), "TEXT": ("varchar", "char", "datetime", "json",
+    TYPES = {"INTEGER": ("int", "bigint"), "REAL": ("double",), "TEXT": ("varchar", "char", "date", "datetime", "json",
                                                                         "text", "mediumtext", "enum")}
 
     def test_every_column_exists_in_mysql_with_a_compatible_type(self) -> None:
@@ -130,6 +134,63 @@ def minutes(count: int) -> list[tuple[str, float | None]]:
     return [((START + timedelta(minutes=m)).strftime("%Y-%m-%d %H:%M:%S"),
              None if m % 97 == 5 else round((m * 37 % 101) / 7 - 5, 3))
             for m in range(count) if not 200 <= m < 380]
+
+
+class DaysTest(Files):
+    """T-DAYS: the figures of each day, in the time zone of the computer."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.history = History(self.dir / "history.sqlite")
+        self.addCleanup(self.history.close)
+        zone = mock.patch.dict(os.environ, TZ="Europe/Brussels")
+        zone.start()
+        time.tzset()
+        self.addCleanup(time.tzset)
+        self.addCleanup(zone.stop)
+
+    def feed(self, start: datetime, hours: float, step_s: int, **channels) -> datetime:
+        """channel=(unit, value); the same value from start on."""
+        for i in range(int(hours * 3600 / step_s)):
+            at = (start + timedelta(seconds=i * step_s)).astimezone(timezone.utc)
+            self.history.write_telemetry({"site": "x", "ts": at.strftime("%Y-%m-%dT%H:%M:%SZ"), "readings": [
+                {"device": "d", "channel": c, "unit": unit, "value": value} for c, (unit, value) in channels.items()]})
+        return start + timedelta(hours=hours)
+
+    def days(self) -> dict[str, dict]:
+        return {day: json.loads(stats) for day, stats in self.rows("SELECT day, stats FROM ems_daily_stats ORDER BY day")}
+
+    def test_figures(self) -> None:
+        self.assertEqual(day_figures([(0, 1000.0), (60, -2000.0), (120, None), (180, 3000.0)], 240, "W"),
+                         {"mean": 666.667, "min": -2000.0, "max": 3000.0, "hours": 0.05,
+                          "plus_kwh": 0.067, "minus_kwh": 0.033})
+        self.assertEqual(day_figures([(0, 20.0), (3600, 22.0)], 3660, "°C"),            # a hole counts for a minute
+                         {"mean": 21.0, "min": 20.0, "max": 22.0, "hours": 0.033})
+        self.assertEqual(day_figures([(0, 2.0)], 60, "kW")["plus_kwh"], 0.033)
+        self.assertIsNone(day_figures([(0, None)], 60, "W"))
+        self.assertIsNone(day_figures([], 60, "W"))
+
+    def test_local_days_once_they_are_over(self) -> None:
+        start = datetime(2026, 10, 24, 12, 0).astimezone()
+        end = self.feed(start, 60, 240, p=("W", 1000.0), t=("°C", 20.5), none=("°C", None))     # clocks back on the 25th
+        for now, expected in ((datetime(2026, 10, 25, 1, 59), []), (datetime(2026, 10, 25, 2, 1), ["2026-10-24"]),
+                              (end + timedelta(days=5), ["2026-10-24", "2026-10-25", "2026-10-26"])):
+            self.history.update_days(now.timestamp())
+            self.assertEqual(list(self.days()), expected)
+        self.assertEqual([(d["p"]["hours"], d["p"]["plus_kwh"], d["p"]["minus_kwh"]) for d in self.days().values()],
+                         [(12.0, 12.0, 0.0), (25.0, 25.0, 0.0), (22.95, 22.95, 0.0)])     # its last reading: a minute
+        self.assertEqual(self.days()["2026-10-25"]["t"], {"mean": 20.5, "min": 20.5, "max": 20.5, "hours": 25.0})
+        self.assertNotIn("none", self.days()["2026-10-25"])
+
+    def test_a_day_is_computed_once_and_a_silent_one_is_skipped(self) -> None:
+        self.feed(datetime(2026, 12, 1, 8, 0).astimezone(), 1, 60, t=("°C", 20.0))
+        self.feed(datetime(2026, 12, 4, 8, 0).astimezone(), 1, 60, t=("°C", 21.0))
+        now = datetime(2026, 12, 10, 12, 0).timestamp()
+        self.assertEqual([self.history.update_days(now) for _ in range(2)], [2, 0])
+        self.assertEqual(list(self.days()), ["2026-12-01", "2026-12-04"])
+
+    def test_nothing_yet(self) -> None:
+        self.assertEqual(self.history.update_days(), 0)
 
 
 class RollupTest(Files):

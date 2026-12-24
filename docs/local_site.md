@@ -21,8 +21,9 @@ Both take the site folder from `SMARTCAMPUS_EMS_ROOT`. Neither needs `paho-mqtt`
 
 | File | Content |
 |---|---|
-| `data/history.sqlite` | readings, averages (15 min, 1 h, 1 day), last values, alerts, names of the devices and channels, active setpoints |
-| `data/control.sqlite` | the command queue `ems_commands` |
+| `data/history.sqlite` | readings, averages (15 min, 1 h, 1 day), figures per day, last values, alerts, names of the devices and channels, active setpoints |
+| `data/control.sqlite` | the command queue `ems_commands`, the versions of the strategy `ems_scripts` |
+| `data/web_accounts.json` | the accounts of the pages, if any ("Login") |
 
 Tables and columns have the names of the MySQL schema
 ([sqlite/](../src/smartcampus_ems/sqlite)); times are UTC. A database made by an
@@ -35,6 +36,13 @@ adds 525 600 rows a year.
 - **Averages** are brought up to date by the EMS at its start and every 15 minutes,
   going back two hours to count late readings. The first time, they are computed for
   the whole history. Same numbers as `server/rollup.py` (tested).
+
+- **Figures per day** (`ems_daily_stats`): for each channel, mean, minimum, maximum and hours covered;
+  for a power (W, kW), also the energy in each direction, in kWh. A day is a day of the computer's
+  time zone. It is computed once, two hours after midnight; the first time, for the whole history.
+  A reading counts until the next one; after a hole of more than 5 minutes, for one minute. The energy
+  comes from the powers read each minute: an indication, not a meter. No cost: the campus
+  statistics of a battery use price formulas that are in the pages of its site.
 
 ## Commands
 
@@ -59,6 +67,8 @@ Read-only: last values, active alerts, curves from 6 hours to a year. It listens
 ```bash
 ssh -L 8080:127.0.0.1:8080 <user>@<computer>
 ```
+
+« Jours », next to it, draws the figures per day over a week to a year, with a table.
 
 ## The control page
 
@@ -112,6 +122,21 @@ web: { names: [energy.example.org] }
 The proxy must keep the name used by the visitor (Apache: `ProxyPreserveHost On`) and let `POST`
 through; without the first, every order is refused. From such a name, an order always needs a login.
 
+## The strategy page
+
+« Stratégie », only with `--control` and `strategy: { enabled: true }`: the script `step(ems)`
+([ems_strategy.md](ems_strategy.md)) in a text field, the names of the controls and channels to
+insert, its state and its journal.
+
+- **Always behind a login**, on the computer itself too: a script is code that this computer runs.
+  Without an account, nobody can read or change it from the page.
+- The page queues the new text; the EMS compiles it, and keeps the old one if it is wrong, with the line
+  and column of the mistake.
+- Each text sent is a version, with a note. Open one and save it to put it back in service. A script changed
+  on the computer itself is kept as a version too, before it is replaced. If it changed while
+  the page was open, the page asks to read it again first.
+- A new site starts from `config/strategy.<site>.sample.py`, if there is one.
+
 ## Pages of the site
 
 What describes one site belongs in that site's repository. Its own pages go in a `pages/`
@@ -123,7 +148,7 @@ pages:
   - { folder: docs, title: Documentation }   # served at /docs/, opens its index.html
 ```
 
-The menu follows this list, after « État » (and « Commande »): a new section is one more line.
+The menu follows this list, after « État » and « Jours » (« Commande », « Stratégie »): a new section is one more line.
 
 **A folder** is served as it is on disk, for technical notes, photos or manuals: HTML, CSS, images,
 PDF, sub-folders. No hidden file, no list of its content, nothing outside it. Its pages keep their

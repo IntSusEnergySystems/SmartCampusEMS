@@ -244,7 +244,7 @@ def _site_pages(raw: Any) -> tuple[tuple[str, str], ...]:
         file, folder = (str(entry.get(key) or "") if isinstance(entry, dict) else "" for key in ("file", "folder"))
         short = file.removesuffix(".html") if file else folder
         if bool(file) == bool(folder) or file == short or not re.fullmatch(r"[a-z0-9_-]+", short) \
-                or short in ("api", "commande") or short in seen:
+                or short in ("api", "commande", "jours", "strategie") or short in seen:
             raise ValueError(f"pages: {entry!r} needs `file:`, the name of an .html file of pages/,"
                              " or `folder:`, the name of a folder of pages/, each name once")
         seen.add(short)
