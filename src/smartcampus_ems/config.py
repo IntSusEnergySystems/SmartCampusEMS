@@ -205,7 +205,8 @@ class AppConfig:
     transport: str = "mqtt"
     # Room thermostats, calculated only (thermostats.py). None = the site has none.
     thermostats: ThermostatConfig | None = None
-    # Pages the site brings itself, in its pages/ folder (status_page.py): file, title.
+    # Pages the site brings itself, in its pages/ folder (status_page.py), in the order of
+    # the menu: "rooms.html" or "docs/" (a folder), title.
     pages: tuple[tuple[str, str], ...] = ()
     root: Path = field(default_factory=Path)
 
@@ -234,13 +235,17 @@ def _load_yaml(path: Path) -> dict[str, Any]:
 
 
 def _site_pages(raw: Any) -> tuple[tuple[str, str], ...]:
-    """``pages: [{ file: rooms.html, title: Rooms }]``"""
-    pages = []
+    """``pages: [{ file: rooms.html, title: Rooms }, { folder: docs, title: Documentation }]``"""
+    pages, seen = [], set()
     for entry in raw or []:
-        name = str(entry.get("file") or "") if isinstance(entry, dict) else ""
-        if not re.fullmatch(r"[a-z0-9_-]+\.html", name) or name == "commande.html":
-            raise ValueError(f"pages: {entry!r} needs `file:`, the name of an .html file of pages/")
-        pages.append((name, str(entry.get("title") or name.removesuffix(".html"))))
+        file, folder = (str(entry.get(key) or "") if isinstance(entry, dict) else "" for key in ("file", "folder"))
+        short = file.removesuffix(".html") if file else folder
+        if bool(file) == bool(folder) or file == short or not re.fullmatch(r"[a-z0-9_-]+", short) \
+                or short in ("api", "commande") or short in seen:
+            raise ValueError(f"pages: {entry!r} needs `file:`, the name of an .html file of pages/,"
+                             " or `folder:`, the name of a folder of pages/, each name once")
+        seen.add(short)
+        pages.append((file or f"{folder}/", str(entry.get("title") or short)))
     return tuple(pages)
 
 

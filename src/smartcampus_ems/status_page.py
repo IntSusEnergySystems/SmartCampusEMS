@@ -6,6 +6,7 @@
     /api/state                            latest value of every channel, active alerts
     /api/series?device=&channel=&hours=   averaged curve (about 600 points at most)
     /<name>                               pages/<name>.html of the site, listed under `pages:`
+    /<folder>/...                         the files of pages/<folder>/, listed there too
 
 and only with --control (local_control.py):
 
@@ -24,13 +25,16 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import mimetypes
+import shutil
 import sqlite3
 import time
 from contextlib import closing
+from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from smartcampus_ems.config import AppConfig, load_config
 from smartcampus_ems.local_control import LocalControl, OrderRefused
@@ -117,6 +121,8 @@ class Handler(BaseHTTPRequestHandler):
                 self._send(200, (STATIC / name).read_bytes(), f"{kind}; charset=utf-8")
             elif (name := f"{url.path[1:]}.html") in dict(self.config.pages):
                 self._site_page(name)
+            elif f"{url.path[1:].partition('/')[0]}/" in dict(self.config.pages):
+                self._folder_file(url.path)
             elif url.path == "/api/state":
                 with closing(open_history(self.root)) as conn:
                     self._json(200, state(conn, self.config, self.control is not None))
@@ -148,6 +154,44 @@ class Handler(BaseHTTPRequestHandler):
             self._json(404, {"error": f"pages/{name} is missing"})
             return
         self._send(200, page, "text/html; charset=utf-8")
+
+    def _folder_file(self, path: str) -> None:
+        """A file of a folder of the site, as it is on disk (technical notes, photos, PDF):
+        nothing outside that folder, no hidden file, no list of its content."""
+        folder, _, inside = path[1:].partition("/")
+        base = (self.root / "pages" / folder).resolve()
+        try:
+            wanted = base / unquote(inside)
+            file = wanted.resolve()
+            if not file.is_relative_to(base) or any(p.startswith(".") for p in file.relative_to(base).parts):
+                raise FileNotFoundError
+            if file.is_dir():
+                if not path.endswith("/"):          # relative links need the final /
+                    self.send_response(301)
+                    self.send_header("Location", f"{path}/")
+                    self.send_header("Content-Length", "0")
+                    self.end_headers()
+                    return
+                file /= "index.html"
+            elif path.endswith("/"):
+                raise FileNotFoundError
+            with file.open("rb") as content:
+                info = file.stat()
+                date = formatdate(info.st_mtime, usegmt=True)
+                known = self.headers.get("If-Modified-Since") == date
+                kind = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+                self.send_response(304 if known else 200)
+                if not known:
+                    self.send_header("Content-Type", f"{kind}; charset=utf-8" if kind.startswith("text/") else kind)
+                    self.send_header("Content-Length", str(info.st_size))
+                self.send_header("Last-Modified", date)
+                self._common_headers("no-cache")    # kept by the browser, asked again each time
+                if not known:
+                    shutil.copyfileobj(content, self.wfile)
+        except (OSError, ValueError) as exc:
+            if isinstance(exc, (ConnectionError, TimeoutError)):
+                raise                               # the reader left; no second answer
+            self._json(404, {"error": "not found"})
 
     def do_POST(self) -> None:  # noqa: N802
         self.close_connection = True            # whatever is left of a refused body
@@ -196,11 +240,15 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        self._common_headers("no-store")
+        self.wfile.write(body)
+
+    def _common_headers(self, cache: str) -> None:
+        self.send_header("Cache-Control", cache)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
+        self.send_header("X-Robots-Tag", "noindex, nofollow")   # should a proxy publish the pages
         self.end_headers()
-        self.wfile.write(body)
 
     def log_message(self, fmt: str, *args: Any) -> None:
         log.debug(fmt, *args)

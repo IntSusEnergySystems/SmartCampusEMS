@@ -95,9 +95,16 @@ folder next to `config/`; `deploy/assemble.sh` copies it. List them in `config.y
 ```yaml
 pages:
   - { file: rooms.html, title: Pièces }      # served at /rooms, with a link on every page
+  - { folder: docs, title: Documentation }   # served at /docs/, opens its index.html
 ```
 
-A page is one complete HTML file, in small letters, digits, `-` or `_`. It can use what the
+The menu follows this list, after « État » (and « Commande »): a new section is one more line.
+
+**A folder** is served as it is on disk, for technical notes, photos or manuals: HTML, CSS, images,
+PDF, sub-folders. No hidden file, no list of its content, nothing outside it. Its pages keep their
+own style and menu; give them a link to `/` to come back. The site's `deploy` puts it in `pages/`.
+
+**A page** is one complete HTML file, in small letters, digits, `-` or `_`. It can use what the
 other pages use:
 
 | | |

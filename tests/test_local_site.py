@@ -7,6 +7,7 @@ Run: PYTHONPATH=src python3 -m unittest tests.test_local_site -v
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import shutil
@@ -15,6 +16,7 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 import unittest.mock
@@ -176,6 +178,69 @@ class LocalSiteTest(unittest.TestCase):
         self.assertNotIn("Traceback", journal)
 
 
+class FolderTest(unittest.TestCase):
+    """A folder of the site at /docs/, asked with raw paths: urllib would tidy them."""
+
+    def setUp(self) -> None:
+        from types import SimpleNamespace
+
+        from smartcampus_ems.status_page import make_server
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name) / "site"
+        for name, text in {"docs/index.html": "<p>été</p>", "docs/a b/é.svg": "<svg/>", "docs/a b/index.html": "sub",
+                           "docs/.secret": "no", "other/x.html": "no", "docs2/x.html": "no"}.items():
+            (root / "pages" / name).parent.mkdir(parents=True, exist_ok=True)
+            (root / "pages" / name).write_text(text, encoding="utf-8")
+        (root / "pages" / "docs" / "big.pdf").write_bytes(bytes(range(256)) * 8000)
+        (root / "config.yaml").write_text("no", encoding="utf-8")
+        (root / "pages" / "docs" / "link").symlink_to(root / "config.yaml")
+        server = make_server(SimpleNamespace(root=root, pages=(("docs/", "Notes"),)), 0)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.port = server.server_address[1]
+
+    def ask(self, path: str, **headers: str):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        self.addCleanup(conn.close)
+        conn.putrequest("GET", path, skip_accept_encoding=True)
+        for name, value in headers.items():
+            conn.putheader(name.replace("_", "-"), value)
+        conn.endheaders()
+        reply = conn.getresponse()
+        return reply, reply.read()
+
+    def test_files(self) -> None:
+        for path, kind, body in (("/docs/", "text/html; charset=utf-8", "<p>été</p>".encode()),
+                                 ("/docs/index.html?x=1", "text/html; charset=utf-8", "<p>été</p>".encode()),
+                                 ("/docs/a%20b/%C3%A9.svg", "image/svg+xml", b"<svg/>"),
+                                 ("/docs/a%20b/", "text/html; charset=utf-8", b"sub"),
+                                 ("/docs/big.pdf", "application/pdf", bytes(range(256)) * 8000)):
+            with self.subTest(path):
+                reply, got = self.ask(path)
+                self.assertEqual((reply.status, reply.headers["Content-Type"], got), (200, kind, body))
+                self.assertIn("noindex", reply.headers["X-Robots-Tag"])
+
+    def test_a_folder_needs_its_slash(self) -> None:
+        for path, to in (("/docs", "/docs/"), ("/docs/a%20b", "/docs/a%20b/")):
+            reply, _ = self.ask(path)
+            self.assertEqual((reply.status, reply.headers["Location"]), (301, to))
+
+    def test_a_known_file_is_not_sent_again(self) -> None:
+        first, _ = self.ask("/docs/big.pdf")
+        again, body = self.ask("/docs/big.pdf", If_Modified_Since=first.headers["Last-Modified"])
+        self.assertEqual((again.status, body), (304, b""))
+        self.assertEqual(self.ask("/docs/big.pdf", If_Modified_Since="Thu, 01 Jan 1970 00:00:00 GMT")[0].status, 200)
+
+    def test_nothing_else(self) -> None:
+        for path in ("/docs/none.html", "/docs/.secret", "/docs/link", "/docs/../../config.yaml", "/docs/../other/x.html",
+                     "/docs/%2e%2e/%2e%2e/config.yaml", "/docs/..%2f..%2fconfig.yaml", "/docs//etc/passwd", "/docs/%2fetc%2fpasswd",
+                     "/docs/../docs2/x.html", "/docs2/x.html", "/other/x.html", "/docs/%00", "/docs/" + "x" * 300, "/docs/index.html/"):
+            with self.subTest(path):
+                self.assertEqual(self.ask(path)[0].status, 404)
+
+
 class ChoiceTest(unittest.TestCase):
     def load(self, line: str):
         with tempfile.TemporaryDirectory() as tmp:
@@ -192,6 +257,14 @@ class ChoiceTest(unittest.TestCase):
     def test_an_unknown_transport_is_refused(self) -> None:
         with self.assertRaisesRegex(ValueError, "transport: sqlite.*mqtt, local"):
             self.load("transport: sqlite")
+
+    def test_pages_of_the_site(self) -> None:
+        self.assertEqual(self.load("pages: [{file: rooms.html}, {folder: docs, title: Notes}]").pages,
+                         (("rooms.html", "rooms"), ("docs/", "Notes")))
+        for bad in ("rooms.html", "{file: rooms}", "{folder: ../data}", "{folder: api}", "{folder: .git}",
+                    "{file: a.html, folder: a}", "{title: x}", "{file: a.html}, {folder: a}"):
+            with self.subTest(bad), self.assertRaisesRegex(ValueError, "pages:"):
+                self.load(f"pages: [{bad}]")
 
     def test_mqtt_without_its_library_says_so(self) -> None:
         from smartcampus_ems.transport import mqtt_transport

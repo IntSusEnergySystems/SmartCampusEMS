@@ -5,6 +5,18 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 2.1.0 — 2026-12-24
+
+### Added
+- **A folder of the site on the local pages**: `pages:` in `config.yaml` also takes
+  `{ folder: docs, title: Documentation }`: the files of `pages/docs/` at `/docs/`, with a link in the menu
+  ([docs/local_site.md](docs/local_site.md)). `file:` entries are unchanged.
+- The local pages ask search engines not to list them (`X-Robots-Tag`), should a proxy publish them.
+
+### Production impact
+- Only a site with `transport: local`: update, then restart the pages. Nothing for B49, B52, the web
+  server, the bridge or the database.
+
 ## 2.0.0 — 2026-12-24
 
 Nothing of the campus is left outside the tests. No device is driven differently. 2.0.0 because a
