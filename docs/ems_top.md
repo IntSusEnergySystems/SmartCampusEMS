@@ -5,12 +5,16 @@ ssh -t <edge computer> ems-top
 ```
 
 A console in the manner of `htop`: health of the EMS, read time of each bus,
-powers with their last ten minutes, every channel, the controls, the alerts. It
+every channel, powers with their last ten minutes, the controls, the alerts. It
 reads a file written by the collector, never a device, and sends no setpoint.
+
+It opens on `canaux`: every value the EMS reads, one line each, by device. A site has
+more lines than a screen (B52: 100): scroll, or filter with `/` (a device, a word, a unit).
+The bottom rule tells which lines are shown.
 
 | Key | |
 |---|---|
-| `v`, Tab, `1`…`6` | view: consommateurs, puissances, canaux, contrôles, appareils, alertes |
+| `v`, Tab, `1`…`6` | view: canaux, consommateurs, puissances, contrôles, appareils, alertes |
 | `s` | next sort of this view |
 | `t` | consommateurs: list by size, or tree of the meters |
 | `/` | filter (Enter keeps it, Esc clears it) |
@@ -24,13 +28,13 @@ intervals. Green: an engaged control. `ems MUET`: the collector has not
 finished a cycle for three intervals. The energy column counts from midnight, or
 from the start of the EMS that day (its title says which).
 
-`ems-top --once [--view canaux]` prints one view and exits, without a terminal;
+`ems-top --once [--view consommateurs]` prints one view (`canaux` by default) and exits, without a terminal;
 its exit code is 1 when the EMS is stopped or silent.
 
 ## Consumers
 
 With roles in the site registry, the header shows grid, PV, batteries, chargers
-and house, and the first view lists who uses the power:
+and house, and the view `consommateurs` (key `2`) lists who uses the power:
 
 ```yaml
 devices:

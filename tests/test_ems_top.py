@@ -55,7 +55,7 @@ class RenderTest(unittest.TestCase):
         return lines
 
     def test_powers(self) -> None:
-        lines = self.render(self.good)
+        lines = self.render(self.good, top.State(view="puissances"))
         out = text(lines)
         self.assertIn("test  ems ok  cycle 10 s", out)
         self.assertIn("power · BAT", out)
@@ -63,7 +63,7 @@ class RenderTest(unittest.TestCase):
         self.assertRegex(out, r"power · METER .* [▁-█]{2,}  meter\.power")
         self.assertIn("stratégie ok", out)
         self.assertEqual(style_of(lines, "power · METER"), "")
-        self.assertEqual(style_of(self.render(self.bad), "power · METER"), "bad")
+        self.assertEqual(style_of(self.render(self.bad, top.State(view="puissances")), "power · METER"), "bad")
 
     def test_every_view(self) -> None:
         wanted = {
@@ -83,25 +83,31 @@ class RenderTest(unittest.TestCase):
         snap = copy.deepcopy(self.good)
         for row, value in zip([r for r in snap["readings"] if r["unit"] == "W"], (-50.0, 40.0)):
             row["value"] = value
-        order = [line for line in text(self.render(snap)).splitlines() if "power · " in line]
+        by_power = top.State(view="puissances")
+        order = [line for line in text(self.render(snap, by_power)).splitlines() if "power · " in line]
         self.assertIn("-50", order[0])
         by_name = top.State(view="puissances", sorts={"puissances": 2})
         self.assertEqual(by_name.sort, "nom")
         order = [line for line in text(self.render(snap, by_name)).splitlines() if "power · " in line]
         self.assertTrue(order[0].startswith("power · BAT"))
-        out = text(self.render(snap, top.State(filter="METer")))
+        out = text(self.render(snap, top.State(view="puissances", filter="METer")))
         self.assertIn("power · METER", out)
         self.assertNotIn("power · BAT", out)
         self.assertIn("rien ne contient", text(self.render(snap, top.State(filter="zzz"))))
 
-    def test_the_first_view_depends_on_the_roles(self) -> None:
-        for roles, view in (([], "puissances"), (HOUSE["roles"], "consommateurs")):
-            st = top.State()
-            self.render(dict(self.good, roles=roles), st)
-            self.assertEqual(st.view, view)
-        st = top.State()                        # a site with temperatures only
-        self.render(dict(self.good, readings=[r for r in self.good["readings"] if r["kind"] != "power"]), st)
-        self.assertEqual(st.view, "canaux")
+    def test_opens_on_every_reading(self) -> None:
+        for roles in ([], HOUSE["roles"]):
+            lines = text(self.render(dict(self.good, roles=roles), height=100)).splitlines()
+            shown = [tuple(line.split()[:2]) for line in lines]
+            for r in self.good["readings"]:
+                self.assertIn((r["device"], r["channel"]), shown)
+
+    def test_says_when_rows_do_not_fit(self) -> None:
+        total = len(self.good["readings"])
+        self.assertIn(f"lignes 1–2 sur {total}", text(self.render(self.good, height=8)))
+        self.assertIn(f"lignes {total - 1}–{total} sur {total}",
+                      text(self.render(self.good, top.State(top=10**6), height=8)))
+        self.assertNotIn("lignes", text(self.render(self.good, height=100)))
 
     def test_any_terminal_size(self) -> None:
         for width, height in ((1, 1), (20, 3), (40, 6), (80, 24), (300, 80)):
@@ -119,7 +125,7 @@ class RenderTest(unittest.TestCase):
 
     def test_a_stopped_or_missing_ems_is_obvious(self) -> None:
         self.assertIn("ems ok", text(self.render(self.good, late=29)))
-        late = self.render(self.good, late=600)
+        late = self.render(self.good, top.State(view="puissances"), late=600)
         self.assertIn("ems MUET depuis 10 min", text(late))
         self.assertEqual(style_of(late, "MUET"), "bad")
         self.assertEqual(style_of(late, "power · BAT"), "old")
@@ -237,12 +243,12 @@ class KeysTest(unittest.TestCase):
         return all([top.handle_key(k, st) for k in keys])
 
     def test_keys(self) -> None:
-        st = top.State(view="puissances")
+        st = top.State(view="alertes")
         self.assertTrue(self.press(st, "s", "v", "s", "p", "b", curses.KEY_DOWN, "?", curses.KEY_RESIZE))
         self.assertEqual((st.view, st.sort, st.paused, st.fast, st.top), ("canaux", "âge", True, False, 1))
         self.press(st, "4")
         self.assertEqual((st.view, st.top), ("contrôles", 0))
-        self.press(st, "v", "v", "v", "9")
+        self.press(st, "v", "v", "v", "v", "9")
         self.assertEqual(st.view, "consommateurs")
         self.assertFalse(self.press(st, "q"))
 
@@ -333,7 +339,7 @@ class ConsoleTest(unittest.TestCase):
     def test_once(self) -> None:
         env = {**os.environ, "EMS_SNAPSHOT": str(self.path), "LANG": "C", "LC_ALL": "C"}
         script = [sys.executable, "-W", "ignore", str(ROOT / "scripts/ems-top"), "--once"]
-        done = subprocess.run([*script, "--view", "canaux"], env=env, capture_output=True, timeout=20)
+        done = subprocess.run(script, env=env, capture_output=True, timeout=20)
         self.assertEqual((done.returncode, done.stderr), (0, b""))
         self.assertIn("UNITÉ", done.stdout.decode("utf-8"))
         self.assertNotIn("quitter", done.stdout.decode("utf-8"))

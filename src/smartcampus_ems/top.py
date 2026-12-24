@@ -37,7 +37,8 @@ STALE_MIN_S = 30
 Snapshot = dict[str, Any]
 Line = list[tuple[str, str]]            # (text, style); styles: see Screen.STYLES
 
-VIEWS = ("consommateurs", "puissances", "canaux", "contrôles", "appareils", "alertes")
+# The first one opens: every value the EMS reads.
+VIEWS = ("canaux", "consommateurs", "puissances", "contrôles", "appareils", "alertes")
 SORTS = {
     "consommateurs": ("puissance", "énergie", "nom"),
     "puissances": ("puissance", "énergie", "nom"),
@@ -53,7 +54,7 @@ BARS = "▁▂▃▄▅▆▇█"
 class State:
     """What the keys change."""
 
-    view: str = ""              # "" = the first that has something to show
+    view: str = VIEWS[0]
     sorts: dict[str, int] = field(default_factory=dict)
     filter: str = ""
     typing: bool = False
@@ -439,8 +440,9 @@ def header(snap: Snapshot, st: State, now: float) -> list[Line]:
     return [first, second, roles] if roles else [first, second]
 
 
-def table_lines(table: Table, st: State, width: int, height: int) -> list[Line]:
-    """Title line and the rows that fit; ``st.top`` is brought back in range."""
+def table_lines(table: Table, st: State, width: int, height: int) -> tuple[list[Line], str]:
+    """Title line and the rows that fit, and which ones when some do not;
+    ``st.top`` is brought back in range."""
     fixed = sum(w for _, w, _ in table.columns) + 2 * (len(table.columns) - 1)
     widths = [w or max(12, width - fixed) for _, w, _ in table.columns]
 
@@ -456,7 +458,8 @@ def table_lines(table: Table, st: State, width: int, height: int) -> list[Line]:
     out += [[(text, style)] for style, text in rows[st.top: st.top + room]]
     if not rows:
         out.append([("(aucune ligne)" if not wanted else f"(rien ne contient « {st.filter} »)", "dim")])
-    return out[: max(1, height)]
+    part = f" lignes {st.top + 1}–{st.top + room} sur {len(rows)} " if 0 < room < len(rows) else ""
+    return out[: max(1, height)], part
 
 
 def footer(st: State) -> list[Line]:
@@ -472,19 +475,17 @@ def footer(st: State) -> list[Line]:
 
 def render(snap: Snapshot | None, error: str, st: State, width: int, height: int, now: float) -> list[Line]:
     """The whole screen: ``height`` lines at most, no wider than ``width``."""
-    if snap is not None and not st.view:
-        st.view = ("consommateurs" if snap["roles"] else
-                   "puissances" if any(r["kind"] == "power" for r in snap["readings"]) else "canaux")
     if snap is None:
         lines: list[Line] = [[("ems-top", "title")], [(error, "bad")], [("q quitter", "dim")]]
     else:
         rule: Line = [("─" * width, "dim")]
-        head, foot = header(snap, st, now) + [rule], [rule, *footer(st)]
-        room = height - len(head) - len(foot)
+        head, foot = header(snap, st, now) + [rule], footer(st)
+        room = height - len(head) - len(foot) - 1
         table = TABLES[st.view](snap, st, now)
-        body = table_lines(table, st, width, room) if room > 0 else []
+        body, part = table_lines(table, st, width, room) if room > 0 else ([], "")
         body += [[] for _ in range(room - len(body))]
-        lines = head + body + foot
+        bottom: Line = [("──", "dim"), (part, "title"), ("─" * width, "dim")] if part else rule
+        lines = [*head, *body, bottom, *foot]
     return [cut(line, width) for line in lines[:height]]
 
 
@@ -521,10 +522,10 @@ def handle_key(key: Any, st: State, page: int = 10) -> bool:
     if key in moves:
         st.top += moves[key]
     elif key in ("v", "\t"):
-        st.view, st.top = VIEWS[(VIEWS.index(st.view) + 1) % len(VIEWS) if st.view else 0], 0
+        st.view, st.top = VIEWS[(VIEWS.index(st.view) + 1) % len(VIEWS)], 0
     elif isinstance(key, str) and key.isdigit() and 1 <= int(key) <= len(VIEWS):
         st.view, st.top = VIEWS[int(key) - 1], 0
-    elif key == "s" and st.view:
+    elif key == "s":
         st.sorts[st.view], st.top = st.sorts.get(st.view, 0) + 1, 0
     elif key == "t":
         st.tree, st.top = not st.tree, 0
@@ -643,7 +644,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="ems-top", description="Live console of the EMS (read-only).")
     parser.add_argument("--file", type=Path, default=Path(os.environ.get("EMS_SNAPSHOT") or DEFAULT_SNAPSHOT))
     parser.add_argument("--once", action="store_true", help="print one view and exit")
-    parser.add_argument("--view", choices=VIEWS, default="")
+    parser.add_argument("--view", choices=VIEWS, default=VIEWS[0])
     parser.add_argument("--no-fast", action="store_true", help="do not ask for « Mode rapide »")
     args = parser.parse_args(argv)
     try:

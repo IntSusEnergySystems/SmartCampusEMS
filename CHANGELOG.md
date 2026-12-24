@@ -5,6 +5,15 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Changed
+- **`ems-top` opens on every value the EMS reads** (view `canaux`, now key `1`) instead of the
+  consumers or the powers (keys `2` and `3`, or `--view`). When the list is longer than the
+  screen, the bottom rule says which lines are shown.
+
+### Production impact
+- DB migrations: none. Bridge: none. Web: none. Site changes: none.
+- Edge: update both Pis for the new console; the collector itself does not change.
+
 ## 1.6.0 — 2026-12-23
 
 ### Added
