@@ -711,9 +711,9 @@ the next one waits for a full interval, so one gap can last up to two minutes. H
 |---|---|---|
 | E1 | `transport: local`, SQLite store with averages, LOGO! driver, read-only status page ([local_site.md](docs/local_site.md)) | done (1.7.0) |
 | E2 | control page of the local site, its own (owner's choice of 2026-12-24, not the campus pages) | in 1.8.0; not used by the house yet: it has nothing to control |
-| E3 | zone thermostats | open |
+| E3 | zone thermostats ([thermostats.md](docs/thermostats.md)) | dry run in 1.9.0; driving the valves waits for E4 and the guard relay |
 | E4 | heartbeat output and systemd watchdog | open; needed before a relay is driven |
-| E5 | script editor and versions, daily statistics, in SQLite; the views « Vue d'ensemble » and « Zones » come with the devices and with E3 | open |
+| E5 | script editor and versions, daily statistics, in SQLite; the view « Vue d'ensemble » comes with the devices, in the house's repository | open |
 | E6 | a login, before the pages are opened to the local network | open |
 
 The house (a private site: heat pump, Siemens LOGO! controllers, thermostats,
@@ -755,6 +755,20 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
   and a local host name, so that another web site cannot send one.
 - An order for a control under automatic control is refused: the EMS would answer « done »
   and keep the setpoint asleep.
+
+**E3, decisions of 2026-12-24:**
+- Dry run first (owner's choice): the module has no way to an output, and refuses a
+  configuration that names one, so that nobody believes a valve is driven.
+- The owner asked that this repository stay generic, each site's specifics and web interface
+  being in the private repositories. So the rooms and their page are in the house's repository;
+  this one got the general means, `pages:`. The status and control pages stay here: they
+  are filled from the configuration and name nothing.
+- Measured and simulated rooms use different channels: no simulated value can end up in the
+  history of a real probe.
+- An unreadable switch counts as open (reduced), an unknown temperature opens the room.
+- Summer, a lost sensor and an open window do not wait for the minimum times.
+- Left for the step that drives: forcing a room until an hour, a strategy that shifts a
+  setpoint, the zones view of `ems-top`, preheating.
 
 **`ems-top`, decisions of 2026-12-23** (specification: the house's software page, § 9.6):
 - Off unless `snapshot_path:` is set, on every site.

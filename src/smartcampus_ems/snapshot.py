@@ -29,6 +29,7 @@ from typing import Any
 from smartcampus_ems import __version__
 from smartcampus_ems.channels import Channel, undeclared
 from smartcampus_ems.roles import role_table
+from smartcampus_ems.thermostats import DEVICE
 
 log = logging.getLogger(__name__)
 
@@ -165,7 +166,8 @@ class SnapshotMixin:
         self._snapshot_path = self.config.snapshot_path
         if self._snapshot_path is None:
             return
-        self._channel_log = ChannelLog({d.dkey: driver.channels() for d, driver in self._drivers})
+        self._channel_log = ChannelLog({d.dkey: driver.channels() for d, driver in self._drivers}
+                                       | {DEVICE: self._thermostats.channels()})
         self._roles = role_table(self.config, self._driver_map)
         self._snapshot_cycle: dict[str, Any] | None = None
         self._snapshot_failed = False

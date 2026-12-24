@@ -191,6 +191,7 @@ class SchedulerMixin:
         started = time.monotonic()
         readings, held, polled, skipped = self._read_cycle()
         readings.extend(self._signal_readings())
+        readings.extend(self._thermostats.update(readings + held))
         self._remember_values(readings)
         if self._live_active():
             self._live_block = self._live_snapshot(readings + held)
@@ -209,6 +210,7 @@ class SchedulerMixin:
         )
         alerts.extend(self._manual_alerts.active())
         alerts.extend(self._strategy_alerts())
+        alerts.extend(self._thermostats.alerts())
         duration = time.monotonic() - started
         self._snapshot_after_cycle(readings, health, alerts, duration)
         now = time.monotonic()

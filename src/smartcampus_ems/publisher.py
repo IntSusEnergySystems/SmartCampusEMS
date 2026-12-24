@@ -99,7 +99,7 @@ class PublisherMixin:
         publish = getattr(self._mqtt, "publish_catalogue", None)
         try:
             self._catalogue_done = publish is None or publish(
-                build_catalogue(self.config, self._driver_map, (self._dayahead, self._household)))
+                build_catalogue(self.config, self._driver_map, (self._dayahead, self._household, self._thermostats)))
         except Exception:
             self._catalogue_done = True
             log.exception("Catalogue not published")
@@ -156,7 +156,10 @@ class PublisherMixin:
             log.exception("Override sync error")
             return
 
-        core = (snapshot, self._strategy_core())
+        if self._thermostats.enabled:
+            self._thermostats.decide()          # a setting may just have changed
+        rooms = self._thermostats.block()
+        core = (snapshot, self._strategy_core(), rooms)
         now = time.monotonic()
         running = self._strategy is not None and self._pilot is not None
         # The mirror is republished on any change, and — while a strategy runs
@@ -175,6 +178,8 @@ class PublisherMixin:
             # status rides the EXISTING mirror — no new topic, no bridge change,
             # no migration. Consumers skip keys starting with "_".
             payload_setpoints["_strategy"] = strategy_block
+        if rooms is not None:
+            payload_setpoints["_thermostats"] = rooms       # reserved key, like _strategy
         if self._live_block is not None and self._live_active():
             # Reserved key, like _strategy: the readings of the last fast
             # cycle for the overview pages (live burst) — never stored as rows.

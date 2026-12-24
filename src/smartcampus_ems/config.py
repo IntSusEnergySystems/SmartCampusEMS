@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -11,6 +12,7 @@ import yaml
 
 from smartcampus_ems.alerts import AlertRule, parse_alert_rules
 from smartcampus_ems.roles import check_roles, parse_roles
+from smartcampus_ems.thermostats import ThermostatConfig, parse_thermostats
 
 
 def ems_root() -> Path:
@@ -201,6 +203,10 @@ class AppConfig:
     snapshot_path: Path | None = None
     # One of TRANSPORTS. "local": SQLite files in data/ (local_store.py), no `mqtt:`.
     transport: str = "mqtt"
+    # Room thermostats, calculated only (thermostats.py). None = the site has none.
+    thermostats: ThermostatConfig | None = None
+    # Pages the site brings itself, in its pages/ folder (status_page.py): file, title.
+    pages: tuple[tuple[str, str], ...] = ()
     root: Path = field(default_factory=Path)
 
 
@@ -225,6 +231,17 @@ def control_items(control: dict[str, Any] | None) -> list[dict[str, Any]]:
 def _load_yaml(path: Path) -> dict[str, Any]:
     with path.open(encoding="utf-8") as fh:
         return yaml.safe_load(fh) or {}
+
+
+def _site_pages(raw: Any) -> tuple[tuple[str, str], ...]:
+    """``pages: [{ file: rooms.html, title: Rooms }]``"""
+    pages = []
+    for entry in raw or []:
+        name = str(entry.get("file") or "") if isinstance(entry, dict) else ""
+        if not re.fullmatch(r"[a-z0-9_-]+\.html", name) or name == "commande.html":
+            raise ValueError(f"pages: {entry!r} needs `file:`, the name of an .html file of pages/")
+        pages.append((name, str(entry.get("title") or name.removesuffix(".html"))))
+    return tuple(pages)
 
 
 def load_config(config_path: Path | None = None) -> AppConfig:
@@ -378,5 +395,7 @@ def load_config(config_path: Path | None = None) -> AppConfig:
         realtime=realtime,
         snapshot_path=_rooted(raw["snapshot_path"], "") if raw.get("snapshot_path") else None,
         transport=transport,
+        thermostats=parse_thermostats(dev_raw.get("thermostats"), {d.dkey for d in devices}),
+        pages=_site_pages(raw.get("pages")),
         root=root,
     )

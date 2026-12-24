@@ -33,6 +33,7 @@ from smartcampus_ems.config import load_config  # noqa: E402
 from smartcampus_ems.drivers import create_driver  # noqa: E402
 from smartcampus_ems.publisher import PublisherMixin  # noqa: E402
 from smartcampus_ems.signals import DayAheadService, HouseholdProfileService  # noqa: E402
+from smartcampus_ems.thermostats import Thermostats  # noqa: E402
 
 REGISTRY = {
     "devices": [
@@ -125,6 +126,7 @@ class PublishTest(unittest.TestCase):
         c = PublisherMixin()
         c.config, c._driver_map = site(REGISTRY)
         c._dayahead, c._household = SIGNALS
+        c._thermostats = Thermostats(None, Path("unused"))
         c._mqtt = transport
         return c
 

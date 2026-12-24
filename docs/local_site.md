@@ -87,6 +87,26 @@ written there ([ems_control.md](ems_control.md), "Other kinds of controls"). For
   as could anyone with an account there. Orders sent from another web site open in the same
   browser are refused. Do not forward the port to a network before a login exists.
 
+## Pages of the site
+
+What describes one site belongs in that site's repository. Its own pages go in a `pages/`
+folder next to `config/`; `deploy/assemble.sh` copies it. List them in `config.yaml`:
+
+```yaml
+pages:
+  - { file: rooms.html, title: Pièces }      # served at /rooms, with a link on every page
+```
+
+A page is one complete HTML file, in small letters, digits, `-` or `_`. It can use what the
+other pages use:
+
+| | |
+|---|---|
+| `/page.css` | colours (light and dark), tables, buttons, cards |
+| `/page.js` | `get(url)`, `post(url, body)`, `heading(state, '/rooms')`, `el`, `svg`, `fmt`, `ago`, `stamp` |
+| `/api/state`, `/api/series` | last values, alerts, thermostats; curves |
+| `/api/control`, `/api/order`, `/api/cancel` | only with `--control` |
+
 ## Example
 
 [tests/fixtures/sites/local](../tests/fixtures/sites/local) is a complete site with two

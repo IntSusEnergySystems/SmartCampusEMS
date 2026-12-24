@@ -3,3 +3,5 @@ site: local
 transport: local
 poll_interval_s: 60
 snapshot_path: run/snapshot.json
+pages:                    # the site's own pages, in pages/
+  - { file: rooms.html, title: Pièces }

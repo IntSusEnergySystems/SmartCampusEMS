@@ -60,7 +60,7 @@ class LocalSiteTest(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
-        shutil.copytree(SITE / "config", self.root / "config")
+        shutil.copytree(SITE, self.root, dirs_exist_ok=True)
         self.logo = FakeLogo()
         self.addCleanup(self.logo.close)
         self.logo.set_sensor(1, 19.25)
@@ -108,7 +108,9 @@ class LocalSiteTest(unittest.TestCase):
 
         shown = {(r["device"], r["channel"]): r for r in state["readings"]}
         self.assertEqual(sorted(shown), [("base1", "am1"), ("base1", "am2"), ("base1", "am3"),
-                                         ("base1", "q2"), ("base2", "am8")])
+                                         ("base1", "q2"), ("base2", "am8"),
+                                         *(("thermostats", c) for c in ("attic_open", "attic_present", "attic_setpoint",
+                                                                        "attic_temperature", "living_open", "living_setpoint"))])
         tank = shown["base1", "am1"]
         self.assertEqual((tank["label"], tank["device_label"], tank["unit"]), ("Ballon tampon", "Base 1", "°C"))
         self.assertAlmostEqual(tank["value"], 19.7, delta=0.06)        # with its offset
@@ -142,11 +144,31 @@ class LocalSiteTest(unittest.TestCase):
         wait_for(lambda: self.status(off)[0] == "done")
         wait_for(lambda: self.logo.memory[1064] == 0b100)
 
+        # The rooms: decided and shown, a setting changed from the page, no relay moved.
+        rooms = {r["id"]: r for r in self.get("/api/state")["thermostats"]["rooms"]}
+        self.assertEqual([(r["temperature"], r["open"], r["setpoint"], r["simulated"]) for r in rooms.values()],
+                         [(tank["value"], tank["value"] <= 19.7, 20.0, False), (15.0, True, 20.0, True)])
+        with urllib.request.urlopen(f"http://127.0.0.1:{self.web_port}/rooms", timeout=5) as reply:
+            self.assertIn(b"s.thermostats.rooms", reply.read())
+        self.assertEqual(self.get("/api/state")["pages"], [{"path": "/rooms", "title": "Pièces"}])
+        order.data = json.dumps({"thermostats": {"room": "living", "comfort": 40}}).encode()
+        with self.assertRaises(urllib.error.HTTPError) as refused:
+            urllib.request.urlopen(order, timeout=5)
+        self.assertEqual(refused.exception.code, 400)
+        refused.exception.close()
+        order.data = json.dumps({"thermostats": {"season": "summer"}}).encode()
+        with urllib.request.urlopen(order, timeout=5) as reply:
+            season = json.load(reply)["id"]
+        wait_for(lambda: self.status(season) == ("done", "saison : summer"))
+        wait_for(lambda: [r["open"] for r in self.get("/api/state")["thermostats"]["rooms"]] == [False, False])
+        self.assertEqual(self.logo.memory[1064], 0b100)
+
         console = subprocess.run(
             [sys.executable, ROOT / "scripts" / "ems-top", "--once", "--file", self.root / "run" / "snapshot.json"],
             capture_output=True, text=True, timeout=20, env={**os.environ, "PYTHONIOENCODING": "utf-8"})
         self.assertEqual(console.returncode, 0, console.stdout + console.stderr)
         self.assertIn("Ballon tampon", console.stdout)
+        self.assertIn("Séjour : consigne", console.stdout)
 
         ems.terminate()
         self.assertEqual(ems.wait(timeout=10), 0)

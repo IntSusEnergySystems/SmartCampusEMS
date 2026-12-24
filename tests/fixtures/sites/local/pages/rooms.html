@@ -1,0 +1,8 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>EMS</title><link rel="stylesheet" href="/page.css"></head><body><main>
+<header><h1 id="site">EMS</h1></header><nav id="nav"></nav><ul id="rooms"></ul>
+</main><script src="/page.js"></script><script>
+'use strict';
+get('/api/state').then(s=>{heading(s,'/rooms');
+  $('rooms').replaceChildren(...s.thermostats.rooms.map(r=>el('li',r.label+' : '+fmt(r.temperature,'°C')+(r.open?', chaufferait':''))))});
+</script></body></html>

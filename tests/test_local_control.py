@@ -126,6 +126,10 @@ class OrderTest(Site):
                 self.control.order({**target, **body}, self.conn)
         self.assertEqual(self.queue(), [])
 
+    def test_no_thermostat_here(self) -> None:
+        with self.assertRaisesRegex(OrderRefused, "aucun thermostat"):
+            self.control.order({"thermostats": {"season": "away"}}, self.conn)
+
     def test_a_planned_order_waits_and_can_be_withdrawn_once(self) -> None:
         at = int(time.time()) + 3600
         number = self.control.order({**PUMP, "mode": "on", "at": at}, self.conn)

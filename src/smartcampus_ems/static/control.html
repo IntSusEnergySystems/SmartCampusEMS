@@ -96,7 +96,7 @@ async function follow(id,said){
 let lastOrders=[];
 function orderRow(o,controls){
   const c=controls.find(x=>x.device===o.device&&(x.control===(o.params.control||'')||!o.params.control)),p=o.params,tr=el('tr');
-  let text=o.command==='none'?'Rendre la main':o.command==='pilot'?(p.pilot==='auto'?'Passer en automatique':'Passer en manuel')
+  let text=o.command==='thermostats'?Object.values(p).join(' '):o.command==='none'?'Rendre la main':o.command==='pilot'?(p.pilot==='auto'?'Passer en automatique':'Passer en manuel')
     :p.value==null?(c?word(c,o.command):o.command):(o.command==='discharge'?'−':'')+fmt(p.value,c?c.unit:'');
   if(p.duration_s)text+=(DURATIONS.find(d=>d[0]===p.duration_s)||[0,'pendant '+Math.round(p.duration_s/60)+' min'])[1].replace(/^/,' ');
   if(p.target_soc!=null)text+=`, arrêt à ${p.target_soc} %`;
@@ -104,7 +104,7 @@ function orderRow(o,controls){
   const last=el('td');
   if(o.status==='pending')last.append(button('Annuler',async()=>{try{await post('/api/cancel',{id:o.id})}catch(e){alert(e.message)}refresh()}));
   const status=el('td',STATUS[o.status]||o.status);if(o.status==='failed')status.append(el('div',o.result,'bad'));
-  tr.append(el('td',stamp(o.created)),el('td',c?c.label:o.device),el('td',text),status,last);return tr}
+  tr.append(el('td',stamp(o.created)),el('td',c?c.label:o.command==='thermostats'?'Thermostats':o.device),el('td',text),status,last);return tr}
 
 async function refresh(){
   let state,data;

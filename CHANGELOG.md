@@ -5,6 +5,18 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- **Room thermostats, in dry run**: a `thermostats:` block in the device registry makes the EMS
+  work out, record and show what each room would ask for. Nothing is driven, and a room that names
+  an output is refused. Rooms without a probe can be simulated.
+  [docs/thermostats.md](docs/thermostats.md).
+- **Pages of the site**: a local site brings its own pages in `pages/`, listed under `pages:` in
+  `config.yaml`. The page of the rooms is such a page: none is in this repository.
+
+### Production impact
+- DB migrations: none. Bridge: none. Web: none. Site changes: none.
+- Edge: nothing for a site without `thermostats:` or `pages:` (B49, B52).
+
 ## 1.8.0 — 2026-12-24
 
 ### Added

@@ -9,10 +9,11 @@ const fmt=(v,unit)=>v==null?'—':v.toLocaleString('fr-BE',{maximumFractionDigit
 const ago=s=>s<90?s+' s':s<5400?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' j';
 const stamp=t=>new Date(t*1000).toLocaleString('fr-BE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 async function get(url){const r=await fetch(url);const b=await r.json();if(!r.ok)throw new Error(b.error||r.status);return b}
-// The title, and the links when this computer accepts orders.
+// The title, and the links: the control page when this computer accepts orders, the site's own pages.
 function heading(state,here){
   $('site').textContent=document.title=state.site+' — EMS';
-  $('nav').replaceChildren(...(state.control?[['/','État'],['/commande','Commande']]:[]).map(([to,text])=>{
+  const links=[['/','État'],...(state.control?[['/commande','Commande']]:[]),...state.pages.map(p=>[p.path,p.title])];
+  $('nav').replaceChildren(...(links.length>1?links:[]).map(([to,text])=>{
     const a=el('a',text);a.href=to;if(to===here)a.setAttribute('aria-current','page');return a}));
 }
 // An order: the header is what the server asks to know that it comes from this page.

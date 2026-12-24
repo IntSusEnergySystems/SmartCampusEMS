@@ -43,6 +43,7 @@ One cycle: read the buses in parallel → aggregates, alerts → strategy → ov
 | `drivers/` | one file per device type: `CHANNELS`, `read()`, `controls()` (with the `kind` of each: power, switch, temperature, mode), `execute()` |
 | `drivers/modbus_map.py`, `maps/` | devices that are only read, described by a register map (YAML) instead of code |
 | `override.py`, `setpoint_hold.py` | manual setpoints: file format, holding, expiry, release |
+| `thermostats.py` | room thermostats, calculated only; drives nothing |
 | `strategy/`, `signals/` | the site script `step(ems)` and its inputs (prices, simulated house) |
 | `snapshot.py`, `top.py` | the local state file and the `ems-top` console that reads it |
 | `channels.py`, `roles.py`, `catalogue.py` | what a channel is; what a device is for the site (`role:`, `parent:`); both, published for the database |

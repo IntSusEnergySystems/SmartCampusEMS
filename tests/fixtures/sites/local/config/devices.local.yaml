@@ -20,3 +20,9 @@ alerts:
     devices: all
     severity: warning
     message: "{unreachable} base(s) sur {total} : {names}"
+
+# Calculated only: what each room would ask for (docs/thermostats.md).
+thermostats:
+  rooms:
+    - { id: living, label: Séjour, sensor: base1/am1 }
+    - { id: attic, label: Grenier, simulated: { start: 15 } }

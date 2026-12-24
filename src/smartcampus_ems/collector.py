@@ -46,6 +46,7 @@ from smartcampus_ems.strategy.model import PILOT_AUTO, Request
 from smartcampus_ems.strategy.pilot import PilotManager
 from smartcampus_ems.strategy.registry import build_control_index, describe_index
 from smartcampus_ems.strategy.runtime import StrategyRuntime
+from smartcampus_ems.thermostats import Thermostats
 from smartcampus_ems.transport.local import LocalTransport
 from smartcampus_ems.transport.mqtt_transport import MqttTransport
 from smartcampus_ems.transport.ssh_transport import SshTransport
@@ -223,6 +224,7 @@ class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin, SnapshotMix
             root = config.config_path.parent.parent
         self._dayahead = build_signal_service((config.signals or {}).get("dayahead"), root)
         self._household = build_household_service((config.signals or {}).get("household"), root)
+        self._thermostats = Thermostats(config.thermostats, root / "data" / "thermostats.yaml")
 
     def _mac_devices(self) -> list[tuple[DeviceConfig, Driver]]:
         return [(d, dr) for d, dr in self._drivers if d.mac]

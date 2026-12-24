@@ -15,6 +15,7 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
+from smartcampus_ems.command_handler import EMS_PSEUDO_DEVICE
 from smartcampus_ems.config import AppConfig, control_items
 from smartcampus_ems.drivers import create_driver
 from smartcampus_ems.local_store import CommandQueue
@@ -30,6 +31,7 @@ from smartcampus_ems.strategy.model import (
     setpoint_value,
 )
 from smartcampus_ems.strategy.registry import build_control_index
+from smartcampus_ems.thermostats import Settings
 
 MAX_DELAY_S = 7 * 86400         # how far ahead an order can be planned
 MAX_DURATION_S = 31 * 86400
@@ -59,6 +61,9 @@ class LocalControl:
         self._devices = {d.dkey: d for d in controlled}
         self._items = {(d.dkey, str(item.get("id") or "")): item
                        for d in controlled for item in control_items(d.control)}
+        self._thermostats = Settings(
+            config.root / "data" / "thermostats.yaml",
+            [room.id for room in config.thermostats.rooms]) if config.thermostats else None
         self._queue = CommandQueue(config.root / "data" / "control.sqlite")
 
     def close(self) -> None:
@@ -135,6 +140,8 @@ class LocalControl:
 
     def order(self, body: dict[str, Any], history: sqlite3.Connection) -> int:
         """Check an order and queue it; its number in the queue."""
+        if "thermostats" in body:
+            return self._thermostat_order(body)
         unknown = set(body) - KEYS
         if unknown:
             raise OrderRefused(f"champ inconnu : {', '.join(sorted(unknown))}")
@@ -157,6 +164,17 @@ class LocalControl:
         if mode != "none":
             params |= self._limits(info, body, value)
         return self._queue.add(self._site, info.device, mode, params, self._execute_at(body))
+
+    def _thermostat_order(self, body: dict[str, Any]) -> int:
+        """``{"thermostats": {season}}`` or ``{"thermostats": {room, comfort, …}}``"""
+        params = body["thermostats"]
+        if self._thermostats is None or len(body) != 1 or not isinstance(params, dict):
+            raise OrderRefused("aucun thermostat sur ce site" if self._thermostats is None else "ordre illisible")
+        try:
+            self._thermostats.plan(params)
+        except ValueError as exc:
+            raise OrderRefused(str(exc)) from exc
+        return self._queue.add(self._site, EMS_PSEUDO_DEVICE, "thermostats", params)
 
     def _held_and_pilot(self, history: sqlite3.Connection) -> tuple[dict[str, Any], dict[str, str] | None]:
         row = history.execute("SELECT setpoints FROM ems_setpoint WHERE site = ?", (self._site,)).fetchone()

@@ -25,6 +25,13 @@ class AssembleTests(unittest.TestCase):
             self.assertTrue((ems / "deploy" / "assemble.sh").is_file())
             self.assertTrue((ems / "config" / "devices.b49.yaml").is_file())
 
+            # A site with its own pages, and nothing else changes.
+            site = ROOT / "tests" / "fixtures" / "sites" / "local"
+            other = Path(tmp) / "other"
+            subprocess.run(["bash", str(ASSEMBLE), str(ROOT), str(site), str(other)], check=True)
+            self.assertEqual({p.name for p in (other / "EMS").iterdir()} - set(top), {"pages"})
+            self.assertTrue((other / "EMS" / "pages" / "rooms.html").is_file())
+
             # Non-empty output directory must be refused.
             rc = subprocess.run(
                 ["bash", str(ASSEMBLE), str(ROOT), str(ROOT), str(out)],

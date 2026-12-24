@@ -5,6 +5,7 @@
     /                                     readings, active alerts, curves
     /api/state                            latest value of every channel, active alerts
     /api/series?device=&channel=&hours=   averaged curve (about 600 points at most)
+    /<name>                               pages/<name>.html of the site, listed under `pages:`
 
 and only with --control (local_control.py):
 
@@ -34,6 +35,7 @@ from urllib.parse import parse_qs, urlsplit
 from smartcampus_ems.config import AppConfig, load_config
 from smartcampus_ems.local_control import LocalControl, OrderRefused
 from smartcampus_ems.local_store import TIERS
+from smartcampus_ems.thermostats import describe
 
 log = logging.getLogger("smartcampus_ems.status_page")
 
@@ -64,17 +66,23 @@ def state(conn: sqlite3.Connection, config: AppConfig, control: bool = False) ->
     alerts = conn.execute(
         f"SELECT severity, message, {_epoch('opened_at')} FROM ems_alerts"
         " WHERE site = ? AND status = 'active' ORDER BY opened_at", (config.site,)).fetchall()
-    return {
+    body = {
         "site": config.site,
         "now": int(time.time()),
         "poll_s": config.poll_interval_s,
         "control": control,
+        "pages": [{"path": "/" + name.removesuffix(".html"), "title": title} for name, title in config.pages],
         "readings": [
             {"device": d, "device_label": name, "channel": c, "label": label or "", "ts": ts, "value": v, "unit": u or ""}
             for d, name, c, label, ts, v, u in rows
         ],
         "alerts": [{"severity": s, "message": m, "since": t} for s, m, t in alerts],
     }
+    if config.thermostats:
+        row = conn.execute("SELECT setpoints FROM ems_setpoint WHERE site = ?", (config.site,)).fetchone()
+        mirror = json.loads(row[0]).get("_thermostats") if row else None
+        body["thermostats"] = describe(config.thermostats, mirror or {}, {(r[0], r[2]): (r[5], r[4]) for r in rows})
+    return body
 
 
 def series(conn: sqlite3.Connection, config: AppConfig, device: str, channel: str, hours: float) -> dict[str, Any]:
@@ -107,6 +115,8 @@ class Handler(BaseHTTPRequestHandler):
             if url.path in files:
                 name, kind = files[url.path]
                 self._send(200, (STATIC / name).read_bytes(), f"{kind}; charset=utf-8")
+            elif (name := f"{url.path[1:]}.html") in dict(self.config.pages):
+                self._site_page(name)
             elif url.path == "/api/state":
                 with closing(open_history(self.root)) as conn:
                     self._json(200, state(conn, self.config, self.control is not None))
@@ -130,6 +140,14 @@ class Handler(BaseHTTPRequestHandler):
                 self._json(404, {"error": "not found"})
         except sqlite3.Error as exc:
             self._json(503, {"error": f"history unavailable: {exc}"})
+
+    def _site_page(self, name: str) -> None:
+        try:
+            page = (self.root / "pages" / name).read_bytes()
+        except OSError:
+            self._json(404, {"error": f"pages/{name} is missing"})
+            return
+        self._send(200, page, "text/html; charset=utf-8")
 
     def do_POST(self) -> None:  # noqa: N802
         self.close_connection = True            # whatever is left of a refused body

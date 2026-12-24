@@ -60,7 +60,8 @@ def build_catalogue(
         channels[agg.target_channel] = replace(spec, unit=agg.unit or spec.unit)
     for signal in signals:
         if signal.enabled and signal.publish_device:
-            devices.setdefault(signal.publish_device, _entry("signals"))["channels"] |= signal.channels()
+            entry = _entry("signals", getattr(signal, "publish_label", ""))
+            devices.setdefault(signal.publish_device, entry)["channels"] |= signal.channels()
     for held in role_table(config, drivers):
         devices[held["device"]]["roles"].append(
             {k: held[k] for k in ("role", "channel", "sign", "label")})

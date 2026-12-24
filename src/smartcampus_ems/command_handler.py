@@ -320,6 +320,7 @@ class CommandHandlerMixin:
         ``script_get``     return the live script text (result field)
         ``script_reload``  re-read the file / clear a suspension
         ``script_status``  return the runtime status as JSON
+        ``thermostats``    season or setpoints of the room thermostats
         ``burst``          real-time mode only: poll the `burst: true` devices
                            fast for ``params.seconds`` (docs/realtime.md)
         """
@@ -342,6 +343,9 @@ class CommandHandlerMixin:
                 f"rafale : {len(self._burst_drivers)} appareil(s) toutes les "
                 f"{_BURST_INTERVAL_S:.0f} s pendant {seconds:.0f} s",
             )
+            return
+        if mode == "thermostats":
+            self._on_thermostats(params, feedback)
             return
         if self._strategy is None:
             feedback("failed", "la stratégie du site est désactivée (strategy.enabled)")
@@ -378,6 +382,19 @@ class CommandHandlerMixin:
             feedback("done", json.dumps(block)[:60000])
             return
         feedback("failed", f"unknown site command {mode!r}")
+
+    def _on_thermostats(self, params: dict[str, Any], feedback: Any) -> None:
+        """``_ems``/``thermostats``: the season, or the setpoints of a room."""
+        if not self._thermostats.enabled:
+            feedback("failed", "aucun thermostat sur ce site")
+            return
+        try:
+            done = self._thermostats.settings.change(params)
+        except (OSError, ValueError) as exc:
+            feedback("failed", str(exc))
+            return
+        self._wake.set()                        # decided again at once
+        feedback("done", done)
 
     # ------------------------------------------- live burst (real-time mode)
 
