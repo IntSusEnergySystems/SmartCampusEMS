@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.8.0 — 2026-12-24
+
 ### Added
 - **Control page for a site on one computer**: `python -m smartcampus_ems.status_page --control`
   adds the page « Commande »: powers, switches, temperatures and modes, held for a time or until
