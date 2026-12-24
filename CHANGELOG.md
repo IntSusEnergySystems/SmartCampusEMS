@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.6.1 — 2026-12-24
+
 ### Changed
 - **`ems-top` opens on every value the EMS reads** (view `canaux`, now key `1`) instead of the
   consumers or the powers (keys `2` and `3`, or `--view`). When the list is longer than the

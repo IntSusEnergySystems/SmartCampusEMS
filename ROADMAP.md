@@ -34,6 +34,7 @@ Contents:
 | R3c catalogue (1.4.0) | released; **deployed 2026-12-23** (migration, web, bridge, both Pis) |
 | R3d pages from configuration, R3e demo site, repeated commands fixed (1.5.0) | released; **deployed 2026-12-23** (web 13:09, both Pis 14:20) |
 | R4 register maps, R5 kinds of controls (1.6.0) | released 2026-12-23; **deployed** (web 2026-12-23 16:16, both Pis 2026-12-24 08:13 and 08:15) |
+| `ems-top` opens on every value (1.6.1) | released 2026-12-24; not on the Pis yet |
 | E: the house | running since 2026-12-23 from its private repository; **on 1.6.0 with `ems-top` since 2026-12-24 08:25** (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
@@ -80,6 +81,7 @@ and the Eniris box twice (one read each); each came back by itself.
    ([history](docs/history/ROADMAP_phases_A-C.md), "After the cut-over").
 2. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
+3. ⛔ 1.6.1 on both Pis (`--pi-only`, `--b52-pi-only`): only `ems-top` changes.
 
 ---
 
