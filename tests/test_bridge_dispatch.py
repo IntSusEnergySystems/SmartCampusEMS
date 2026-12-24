@@ -6,11 +6,11 @@ The bridge's MySQL connection runs with autocommit off. Under REPEATABLE READ
 a SELECT inside an open transaction keeps reading the snapshot taken at its
 first read — so without a commit after the poll, a row inserted later stayed
 invisible until the next telemetry flush committed (up to ~30 s, measured on
-production 2026-10-20, docs/realtime.md §6). The fake connection below
+production 2026-10-20). The fake connection below
 reproduces exactly that snapshot rule.
 
-T-STALE: a command more than command_max_age_s overdue is refused, not sent
-(decision D9). The SQL that measures the age is tested in test_bridge_sql.py.
+T-STALE: a command more than command_max_age_s overdue is refused, not sent.
+The SQL that measures the age is tested in test_bridge_sql.py.
 
 Run: python3 -m unittest discover -s EMS/tests -v
 """

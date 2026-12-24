@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Contract every device driver must respect (T-DRV, ROADMAP R0 step 3).
+"""Contract every device driver must respect (T-DRV).
 
 Runs for every type in DRIVER_TYPES: a new driver is covered as soon as it is
 registered, and must then get a sample configuration in SAMPLES below.

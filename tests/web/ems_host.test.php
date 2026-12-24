@@ -1,6 +1,6 @@
 <?php
 /**
- * Test host adapter for B5 PHP API contract tests (T-WEB-1, T-WEB-2).
+ * Test host adapter for the PHP API contract tests (T-WEB-1, T-WEB-2).
  */
 $cost = [
     'vat'     => 0.21,

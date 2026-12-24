@@ -2,7 +2,7 @@
 
 One thermostat per room: the EMS works out whether the room asks for heat, records it and
 shows it. **In this version nothing is driven.** The module knows no output, and a room that
-names one stops the EMS at its start. Driving valves comes with a heartbeat (ROADMAP § 8, E4).
+names one stops the EMS at its start. Driving valves needs a guard relay first ([heartbeat.md](heartbeat.md)).
 
 Off unless the device registry (`devices.<site>.yaml`) has a `thermostats:` block:
 

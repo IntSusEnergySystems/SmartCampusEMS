@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Roles in the site registry (T-CAT, ROADMAP R3b).
+"""Roles in the site registry (T-CAT).
 
 Run: PYTHONPATH=src python3 -m unittest tests.test_roles -v
 """

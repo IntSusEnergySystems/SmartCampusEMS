@@ -1,4 +1,4 @@
--- Deterministic relative-time fixtures for B5 PHP API contract tests.
+-- Deterministic relative-time fixtures for PHP API contract tests.
 -- Loaded after sql/mysql/migrations/*.sql.
 -- Every device/channel row uses INSERT IGNORE so migrations never collide.
 

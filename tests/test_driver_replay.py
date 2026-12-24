@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Replay recorded device exchanges through the drivers (T-REPLAY, ROADMAP R0).
+"""Replay recorded device exchanges through the drivers (T-REPLAY).
 
 Each file of tests/fixtures/registers/<type>/ holds the requests one real
 driver.read() made and what the device answered, captured by

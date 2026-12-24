@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The exact bytes every driver sends (T-WIRE, ROADMAP R2): each read, and each
+"""The exact bytes every driver sends (T-WIRE): each read, and each
 mode of each control with a few values, on a fake TCP connection.
 
 Compared with tests/golden/driver_requests.txt, recorded with the drivers of

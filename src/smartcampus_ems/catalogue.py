@@ -1,5 +1,5 @@
 """The catalogue of a site: its devices, what each is for the site, and what
-their channels mean (ROADMAP R3c).
+their channels mean.
 
 Published once, retained, on ``smartcampus/<site>/catalogue``; the bridge
 stores it in ``ems_devices`` and ``ems_channels``. A new device then needs its

@@ -1,4 +1,4 @@
-"""Read-only Modbus devices described by a register map instead of code (ROADMAP R4).
+"""Read-only Modbus devices described by a register map instead of code.
 
 A new meter model is one file, ``maps/<name>.yaml``, and one recorded read
 (``tools/capture_registers.py``). In the site registry::

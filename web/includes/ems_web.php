@@ -87,7 +87,7 @@ function ems_channel_ref(string $ref): array
 const EMS_NODE_ROLES = ['pv' => 'pv', 'grid' => 'grid', 'battery' => 'battery', 'house' => 'house',
                         'car' => 'ev', 'chargers' => 'ev'];
 
-/** The devices of the site by role, as its collector published them (ROADMAP R3c). */
+/** The devices of the site by role, as its collector published them. */
 function ems_site_roles(PDO $pdo, string $site): array
 {
     $stmt = $pdo->prepare('SELECT dkey, roles FROM ems_devices WHERE site = ? AND active = 1 AND roles IS NOT NULL ORDER BY dkey');

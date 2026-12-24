@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T-MAP: register maps (ROADMAP R4).
+"""T-MAP: register maps.
 
 `eem_ma371` against the real recordings is in tests/test_driver_replay.py. Here:
 every map of the repository is sound and has a recording, and a second meter needs

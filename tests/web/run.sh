@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# B5 runner: apply migrations + fixtures, launch 6 PHP servers, run test_api.py,
+# PHP API contract tests: apply migrations + fixtures, launch 6 PHP servers, run test_api.py,
 # then the parity test: the import's web code (the code in production before
 # the split) against this checkout in the production layout, both on
 # smartcampus stubs (make_docroots.sh), compared strictly by
@@ -119,7 +119,7 @@ show_logs() {
 rc=0
 EMS_MYSQL_CNF="$CNF" EMS_MYSQL_DB="$MYSQL_DB" python3 "$HERE/test_api.py" || rc=1
 
-# Changed since the import (R3d: no site in the code; R5: other kinds of controls; D11: no campus name). What these files show is
+# Changed since the import (no site in the code, other kinds of controls, no campus name). What these files show is
 # compared with the import by tests/test_web_pages.py.
 REWRITTEN=(/control{b49,b52}/ /control{b49,b52}/overview.html /controlb49/script.html /monitoring/
            /assets/js/{ems-control,ems-overview,ems-script,monitoring}.js /assets/css/ems-{control,overview}.css)

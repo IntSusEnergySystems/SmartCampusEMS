@@ -27,7 +27,7 @@ class House:
 
 @register("demo_boiler")
 class DemoBoiler(Driver):
-    """One control of each kind that is not a power (ROADMAP R5)."""
+    """One control of each kind that is not a power."""
 
     AT_REST = {"pump": 0, "room": 18.0, "program": "off"}
     CHANNELS = {"room": Channel("°C", "Température", "temperature"),

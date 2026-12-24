@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""B5 PHP API contract tests (T-WEB-1..5); T-WEB-6 (parity) runs in run.sh.
+"""PHP API contract tests (T-WEB-1..5); T-WEB-6 (parity) runs in run.sh.
 
 No golden files: the fixtures are relative to the current time, so a golden
 would change with the hour. The reference is the old web code instead, served

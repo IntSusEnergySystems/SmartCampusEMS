@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generic MySQL migration runner (ROADMAP.md, step B3).
+# Generic MySQL migration runner.
 #
 # Usage:
 #   sql/mysql/apply.sh --dir <migrations dir> --stamps <stamp dir> \

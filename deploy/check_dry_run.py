@@ -16,10 +16,10 @@ Lines that never change file content are always accepted:
 Deletions (`*deleting path`) are refused under `src/` and `config/`, for
 `scripts/*.py` and for `requirements.txt` (code or site files the Pi runs, or
 a file that exists only on the Pi). Other deletions are accepted: the Pis hold
-files they never run (ROADMAP § 3). The same holds for
+files they never run. The same holds for
 `cannot delete non-empty directory: path` messages.
 
-Mode `parity` (default; ROADMAP B6, C0 step 9): content changes are refused,
+Mode `parity` (default, before a deployment: docs/releasing.md): content changes are refused,
 except
   - new files deploy/{assemble.sh,push_pi.sh,push_server.sh,check_dry_run.py};
   - files whose name ends in .md;

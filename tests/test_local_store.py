@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T-LOCAL: storage and transport of a site that runs on one computer (ROADMAP E1).
+"""T-LOCAL: storage and transport of a site that runs on one computer.
 
 Run: PYTHONPATH=src python3 -m unittest tests.test_local_store -v
 """

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T-DEMO: a site nobody wrote code for, from its devices to its pages (ROADMAP R3e).
+"""T-DEMO: a site nobody wrote code for, from its devices to its pages.
 
 The real collector, broker, bridge, database, PHP and page scripts; only the
 devices are simulated (tests/fixtures/sites/demo/house.py). The site is three

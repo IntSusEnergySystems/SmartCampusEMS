@@ -1,12 +1,12 @@
 # Working on SmartCampusEMS
 
-[README.md](README.md) says what it is and where things are; the top of
-[ROADMAP.md](ROADMAP.md) says what is deployed and what comes next.
+[README.md](README.md) says what it is and where things are;
+[docs/architecture.md](docs/architecture.md) gives the contracts, the reasons and the open points.
 
 ## Rules
 
 1. **This repository is public.** No password, key, host name, SSH alias or user
-   name, not even in a comment: write `<PLACEHOLDERS>` (ROADMAP § 3). `tools/test.sh`
+   name, not even in a comment: write `<PLACEHOLDERS>` ([list](docs/releasing.md)). `tools/test.sh`
    checks it; run it before every push.
 2. **Production is off limits** (two edge Pis, web/database server) unless the
    owner says "go" for that action in the conversation. Read-only checks are fine.
@@ -21,11 +21,11 @@
 ## Commands
 
 ```bash
-tools/test.sh                                              # everything that runs locally, ~20 s
+tools/test.sh                                              # everything that runs locally, ~1 min
 PYTHONPATH=src python3 -m unittest tests.test_buses -v     # one test module
 ```
 
-CI adds PHP, MySQL and Python 3.11 to 3.14. The version is in
+CI adds PHP, MySQL and Python 3.11 to 3.14; [tests/README.md](tests/README.md) says what each test guarantees. The version is in
 `src/smartcampus_ems/__init__.py` only.
 
 ## Code map (`src/smartcampus_ems/`)

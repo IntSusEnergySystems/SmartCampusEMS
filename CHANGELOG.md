@@ -1,9 +1,16 @@
 # Changelog
 
-Every release lists its production impact (ROADMAP.md, § 11): database
+Every release lists its production impact ([docs/releasing.md](docs/releasing.md)): database
 migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
+
+Documentation only.
+
+- ROADMAP.md is finished and removed. What lasts is in [docs/architecture.md](docs/architecture.md) (contracts, choices,
+  limits, open points), [docs/releasing.md](docs/releasing.md) (production, releases, database) and
+  [tests/README.md](tests/README.md). The step numbers of older entries (R3c, B8, D9…) were those of that file.
+- `tools/test.sh` also checks the size of the functions, as CI does.
 
 ## 2.2.1 — 2026-12-24
 

@@ -1,4 +1,4 @@
-"""What each device is for the site: grid meter, PV, battery… (ROADMAP R3b).
+"""What each device is for the site: grid meter, PV, battery…
 
 In the site registry, all optional:
 

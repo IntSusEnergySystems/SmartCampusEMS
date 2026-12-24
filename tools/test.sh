@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Every check that runs on a workstation, in one command. CI runs the same
-# checks plus the MySQL and PHP ones (ROADMAP.md, step B2).
+# checks plus the MySQL and PHP ones.
 #
 #   tools/test.sh
 set -euo pipefail
@@ -8,6 +8,9 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 echo "==> Python tests"
 PYTHONPATH=src python3 -m unittest discover -s tests
+
+echo "==> Size of the functions"
+python3 tools/check_sizes.py
 
 echo "==> JavaScript syntax"
 if command -v node >/dev/null; then

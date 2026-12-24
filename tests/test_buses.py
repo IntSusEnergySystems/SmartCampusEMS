@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Buses (ROADMAP R2): which devices share one, reads in parallel over the
+"""Buses: which devices share one, reads in parallel over the
 buses and one by one on a bus, `interval_s`, MAC follow-up per bus.
 
 Run: PYTHONPATH=src python3 -m unittest tests.test_buses -v

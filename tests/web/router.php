@@ -1,6 +1,6 @@
 <?php
 /**
- * Router for PHP's built-in server in B5 contract tests.
+ * Router for PHP's built-in server in the contract tests.
  * Maps /control<site>/... to web/control/... without modifying
  * $_SERVER['REQUEST_URI'], so ems_control_site() detects the site from the URL.
  */

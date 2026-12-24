@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T-CTRL: the kinds of controls (ROADMAP R5).
+"""T-CTRL: the kinds of controls.
 
 The `control:` blocks of B49 and B52 give the controls recorded in
 tests/golden/controls.json before the kinds existed. After an INTENDED change only:

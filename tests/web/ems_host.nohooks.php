@@ -1,6 +1,6 @@
 <?php
 /**
- * No-hooks test host adapter for B5 (T-WEB-3).
+ * No-hooks test host adapter (T-WEB-3).
  */
 return [
     'site_config_dir' => dirname(__DIR__) . '/fixtures/sites/campus/config',

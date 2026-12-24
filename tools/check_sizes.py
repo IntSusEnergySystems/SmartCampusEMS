@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""No function longer than 80 lines in the collector modules (ROADMAP R1 step 3).
+"""No function longer than 80 lines in the collector modules.
 
 Counts from ``def`` to the last line, docstring included.
 """

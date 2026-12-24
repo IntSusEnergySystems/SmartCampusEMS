@@ -136,6 +136,8 @@ class Driver(ABC):
         return False
 
     def execute(self, command: str, params: dict[str, Any]) -> str:
+        """Apply a command to the device. Check the bounds of the value here: the pages check
+        those of the site file, but an order from the override file passes no page."""
         raise NotImplementedError(f"{self.device.dkey} does not support command {command!r}")
 
     def beat(self) -> None:

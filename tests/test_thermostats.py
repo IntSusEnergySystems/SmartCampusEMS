@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T-THERMO: the room thermostats, scenarios on a fake clock (ROADMAP E3).
+"""T-THERMO: the room thermostats, scenarios on a fake clock.
 
 Run: PYTHONPATH=src python3 -m unittest tests.test_thermostats -v
 """

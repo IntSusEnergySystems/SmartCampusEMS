@@ -1,4 +1,4 @@
-"""What a channel is: unit, label, kind, sign convention (ROADMAP R3a).
+"""What a channel is: unit, label, kind, sign convention.
 
 Each driver declares its channels once, in ``CHANNELS``; labels and signs are
 in French because the pages and ``ems-top`` show them as they are.

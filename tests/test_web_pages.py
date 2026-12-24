@@ -3,9 +3,9 @@
 The page scripts run in node on a small simulated browser (tests/web/pages/),
 with the layouts PHP makes of tests/fixtures/sites/campus/config/web.<site>.yaml.
 The references in tests/fixtures/pages/ were recorded on 2026-12-23 from the
-code that still held the two sites in its scripts (ROADMAP R3d): the pages must
+code that still held the two sites in its scripts: the pages must
 not change when their definitions move elsewhere. Those of the control page are of
-the same day, from the code before the kinds of controls (R5).
+the same day, from the code before the kinds of controls.
 
 A page changed on purpose? Look at the differences the test prints, then:
     EMS_PAGES_RECORD=1 PYTHONPATH=src python3 -m unittest tests.test_web_pages

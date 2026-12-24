@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Before/after snapshots of the EMS web pages and their JSON API.
 
-Used to prove that a deployment changed nothing visible (ROADMAP.md: staging
-test B8 and cut-over C). It only sends GET requests to the URLs listed in the
+Used to prove that a deployment changed nothing visible (docs/releasing.md).
+It only sends GET requests to the URLs listed in the
 file given with --urls (kept by the site; tests/web/urls.txt is an example); that list must never contain a URL that changes
 state (no POST, no `burst`, no script `command`).
 
@@ -14,7 +14,7 @@ state (no POST, no `burst`, no script `command`).
     # compare two snapshots; exit 1 if they differ
     python3 tools/web_snapshot.py compare snap/before snap/after
 
-    # STRICT: two servers side by side (staging, ROADMAP B8), e.g. the code in
+    # STRICT: two servers side by side (staging), e.g. the code in
     # production and the candidate, both reading the same database. Every URL
     # is fetched from A and B in parallel (so slow endpoints with live `ts`
     # fields do not drift apart); bodies must be identical (JSON: after masking

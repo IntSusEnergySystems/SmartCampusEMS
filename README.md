@@ -7,7 +7,8 @@ and control.
 
 **Status:** in production on two sites since 2026-12-22 (B49, a domestic lab, and
 B52, a university building); a third site, a house without server, MQTT or MySQL,
-runs since 2026-12-23 (reading only). What is released, deployed and next: top of [ROADMAP.md](ROADMAP.md).
+runs since 2026-12-23 (reading only). Releases: [CHANGELOG.md](CHANGELOG.md).
+Each site's repository records what it runs.
 
 ## Where to start
 
@@ -26,7 +27,8 @@ runs since 2026-12-23 (reading only). What is released, deployed and next: top o
 | make sure the site is safe when the EMS stops (guard relay, watchdog) | [docs/heartbeat.md](docs/heartbeat.md) |
 | install or run the server side | [server/README.md](server/README.md), [docs/hosting.md](docs/hosting.md) |
 | understand the stored data | [docs/monitoring_data_strategy.md](docs/monitoring_data_strategy.md) |
-| release or deploy | [ROADMAP.md](ROADMAP.md) § 11, [CHANGELOG.md](CHANGELOG.md), then the site's own deploy script |
+| understand the parts, the contracts and the reasons; see the known limits and open points | [docs/architecture.md](docs/architecture.md) |
+| release, deploy, or change the database | [docs/releasing.md](docs/releasing.md), then the site's own deploy script |
 
 ## How it works
 
@@ -81,14 +83,15 @@ tools/test.sh
 
 It runs the Python tests, checks the JavaScript (and PHP, if installed) syntax,
 and scans the repository for anything that must not be published.
+[tests/README.md](tests/README.md) says what each test guarantees.
 
 ## How a site uses this repository
 
 A site keeps its own (private) repository with its device registry
 (`devices.<site>.yaml`), its configuration samples and its control strategies,
 and includes this repository at a pinned release tag (git submodule). The
-deployment assembles the two. ROADMAP.md, § 2, describes both sides and the
-contracts between them.
+deployment assembles the two. [docs/architecture.md](docs/architecture.md) describes both sides and
+the contracts between them.
 
 ## Licence
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""T-LOCAL-CTRL: orders from the page of a local site (ROADMAP E2): what is accepted,
+"""T-LOCAL-CTRL: orders from the page of a local site: what is accepted,
 what is refused, who may send one, and what the device receives.
 
 The simulated devices of the demo site, the real collector and the real page server,

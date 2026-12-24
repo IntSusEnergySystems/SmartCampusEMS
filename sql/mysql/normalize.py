@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Normalise a mysqldump --no-data --triggers output for deterministic diffs.
 
-Rules (ROADMAP.md, step B3), in order:
+Rules, in order:
   1. Drop lines starting with '--', and lines that are a whole
      '/*!NNNNN SET ... */;' statement (header/footer session settings).
   2. Unwrap remaining version comments and keep their content

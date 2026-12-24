@@ -6,11 +6,11 @@ This repository is PUBLIC. Run this before every push (CI runs it too):
     python3 tools/check_public.py            # exit 1 on any FAIL finding
     python3 tools/check_public.py --warn     # also list WARN findings
     python3 tools/check_public.py --strict   # exit 1 also on any WARN not allowlisted
-                                             # (CI and pushes, from ROADMAP step B1 on)
+                                             # (CI and pushes)
 
 FAIL = a secret (password, key, token, password hash). Never push with one.
 WARN = private infrastructure (server names, SSH logins, tunnel ports). The
-owner decides once which of these may stay (ROADMAP.md, step B1); accepted
+owner decides once which of these may stay; accepted
 lines are listed in tools/public_allowlist.txt as "path:text-fragment".
 
 Known secrets (e.g. the control-page password) are NEVER written in this
@@ -106,7 +106,7 @@ def main() -> int:
             for secret in known:
                 # A secret that is also an ordinary word (today the control-page
                 # password equals the server name) only counts on a line that
-                # talks about credentials. Rotate such passwords (ROADMAP B1).
+                # talks about credentials. Rotate such passwords.
                 if re.search(rf"(?<![A-Za-z0-9.]){re.escape(secret)}(?![A-Za-z0-9])(?!\.squoilin)", line) \
                         and CREDENTIAL_CONTEXT.search(line):
                     fails += 1

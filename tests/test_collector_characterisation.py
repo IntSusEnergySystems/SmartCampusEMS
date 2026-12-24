@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What the collector does today, second by second (T-CHAR, ROADMAP R1 step 1).
+"""What the collector does today, second by second (T-CHAR).
 
 Runs the real Collector.run() loop on a fake site with a fake clock, and
 compares everything that leaves it (device reads and writes, telemetry,

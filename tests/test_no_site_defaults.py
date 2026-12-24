@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Server and Pi names are settings without a default (ROADMAP R0 step 6).
+"""Server and Pi names are settings without a default.
 
 A tool started without them must say so and touch nothing: before 1.0.1 it
 silently acted on the B49 Pi.

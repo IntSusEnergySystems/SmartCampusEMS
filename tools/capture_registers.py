@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Record what one ``driver.read()`` exchanges with a real device, as a test
-fixture for ``tests/test_driver_replay.py`` (ROADMAP R0 steps 1 and 2).
+fixture for ``tests/test_driver_replay.py``.
 
 READ-ONLY: during a capture every Modbus write function and every HTTP method
 other than GET raises, so a driver that tried to command the device would fail

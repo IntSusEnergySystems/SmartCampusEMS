@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The catalogue a collector publishes (T-CAT, ROADMAP R3c). How the bridge
+"""The catalogue a collector publishes (T-CAT). How the bridge
 stores it: test_bridge_sql.py.
 
 Run: PYTHONPATH=src python3 -m unittest tests.test_catalogue -v
