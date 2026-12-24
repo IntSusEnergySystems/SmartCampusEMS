@@ -429,6 +429,9 @@ def header(snap: Snapshot, st: State, now: float) -> list[Line]:
         state = snap["strategy"]["state"]
         broken = state in ("error", "suspended", "missing")
         first += [("  stratégie ", ""), (clean(state), "bad" if broken else "")]
+    if beats := snap.get("heartbeat"):          # absent from the file of an older EMS
+        lost = [clean(b["device"]) for b in beats if not b["ok"]]
+        first.append((f"  battement ✗ {', '.join(lost)}", "bad") if lost else ("  battement ✓", "on"))
     first.append((time.strftime("  %H:%M:%S", time.localtime(snap["ts"])), "dim"))
     second: Line = []
     for bus in snap["buses"]:

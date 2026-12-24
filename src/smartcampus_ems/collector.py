@@ -5,6 +5,7 @@ holds their state. The work is split over the modules it inherits from:
 - ``command_handler.py``  commands from the server
 - ``publisher.py``        telemetry, spool, setpoint mirror
 - ``readings.py``         device reads, health, aggregates (functions)
+- ``heartbeat.py``        signs of life: guard relay, systemd
 - ``snapshot.py``         the local state file of ``ems-top`` (optional)
 
 Here: construction, MAC → IP follow-up, the site strategy.
@@ -32,6 +33,7 @@ from smartcampus_ems.config import (
 from smartcampus_ems.drivers import create_driver
 from smartcampus_ems.drivers.base import Driver
 from smartcampus_ems import arp
+from smartcampus_ems.heartbeat import Heartbeat, Watchdog
 from smartcampus_ems.override import OverrideManager
 from smartcampus_ems.publisher import PublisherMixin
 from smartcampus_ems.readings import apply_aggregates  # noqa: F401 — imported from here by the tests
@@ -135,6 +137,8 @@ class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin, SnapshotMix
             self._init_strategy(config)
         self._init_signals(config)
         self._init_snapshot()
+        self._heartbeat = Heartbeat(driver for _, driver in self._drivers)
+        self._watchdog = Watchdog()
 
         self._mqtt.subscribe_commands(self._on_command)
         # Consecutive polls where a device returned only nulls → triggers a

@@ -42,6 +42,7 @@ One cycle: read the buses in parallel → aggregates, alerts → strategy → ov
 | `readings.py`, `buses.py`, `modbus.py`, `arp.py` | reading devices; one bus per address; following IP changes |
 | `drivers/` | one file per device type: `CHANNELS`, `read()`, `controls()` (with the `kind` of each: power, switch, temperature, mode), `execute()` |
 | `drivers/modbus_map.py`, `maps/` | devices that are only read, described by a register map (YAML) instead of code |
+| `heartbeat.py` | guard relay and systemd watchdog ([docs/heartbeat.md](docs/heartbeat.md)) |
 | `override.py`, `setpoint_hold.py` | manual setpoints: file format, holding, expiry, release |
 | `thermostats.py` | room thermostats, calculated only; drives nothing |
 | `strategy/`, `signals/` | the site script `step(ems)` and its inputs (prices, simulated house) |

@@ -127,8 +127,30 @@ class LogoDriverTest(unittest.TestCase):
         with self.assertRaises(S7Error):
             self.driver(outputs=[1]).execute("q1_on", {})
 
+    def test_heartbeat(self) -> None:
+        """Toggled, after the relays are at rest; no order can reach it."""
+        self.logo.memory[1064] = 0b1
+        driver = self.driver(rtd=[], outputs=[1], heartbeat=7)
+        self.assertTrue(driver.beats)
+        with self.assertRaisesRegex(S7Error, "at rest"):
+            driver.beat()
+        self.assertEqual(driver.read(), [("q1", 0, "")])
+        seen = []
+        for _ in range(3):
+            driver.beat()
+            seen.append(self.logo.memory[1064])
+        self.assertEqual(seen, [0b1000000, 0, 0b1000000])
+        self.assertEqual(list(driver.controls()), ["q1"])
+        with self.assertRaises(ValueError):
+            driver.execute("q7_on", {})
+        self.logo.frozen_outputs = True
+        with self.assertRaises(S7Error):
+            driver.beat()
+        self.assertFalse(self.driver().beats)
+
     def test_configuration_errors(self) -> None:
-        for bad in ({"sensors": {"am5": None}}, {"sensors": {"t1": None}}, {"outputs": [21]}, {"rtd": [9]}):
+        for bad in ({"heartbeat": 21}, {"heartbeat": True}, {"heartbeat": "q7"}, {"heartbeat": 7, "outputs": [7]},
+                    {"sensors": {"am5": None}}, {"sensors": {"t1": None}}, {"outputs": [21]}, {"rtd": [9]}):
             with self.subTest(bad), self.assertRaises(ValueError):
                 self.driver(**bad)
 

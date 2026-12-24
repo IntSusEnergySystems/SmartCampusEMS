@@ -41,6 +41,8 @@ class Driver(ABC):
     # Role (roles.py) -> the power channel that carries it, and the factor that
     # brings it to the common sign convention. "*" = any other role.
     ROLE_CHANNELS: dict[str, tuple[str, int]] = {}
+    # True for a device with an output that a guard relay watches (heartbeat.py).
+    beats = False
 
     def __init__(self, device: DeviceConfig) -> None:
         self.device = device
@@ -135,6 +137,10 @@ class Driver(ABC):
 
     def execute(self, command: str, params: dict[str, Any]) -> str:
         raise NotImplementedError(f"{self.device.dkey} does not support command {command!r}")
+
+    def beat(self) -> None:
+        """Toggle the heartbeat output. Raises when the device did not take it."""
+        raise NotImplementedError(f"{self.device.dkey} has no heartbeat")
 
     def hold_refresh_s(self) -> float | None:
         """Per-device setpoint rewrite interval (seconds), or None for the global default.

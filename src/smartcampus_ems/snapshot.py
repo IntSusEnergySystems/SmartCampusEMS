@@ -240,6 +240,7 @@ class SnapshotMixin:
             "roles": self._roles,
             "controls": self._snapshot_controls(),
             "strategy": self._snapshot_strategy(),
+            "heartbeat": self._heartbeat.describe(),
             "alerts": [{k: a.get(k) for k in ("id", "severity", "message")} for a in cycle["alerts"]],
         }
 

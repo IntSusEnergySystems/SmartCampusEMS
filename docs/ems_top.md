@@ -107,6 +107,7 @@ added; removing or renaming one changes `format`. Times are Unix seconds.
 | `roles` | `role`, `device`, `channel`, `sign` (factor to the common convention), `label`, `parent` |
 | `controls` | every control: `device`, `control`, `label`, `pilot`, `applied` (null = free) |
 | `strategy` | `state`, `errors`, `last_error`; null when off |
+| `heartbeat` | devices that a guard relay watches ([heartbeat.md](heartbeat.md)): `device`, `ok`, `last` (last beat, null = none yet); empty when none |
 | `alerts` | active ones: `id`, `severity`, `message` |
 
 `today_kwh` is computed from the powers read each minute, and starts again when

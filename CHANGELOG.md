@@ -5,6 +5,13 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- **Heartbeat for a guard relay**: `heartbeat: <output>` in the options of a LOGO! toggles that output
+  every minute, only while the full cycles succeed. A relay that watches it takes over when the EMS
+  stops deciding. Shown in `ems-top`, with an alert when it fails ([docs/heartbeat.md](docs/heartbeat.md)).
+- **systemd watchdog**: with `WatchdogSec=` in the unit, systemd restarts an EMS whose main loop is
+  stuck. Without it, nothing changes.
+
 ## 2.1.0 — 2026-12-24
 
 ### Added

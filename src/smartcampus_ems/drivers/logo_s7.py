@@ -10,14 +10,15 @@ program leaves the outputs free.
       inputs:               # digital inputs worth recording
         i1: {label: "Presence, ground floor"}
       outputs: []           # relays the EMS may drive; empty = read-only device
+      heartbeat: 7          # output toggled every minute for a guard relay (docs/heartbeat.md)
 
 Rules:
   * Every RTD channel is published at each reading. Without a sensor, or out of
     range (cut wire, short circuit), it reads null.
   * A plausible temperature on a channel that is not declared is announced once
     in the journal: a newly wired sensor shows up by itself.
-  * Only the relays listed in ``outputs`` are ever written. They are put at rest
-    once, at the first successful contact after a start.
+  * Only the relays listed in ``outputs``, and the heartbeat, are ever written. They are put at rest
+    once, at the first successful contact after a start; the heartbeat waits for that.
 """
 
 from __future__ import annotations
@@ -67,6 +68,11 @@ class LogoS7Driver(Driver):
             raise ValueError(f"{device.dkey}: sensors must be on RTD channels (rtd: {self._rtd})")
         if any(not 1 <= n <= 20 for n in self._outputs):
             raise ValueError(f"{device.dkey}: outputs must be 1..20")
+        self._heartbeat = opts.get("heartbeat")
+        self.beats = self._heartbeat is not None
+        if self.beats and (type(self._heartbeat) is not int or not 1 <= self._heartbeat <= 20
+                           or self._heartbeat in self._outputs):
+            raise ValueError(f"{device.dkey}: heartbeat must be an output (1..20) that is not in `outputs`")
         self._rest_pending = bool(self._outputs)
         self._seen: set[int] = set()
         self._reachable = False
@@ -158,6 +164,16 @@ class LogoS7Driver(Driver):
         finally:
             plc.close()
         return f"Q{n}={wanted}" + ("" if changed else " (unchanged)")
+
+    def beat(self) -> None:
+        if self._rest_pending:
+            raise S7Error("outputs not put at rest yet")
+        plc = self._connect()
+        try:
+            n = self._heartbeat
+            self._write_output(plc, n, 1 - _bit(plc.read(VB_Q, 3), n))
+        finally:
+            plc.close()
 
     @staticmethod
     def _write_output(plc: S7Client, n: int, wanted: int) -> bool:

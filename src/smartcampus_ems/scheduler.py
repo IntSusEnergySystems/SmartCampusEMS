@@ -16,6 +16,7 @@ from typing import Any
 from smartcampus_ems.alerts import evaluate_alerts
 from smartcampus_ems.config import DeviceConfig
 from smartcampus_ems.drivers.base import Driver
+from smartcampus_ems.heartbeat import Heartbeat, Watchdog
 from smartcampus_ems.publisher import build_telemetry_payload
 from smartcampus_ems.readings import apply_aggregates, collect_readings, device_health
 
@@ -60,6 +61,9 @@ class SchedulerMixin:
     _burst_drivers: tuple[tuple[DeviceConfig, Driver], ...] = ()
     # One worker per bus; None (a single bus): everything on the main thread.
     _bus_pool: Executor | None = None
+    # Nothing to beat, nobody to tell, unless __init__ finds otherwise.
+    _heartbeat = Heartbeat()
+    _watchdog = Watchdog({})
 
     def _live_active(self) -> bool:
         return time.monotonic() < self._live_until
@@ -211,6 +215,7 @@ class SchedulerMixin:
         alerts.extend(self._manual_alerts.active())
         alerts.extend(self._strategy_alerts())
         alerts.extend(self._thermostats.alerts())
+        alerts.extend(self._heartbeat.alerts())
         duration = time.monotonic() - started
         self._snapshot_after_cycle(readings, health, alerts, duration)
         now = time.monotonic()
@@ -250,8 +255,11 @@ class SchedulerMixin:
             started = time.monotonic()
             try:
                 self._poll_once()
+                self._heartbeat.cycle_ok = True
             except Exception:
+                self._heartbeat.cycle_ok = False
                 log.exception("Poll cycle error")
+            self._give_signs_of_life()      # here too: slow cycles may leave no pause
             # The interval is read AFTER the cycle: a strategy that called
             # ems.set_interval() this cycle takes effect on the very next
             # sleep (see docs/ems_strategy.md § cadence). It is re-read on
@@ -262,6 +270,7 @@ class SchedulerMixin:
                 self._burst_next = time.monotonic() + _BURST_INTERVAL_S
             while self._running and time.monotonic() < started + self._cycle_interval():
                 deadline = started + self._cycle_interval()
+                self._give_signs_of_life()
                 self._apply_override()
                 self._setpoint_hold.refresh_due(self._driver_map)
                 if self._realtime:
@@ -272,12 +281,11 @@ class SchedulerMixin:
                 remaining_poll = deadline - time.monotonic()
                 if remaining_poll <= 0:
                     break
-                nxt = self._setpoint_hold.next_sleep_s(self._driver_map)
+                waits = [remaining_poll, self._setpoint_hold.next_sleep_s(self._driver_map),
+                         self._heartbeat.wait_s(), self._watchdog.wait_s()]
                 if self._realtime:
-                    burst = self._burst_wait_s()
-                    if burst is not None:
-                        nxt = burst if nxt is None else min(nxt, burst)
-                chunk = remaining_poll if nxt is None else min(nxt, remaining_poll)
+                    waits.append(self._burst_wait_s())
+                chunk = min(w for w in waits if w is not None)
                 if chunk <= 0:
                     continue
                 # Interruptible sleep: an MQTT control command sets the wake
@@ -286,6 +294,10 @@ class SchedulerMixin:
                     self._wake.clear()
 
         self._stop_services()
+
+    def _give_signs_of_life(self) -> None:
+        self._watchdog.feed()
+        self._heartbeat.tend()
 
     def _start_services(self) -> None:
         self._mqtt.connect()

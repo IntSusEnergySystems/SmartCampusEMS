@@ -23,6 +23,7 @@ runs since 2026-12-23 (reading only). What is released, deployed and next: top o
 | watch a site live in a terminal (`ems-top`) | [docs/ems_top.md](docs/ems_top.md) |
 | run a site on one computer, without server or MQTT | [docs/local_site.md](docs/local_site.md) |
 | calculate what each room asks for (thermostats, dry run) | [docs/thermostats.md](docs/thermostats.md) |
+| make sure the site is safe when the EMS stops (guard relay, watchdog) | [docs/heartbeat.md](docs/heartbeat.md) |
 | install or run the server side | [server/README.md](server/README.md), [docs/hosting.md](docs/hosting.md) |
 | understand the stored data | [docs/monitoring_data_strategy.md](docs/monitoring_data_strategy.md) |
 | release or deploy | [ROADMAP.md](ROADMAP.md) § 11, [CHANGELOG.md](CHANGELOG.md), then the site's own deploy script |
