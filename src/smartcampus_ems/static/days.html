@@ -7,6 +7,7 @@
 <nav id="nav"></nav>
 <div class="bar"><h2>Jour par jour</h2><div class="ranges" id="ranges"></div></div>
 <div id="charts"></div>
+<p class="muted" id="left"></p>
 </main>
 <script src="/page.js"></script><script>
 'use strict';
@@ -75,6 +76,7 @@ async function draw(){
   // Not wider than what there is, but a week at least.
   const weekAgo=new Date(at(d.to)-6*DAY).toISOString().slice(0,10),from=all.length?[weekAgo,all[0]].sort()[0]:d.from;
   $('when').textContent=all.length?'Jusqu’à '+long(all.at(-1)):'';
+  $('left').textContent=d.left_out.length?'Sans courbe, car mesuré moins d’une heure par jour (entrée sans sonde ?) : '+d.left_out.join(', '):'';
   $('charts').replaceChildren(...(d.channels.length?d.channels.map(c=>card(c,from,d.to)):[el('p','Rien encore : un jour s’ajoute peu après 2 h du matin, une fois terminé.','muted')]))}
 function setRange(n){count=n;for(const b of $('ranges').children)b.setAttribute('aria-pressed',+b.dataset.n===n);draw()}
 for(const [n,t] of RANGES){const b=el('button',t);b.type='button';b.dataset.n=n;b.onclick=()=>setRange(n);$('ranges').append(b)}

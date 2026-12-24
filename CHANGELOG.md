@@ -5,6 +5,15 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 2.2.1 — 2026-12-24
+
+### Fixed
+- Page « Jours »: an input without a probe, which gives a false reading now and then, no longer gets a
+  chart. Channels without a single day of one hour of readings are only named under the charts.
+
+### Production impact
+- As 2.2.0, which was not installed anywhere.
+
 ## 2.2.0 — 2026-12-24
 
 What a site on one computer lacked before it drives anything. Everything is off until configured, except

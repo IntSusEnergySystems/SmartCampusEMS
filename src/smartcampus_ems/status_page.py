@@ -54,6 +54,7 @@ log = logging.getLogger("smartcampus_ems.status_page")
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_HOURS = 24 * 366
 MAX_DAYS = 366
+MIN_HOURS = 1.0
 POINTS = 600
 MAX_BODY = 4096
 FILES = {"/": ("status.html", "text/html"), "/jours": ("days.html", "text/html"), "/page.css": ("page.css", "text/css"),
@@ -118,7 +119,9 @@ def series(conn: sqlite3.Connection, config: AppConfig, device: str, channel: st
 
 
 def days(conn: sqlite3.Connection, config: AppConfig, count: int) -> dict[str, Any]:
-    """The last `count` days: for each channel, [day, figures] (local_store.day_figures)."""
+    """The last `count` days: for each channel, [day, figures] (local_store.day_figures).
+    An open input gives a false reading now and then: a channel without a single day of
+    MIN_HOURS is only named, in `left_out`."""
     yesterday = date.today() - timedelta(days=1)
     first = yesterday - timedelta(days=count - 1)
     known = {(d, c): (name, label or "", unit or "", kind or "") for d, name, c, label, unit, kind in conn.execute(
@@ -130,12 +133,15 @@ def days(conn: sqlite3.Connection, config: AppConfig, count: int) -> dict[str, A
             (config.site, first.isoformat())):
         for channel, figures in json.loads(stats).items():
             found.setdefault((device, channel), []).append([day, figures])
-    out = []
+    out, left_out = [], []
     for (device, channel), rows in sorted(found.items()):
         name, label, unit, kind = known.get((device, channel), (device, "", "", ""))
+        if all(figures["hours"] < MIN_HOURS for _, figures in rows):
+            left_out.append(f"{name} · {channel}")
+            continue
         out.append({"device": device, "device_label": name, "channel": channel, "label": label,
                     "unit": unit, "kind": kind, "days": rows})
-    return {"from": first.isoformat(), "to": yesterday.isoformat(), "channels": out}
+    return {"from": first.isoformat(), "to": yesterday.isoformat(), "channels": out, "left_out": left_out}
 
 
 class Handler(BaseHTTPRequestHandler):

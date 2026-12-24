@@ -69,6 +69,7 @@ ssh -L 8080:127.0.0.1:8080 <user>@<computer>
 ```
 
 « Jours », next to it, draws the figures per day over a week to a year, with a table.
+A channel without a single day of one hour of readings (an input without a probe) is only named.
 
 ## The control page
 

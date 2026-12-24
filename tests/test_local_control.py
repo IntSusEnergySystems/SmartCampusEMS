@@ -230,10 +230,11 @@ class ServerTest(Site):
 
     def test_figures_per_day(self) -> None:
         yesterday = datetime.combine(date.today() - timedelta(days=1), datetime.min.time())
-        for minute in range(3):
+        for minute in range(60):
             at = (yesterday + timedelta(hours=12, minutes=minute)).astimezone(timezone.utc)
             self.history.write_telemetry({"site": "demo", "ts": at.isoformat(), "readings": [
-                {"device": "demo_grid", "channel": "p", "unit": "W", "value": 600.0}]})
+                {"device": "demo_grid", "channel": "p", "unit": "W", "value": 600.0},
+                {"device": "demo_grid", "channel": "open", "unit": "°C", "value": 187.0 if minute == 9 else None}]})
         self.history.update_days((yesterday + timedelta(days=3)).timestamp())
         port = self.serve(control=False)
         status, answer = self.call(port, "/api/days?days=7")
@@ -241,7 +242,8 @@ class ServerTest(Site):
         (channel,) = answer["channels"]
         self.assertEqual((channel["device"], channel["channel"]), ("demo_grid", "p"))
         self.assertEqual([(d, f["plus_kwh"], f["hours"]) for d, f in channel["days"]],
-                         [(yesterday.date().isoformat(), 0.03, 0.05)])
+                         [(yesterday.date().isoformat(), 0.6, 1.0)])
+        self.assertEqual(answer["left_out"], ["demo_grid · open"])          # one false reading
         for bad in ("0", "367", "-1", "x", "1e3", "9" * 5000):
             self.assertEqual(self.call(port, f"/api/days?days={bad}")[0], 400, bad[:9])
 

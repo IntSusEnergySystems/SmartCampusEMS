@@ -22,7 +22,7 @@ Contents:
 
 ## Status and next steps — read this first
 
-*Updated 2026-12-24.*
+*Updated 2026-12-24, after 2.2.1.*
 
 | Phase | State |
 |---|---|
@@ -40,7 +40,7 @@ Contents:
 | Folders among the pages of a local site (2.1.0) | released; **on the house since 2026-12-24 11:58**, owner's "go": its technical notes next to its readings; B49 and B52 do not need it |
 | E3 room thermostats in dry run, pages brought by a site (1.9.0) | released; **on the house since 2026-12-24 10:01**, owner's "go"; drives nothing; B49 and B52 do not need it (§ 8) |
 | D11 nothing of the campus outside the tests (2.0.0) | released; **on the campus since 2026-12-24** (web 10:51, both Pis 10:52 and 10:53), owner's "go"; changes the web pages' texts and `sc.py`, not the control of any device |
-| E4 heartbeat and watchdog, E5 strategy page and figures per day, E6 login (2.2.0) | released 2026-12-24; **not deployed**; B49 and B52 do not need it (§ 8) |
+| E4 heartbeat and watchdog, E5 strategy page and figures per day, E6 login (2.2.1) | released 2026-12-24; **not deployed**; B49 and B52 do not need it (§ 8) |
 | E: the house | running since 2026-12-23 from its private repository; **on 2.1.0 since 2026-12-24 11:58**, with this repository's code only (§ 8) |
 
 Nothing is left to develop in this plan. **What remains needs the owner** (⛔ = production, rule 4):
@@ -49,7 +49,7 @@ Nothing is left to develop in this plan. **What remains needs the owner** (⛔ =
    (record in the private repository of the campus, "After the cut-over").
 2. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-3. ⛔ Deploy 2.2.0 on the house. Driving its valves then waits for its guard relay, wired and tested
+3. ⛔ Deploy 2.2.1 on the house. Driving its valves then waits for its guard relay, wired and tested
    ([docs/heartbeat.md](docs/heartbeat.md)).
 4. Decide D8 (protection of `main`) and the optional half of D9 (persistent MQTT session).
 
@@ -126,7 +126,7 @@ Nothing is left to develop in this plan. **What remains needs the owner** (⛔ =
 
 ## 1. Goal and end state
 
-*The move described here is done; the refactoring (§ 7) is under way.*
+*The move described here is done; so is the refactoring (§ 7).*
 
 The EMS must adapt to many situations: a new site or a new component should
 mean adding a driver and some configuration. Today the EMS lives inside the
@@ -612,7 +612,7 @@ columns stay (nullable, ignored by old code).
 ## 8. Phase E — the house and other new sites
 
 *Status 2026-12-24:* the house has its private repository, with this one pinned
-at 1.7.0. Its LOGO! driver, local transport, SQLite store and status page are now here
+to a release (first 1.7.0). Its LOGO! driver, local transport, SQLite store and status page are now here
 (E1), and its repository holds configuration and tools only. Deployed 2026-12-24 09:00,
 owner's "go": 3 bases, 14 channels, no gap over the restart, history unchanged, averages
 computed for all of it, no error. Rollback: the copy of 1.6.0 kept on its computer.
@@ -877,7 +877,7 @@ Status as of 2026-12-22. "Open" decisions are asked, never guessed (rule 8).
 | D1 | Publish the devices' private IP and MAC addresses (recommended), or remove them from the files that do not run in production (B1 step 3). **Decided:** publish (B1) | B1, before the first push |
 | D2 | Source and licence of the household profile; keep or replace. **Decided:** keep, UCI dataset, CC BY 4.0, attributed in `config/profiles/README.md` (B1) | B1 |
 | D3 | Rotate the control-page password (recommended: it equals the server name and is in smartcampus's history). **Decided 2026-12-22:** keep it for now | B1 |
-| D4 | Cut-over date and freeze date; cut over with 1.0.0 (recommended) or with a later tag. **Open** (N8) | B7 |
+| D4 | Cut-over date and freeze date; cut over with 1.0.0 (recommended) or with a later tag. **Done** 2026-12-22, with 1.0.0 | B7 |
 | D5 | Redeploy the Pis at the cut-over (brings the timer fix `62a1f74`; needs B6a first) or at the next release. **Decided 2026-12-22:** at the cut-over | C0 step 9 |
 | D6 | Keep the package name `smartcampus_ems` (recommended: no churn). **Decided:** keep (B2) | B2 |
 | D7 | Supported Python versions, after B2 step 1. **Decided:** 3.11–3.14 (B2) | B2 |
