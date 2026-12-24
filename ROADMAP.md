@@ -35,8 +35,8 @@ Contents:
 | R3d pages from configuration, R3e demo site, repeated commands fixed (1.5.0) | released; **deployed 2026-12-23** (web 13:09, both Pis 14:20) |
 | R4 register maps, R5 kinds of controls (1.6.0) | released 2026-12-23; **deployed** (web 2026-12-23 16:16, both Pis 2026-12-24 08:13 and 08:15) |
 | `ems-top` opens on every value (1.6.1) | released; **on both Pis since 2026-12-24** (08:39 and 08:40, owner's "go") |
-| E1 a site on one computer (1.7.0) | written and tested; **not deployed**: it concerns the house only (§ 8) |
-| E: the house | running since 2026-12-23 from its private repository; **on 1.6.0 with `ems-top` since 2026-12-24 08:25** (§ 8) |
+| E1 a site on one computer (1.7.0) | released; **on the house since 2026-12-24 09:00**, owner's "go"; B49 and B52 do not need it (§ 8) |
+| E: the house | running since 2026-12-23 from its private repository; **on 1.7.0 since 2026-12-24 09:00**, with this repository's code only (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
 in between, because the owner wanted `ems-top` at once. Before: both Pis held exactly
@@ -698,14 +698,17 @@ columns stay (nullable, ignored by old code).
 ## 8. Phase E — the house and other new sites
 
 *Status 2026-12-24:* the house has its private repository, with this one pinned
-at 1.6.0. Its LOGO! driver, local transport, SQLite store and status page are now here
-(E1); once the house runs 1.7.0, its repository holds configuration and tools only.
-Until then its start-up module replaces `transport.mqtt_transport` and adds a driver
-type: keep `MqttTransport` and `DRIVER_TYPES` where they are.
+at 1.7.0. Its LOGO! driver, local transport, SQLite store and status page are now here
+(E1), and its repository holds configuration and tools only. Deployed 2026-12-24 09:00,
+owner's "go": 3 bases, 14 channels, no gap over the restart, history unchanged, averages
+computed for all of it, no error. Rollback: the copy of 1.6.0 kept on its computer.
+
+Seen there, in every version: when « Mode rapide » ends just before a publication is due,
+the next one waits for a full interval, so one gap can last up to two minutes. Harmless.
 
 | Step | Content | State |
 |---|---|---|
-| E1 | `transport: local`, SQLite store with averages, LOGO! driver, read-only status page ([local_site.md](docs/local_site.md)) | in 1.7.0 |
+| E1 | `transport: local`, SQLite store with averages, LOGO! driver, read-only status page ([local_site.md](docs/local_site.md)) | done (1.7.0) |
 | E2 | control from a page: the Python web backend (the owner chooses: the pages of the campus, or pages of the house's own) | open, ask first |
 | E3 | zone thermostats | open |
 | E4 | heartbeat output and systemd watchdog | open; needed before a relay is driven |
