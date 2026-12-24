@@ -41,6 +41,7 @@ DEVICE = "thermostats"                  # the virtual device its channels belong
 SEASONS = ("normal", "away", "summer")
 DEFAULTS = {"comfort": 20.0, "reduced": 16.0, "frost": 8.0}
 BOUNDS = {"comfort": (10.0, 26.0), "reduced": (8.0, 26.0), "frost": (5.0, 12.0)}
+_FRENCH = {"comfort": "confort", "reduced": "réduit", "frost": "hors gel"}
 _ID = re.compile(r"[a-z][a-z0-9_]{0,30}")
 _NUMBERS = {"hysteresis": (0.05, 2.0), "min_on_s": (0, 7200), "min_off_s": (0, 7200), "max_age_s": (60, 3600)}
 _EPS = 1e-6                             # 20 - 0.3 is not exactly 19.7
@@ -232,7 +233,7 @@ class Settings:
             raise ValueError("une consigne est attendue : comfort, reduced ou frost")
         values = check_setpoints(self.setpoints[room] | {k: params[k] for k in DEFAULTS if k in params})
         return (self.season, self.setpoints | {room: values},
-                f"{room} : " + ", ".join(f"{k} {v:g}" for k, v in values.items()))
+                f"{room} : " + ", ".join(f"{_FRENCH[k]} {v:g}" for k, v in values.items()))
 
     def _write(self, season: str, setpoints: dict[str, dict[str, float]]) -> None:
         text = ("# Settings of the room thermostats, changed from the page or by hand (docs/thermostats.md).\n"
@@ -248,7 +249,7 @@ def check_setpoints(values: dict[str, Any]) -> dict[str, float]:
     for name in DEFAULTS:
         value, (low, high) = values[name], BOUNDS[name]
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
-            raise ValueError(f"{name} : une température entre {low:g} et {high:g} °C est attendue")
+            raise ValueError(f"{_FRENCH[name]} : une température entre {low:g} et {high:g} °C est attendue")
         out[name] = round(float(value), 1)
     if not out["frost"] <= out["reduced"] <= out["comfort"]:
         raise ValueError("il faut hors gel ≤ réduit ≤ confort")

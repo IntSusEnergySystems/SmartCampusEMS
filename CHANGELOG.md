@@ -5,6 +5,8 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+## 1.9.0 — 2026-12-24
+
 ### Added
 - **Room thermostats, in dry run**: a `thermostats:` block in the device registry makes the EMS
   work out, record and show what each room would ask for. Nothing is driven, and a room that names
