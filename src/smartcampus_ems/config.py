@@ -208,6 +208,9 @@ class AppConfig:
     # Pages the site brings itself, in its pages/ folder (status_page.py), in the order of
     # the menu: "rooms.html" or "docs/" (a folder), title.
     pages: tuple[tuple[str, str], ...] = ()
+    # Public names of the local pages, behind an HTTPS proxy, from which a person who is
+    # logged in may give orders (local_auth.py). Reading needs nothing here.
+    web_names: tuple[str, ...] = ()
     root: Path = field(default_factory=Path)
 
 
@@ -247,6 +250,15 @@ def _site_pages(raw: Any) -> tuple[tuple[str, str], ...]:
         seen.add(short)
         pages.append((file or f"{folder}/", str(entry.get("title") or short)))
     return tuple(pages)
+
+
+def _web_names(raw: Any) -> tuple[str, ...]:
+    """``web: { names: [energy.example.org] }``"""
+    names = tuple(str(n).lower() for n in (raw or {}).get("names") or [])
+    for name in names:
+        if not re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", name) or name.replace(".", "").isdigit():
+            raise ValueError(f"web: names: {name!r} is not a public name such as energy.example.org")
+    return names
 
 
 def load_config(config_path: Path | None = None) -> AppConfig:
@@ -402,5 +414,6 @@ def load_config(config_path: Path | None = None) -> AppConfig:
         transport=transport,
         thermostats=parse_thermostats(dev_raw.get("thermostats"), {d.dkey for d in devices}),
         pages=_site_pages(raw.get("pages")),
+        web_names=_web_names(raw.get("web")),
         root=root,
     )

@@ -13,10 +13,11 @@ and only with --control (local_control.py):
     /commande                             the control page
     /api/control                          controls, what holds them, last orders
     POST /api/order, /api/cancel          queue an order, withdraw a waiting one
+    POST /api/login, /api/logout          local_auth.py
 
-Listens on 127.0.0.1 only and has no login: reach it through SSH
-(``ssh -L 8080:127.0.0.1:8080 <computer>``). It reads ``data/history.sqlite``, adds
-orders to ``data/control.sqlite``, and never talks to a device nor to the EMS, which
+Listens on 127.0.0.1 only: reach it through SSH (``ssh -L 8080:127.0.0.1:8080 <computer>``)
+or an HTTPS proxy. Reading needs no login; orders do, as soon as there is an account.
+It reads ``data/history.sqlite``, adds orders to ``data/control.sqlite``, and never talks to a device nor to the EMS, which
 runs in another process.
 """
 
@@ -28,6 +29,7 @@ import logging
 import mimetypes
 import shutil
 import sqlite3
+import sys
 import time
 from contextlib import closing
 from email.utils import formatdate
@@ -36,7 +38,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from smartcampus_ems.config import AppConfig, load_config
+from smartcampus_ems.config import AppConfig, ems_root, load_config
+from smartcampus_ems.local_auth import Login, LoginRefused, Origin, manage
 from smartcampus_ems.local_control import LocalControl, OrderRefused
 from smartcampus_ems.local_store import TIERS
 from smartcampus_ems.thermostats import describe
@@ -50,6 +53,8 @@ MAX_BODY = 4096
 FILES = {"/": ("status.html", "text/html"), "/page.css": ("page.css", "text/css"),
          "/page.js": ("page.js", "text/javascript")}
 CONTROL_FILES = {"/commande": ("control.html", "text/html")}
+SESSION_POSTS = ("/api/login", "/api/logout")
+POSTS = ("/api/order", "/api/cancel", *SESSION_POSTS)
 
 
 def _epoch(column: str) -> str:
@@ -111,6 +116,7 @@ class Handler(BaseHTTPRequestHandler):
     config: AppConfig
     root: Path
     control: LocalControl | None = None         # None: read-only
+    login: Login | None = None                  # with control only
 
     def do_GET(self) -> None:  # noqa: N802
         url = urlsplit(self.path)
@@ -125,7 +131,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._folder_file(url.path)
             elif url.path == "/api/state":
                 with closing(open_history(self.root)) as conn:
-                    self._json(200, state(conn, self.config, self.control is not None))
+                    self._json(200, state(conn, self.config, self.control is not None) | {"login": self._who()})
             elif url.path == "/api/control" and self.control:
                 with closing(open_history(self.root)) as conn:
                     self._json(200, self.control.describe(conn))
@@ -195,11 +201,15 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:  # noqa: N802
         self.close_connection = True            # whatever is left of a refused body
-        if self.control is None or self.path not in ("/api/order", "/api/cancel"):
+        if self.control is None or self.login is None or self.path not in POSTS:
             self._json(404, {"error": "not found"})
             return
-        if not self._from_our_page():
+        origin = Origin(self.headers, self.config.web_names)
+        if not origin.trusted:
             self._json(403, {"error": "ordre refusé : il ne vient pas de cette page"})
+            return
+        if self.path not in SESSION_POSTS and self.login.needed(origin.public) and not self.login.name(self.headers):
+            self._json(401, {"error": "se connecter d'abord"})
             return
         try:
             size = int(self.headers.get("Content-Length") or 0)
@@ -210,6 +220,9 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError
         except ValueError:                      # JSON and UTF-8 errors too
             self._json(400, {"error": "ordre illisible"})
+            return
+        if self.path in SESSION_POSTS:
+            self._session(self.login, body, origin.public)
             return
         try:
             if self.path == "/api/cancel":
@@ -223,21 +236,32 @@ class Handler(BaseHTTPRequestHandler):
         except sqlite3.Error as exc:
             self._json(503, {"error": f"base indisponible : {exc}"})
 
-    def _from_our_page(self) -> bool:
-        """Without a login, any web site open in the same browser could try to send
-        orders here. The header needs our agreement across sites (never given), the
-        origin must be ours, and the name used must be this computer's: a foreign name
-        made to point here is refused. The port may differ (SSH tunnel)."""
-        host = self.headers.get("Host") or ""
-        return (self.headers.get("X-Requested-With") == "XMLHttpRequest"
-                and host.split(":")[0] in ("127.0.0.1", "localhost")
-                and self.headers.get("Origin") in (None, f"http://{host}"))
+    def _session(self, login: Login, body: dict[str, Any], public: bool) -> None:
+        if self.path == "/api/logout":
+            login.close(self.headers)
+            self._json(200, {"ok": True}, cookie=login.cookie("", public))
+            return
+        try:
+            token = login.open(str(body.get("name") or ""), str(body.get("password") or ""), public)
+        except LoginRefused as exc:
+            self._json(403, {"error": str(exc)})
+            return
+        self._json(200, {"ok": True}, cookie=login.cookie(token, public))
 
-    def _json(self, code: int, body: dict[str, Any]) -> None:
-        self._send(code, json.dumps(body).encode(), "application/json")
+    def _who(self) -> dict[str, Any] | None:
+        """None: no order can be given here, so no login."""
+        if self.login is None:
+            return None
+        public = Origin(self.headers, self.config.web_names).public
+        return {"needed": self.login.needed(public), "name": self.login.name(self.headers)}
 
-    def _send(self, code: int, body: bytes, kind: str) -> None:
+    def _json(self, code: int, body: dict[str, Any], cookie: str = "") -> None:
+        self._send(code, json.dumps(body).encode(), "application/json", cookie)
+
+    def _send(self, code: int, body: bytes, kind: str, cookie: str = "") -> None:
         self.send_response(code)
+        if cookie:
+            self.send_header("Set-Cookie", cookie)
         self.send_header("Content-Type", kind)
         self.send_header("Content-Length", str(len(body)))
         self._common_headers("no-store")
@@ -256,7 +280,8 @@ class Handler(BaseHTTPRequestHandler):
 
 def make_server(config: AppConfig, port: int, control: bool = False) -> ThreadingHTTPServer:
     handler = type("BoundHandler", (Handler,), {
-        "config": config, "root": config.root, "control": LocalControl(config) if control else None})
+        "config": config, "root": config.root, "control": LocalControl(config) if control else None,
+        "login": Login(config.root) if control else None})
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
 
 
@@ -264,7 +289,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Pages of a site that runs on one computer.")
     parser.add_argument("--port", type=int, default=8080)
     parser.add_argument("--control", action="store_true", help="also serve the control page (default: read-only)")
+    parser.add_argument("--add-account", metavar="NAME", help="create an account, or change its password, and stop")
+    parser.add_argument("--remove-account", metavar="NAME", help="remove an account and stop")
     args = parser.parse_args()
+    if args.add_account or args.remove_account:
+        sys.exit(manage(ems_root(), args.add_account, args.remove_account))
     logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
     with make_server(load_config(), args.port, args.control) as server:
         log.info("status page on http://127.0.0.1:%d/ (%s)", args.port,

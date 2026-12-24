@@ -9,6 +9,9 @@ migrations, edge restart, bridge update, web change, site changes required.
 - **Heartbeat for a guard relay**: `heartbeat: <output>` in the options of a LOGO! toggles that output
   every minute, only while the full cycles succeed. A relay that watches it takes over when the EMS
   stops deciding. Shown in `ems-top`, with an alert when it fails ([docs/heartbeat.md](docs/heartbeat.md)).
+- **Login on the pages of a local site**: accounts made on the command line; orders need one as soon as
+  there is an account, and always from a public name listed under `web: names:`. Reading stays open.
+  Such a name could give no order before ([docs/local_site.md](docs/local_site.md), "Login").
 - **systemd watchdog**: with `WatchdogSec=` in the unit, systemd restarts an EMS whose main loop is
   stuck. Without it, nothing changes.
 

@@ -54,7 +54,7 @@ VALUES ('<site>', '<device>', 'on', '{"control": "q2"}');
 ## The status page
 
 Read-only: last values, active alerts, curves from 6 hours to a year. It listens on
-127.0.0.1 only and has no login; open it through SSH:
+127.0.0.1 only and reading needs no login; open it through SSH:
 
 ```bash
 ssh -L 8080:127.0.0.1:8080 <user>@<computer>
@@ -83,9 +83,34 @@ written there ([ems_control.md](ems_control.md), "Other kinds of controls"). For
 - Under automatic control, the page takes no manual order: switch the control to manual first.
 - The page checks each order and adds it to the queue; the EMS checks it again, applies it
   and writes the answer, which the page shows. The page process never talks to a device.
-- **No login.** Whoever can open a connection to 127.0.0.1 on that computer can give orders,
-  as could anyone with an account there. Orders sent from another web site open in the same
-  browser are refused. Do not forward the port to a network before a login exists.
+- **Who can give an order**: without any account, whoever can open a connection to 127.0.0.1 on
+  that computer. Orders sent from another web site open in the same browser are refused.
+  With an account, or from outside: only a person who is logged in (below).
+
+## Login
+
+Reading never needs one. Orders do as soon as an account exists, on the computer itself too.
+
+```bash
+python3 -m smartcampus_ems.status_page --add-account <name>      # asks for the password; again to change it
+python3 -m smartcampus_ems.status_page --remove-account <name>
+```
+
+Run it as the user of the page service, with its `SMARTCAMPUS_EMS_ROOT`: the accounts are in
+`data/web_accounts.json`, readable by that user only, as scrypt hashes. A change works at once, and
+ends the sessions of that account. A session lasts 30 days, or until the page service restarts.
+After 5 wrong passwords in a row each new attempt has to wait, up to 5 minutes; attempts from
+outside never make the person on the computer wait.
+
+**From outside**, the pages stay on 127.0.0.1 behind a proxy that does HTTPS, on the same computer or at
+the other end of an SSH tunnel. Name the address it answers to, else its visitors can only read:
+
+```yaml
+web: { names: [energy.example.org] }
+```
+
+The proxy must keep the name used by the visitor (Apache: `ProxyPreserveHost On`) and let `POST`
+through; without the first, every order is refused. From such a name, an order always needs a login.
 
 ## Pages of the site
 

@@ -15,8 +15,34 @@ function heading(state,here){
   const links=[['/','État'],...(state.control?[['/commande','Commande']]:[]),...state.pages.map(p=>[p.path,p.title])];
   $('nav').replaceChildren(...(links.length>1?links:[]).map(([to,text])=>{
     const a=el('a',text);a.href=to;if(to===here)a.setAttribute('aria-current','page');return a}));
+  who(state.login);
 }
+// Who is logged in. Reading needs nobody; an order opens the dialog when it needs one.
+const mayOrder=state=>!state.login||!state.login.needed||!!state.login.name;
+function who(login){
+  let box=$('who');
+  if(!login||!login.needed&&!login.name){if(box)box.remove();return}
+  if(!box){box=el('span',null,'who');box.id='who';$('nav').after(box)}
+  if(box.dataset.name===(login.name||''))return;
+  box.dataset.name=login.name||'';
+  const b=el('button',login.name?'Se déconnecter':'Se connecter');b.type='button';
+  b.onclick=login.name?async()=>{await post('/api/logout',{});location.reload()}:askLogin;
+  box.replaceChildren(...(login.name?[el('span',login.name,'muted')]:[]),b)}
+function askLogin(){
+  let d=$('login');
+  if(!d){
+    d=el('dialog');d.id='login';const f=el('form'),said=el('div',null,'said bad');said.setAttribute('role','alert');
+    const input=(text,type,auto)=>{const l=el('label',text),i=el('input');i.type=type;i.autocomplete=auto;i.required=true;i.autocapitalize='none';l.append(i);f.append(l);return i};
+    f.append(el('h2','Connexion'));
+    const name=input('Nom','text','username'),password=input('Mot de passe','password','current-password');
+    const go=el('button','Se connecter','go'),no=el('button','Annuler');no.type='button';no.onclick=()=>d.close();
+    const line=el('div',null,'line');line.append(go,no);f.append(said,line);
+    f.onsubmit=async e=>{e.preventDefault();go.disabled=true;said.textContent='';
+      try{await post('/api/login',{name:name.value.trim().toLowerCase(),password:password.value});location.reload()}
+      catch(x){said.textContent=x.message;password.value='';go.disabled=false}};
+    d.append(f);document.body.append(d)}
+  d.showModal()}
 // An order: the header is what the server asks to know that it comes from this page.
 async function post(url,body){
   const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-Requested-With':'XMLHttpRequest'},body:JSON.stringify(body)});
-  const b=await r.json();if(!r.ok)throw new Error(b.error||r.status);return b}
+  const b=await r.json();if(r.status===401)askLogin();if(!r.ok)throw new Error(b.error||r.status);return b}
