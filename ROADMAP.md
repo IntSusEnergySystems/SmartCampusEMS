@@ -22,7 +22,7 @@ Contents:
 
 ## Status and next steps — read this first
 
-*Updated 2026-12-23.*
+*Updated 2026-12-24.*
 
 | Phase | State |
 |---|---|
@@ -33,7 +33,7 @@ Contents:
 | `ems-top` (§ 8), R3a, R3b (1.3.0) | released; **on both Pis since 2026-12-23 11:56**, `ems-top` enabled on both; no database, bridge or web change |
 | R3c catalogue (1.4.0) | released; **deployed 2026-12-23** (migration, web, bridge, both Pis) |
 | R3d pages from configuration, R3e demo site, repeated commands fixed (1.5.0) | released; **deployed 2026-12-23** (web 13:09, both Pis 14:20) |
-| R4 register maps, R5 kinds of controls (1.6.0) | released 2026-12-23; **web server deployed 16:16**; both Pis still on 1.5.0 |
+| R4 register maps, R5 kinds of controls (1.6.0) | released 2026-12-23; **deployed** (web 2026-12-23 16:16, both Pis 2026-12-24 08:13 and 08:15) |
 | E: the house | first version running since 2026-12-23, from its private repository, on 1.1.0 (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
@@ -62,20 +62,26 @@ setpoint, pilot and configuration files unchanged. The day-ahead price service a
 
 1.6.0, web server, 16:16, owner's "go": no migration, no bridge restart. Device lists,
 layouts, history, HTTP codes identical before and after. Rollback: the pin back to 1.5.0.
-The Pis wait for the owner: a car was plugged in with a charge session open (0 W).
+Both Pis on 2026-12-24, B49 at 08:13 and B52 at 08:15, owner's "go" given knowing that a
+car was plugged in at B49 (0 W; its charge session had closed in the meantime); no manual
+setpoint active, no command queued. After: every device answers, strategies running, no
+`ERROR`, no minute of readings missing on either site, setpoint, pilot and configuration
+files unchanged. The day-ahead price service answered 503 again: prices kept on disk.
+Rollback: push v1.5.0.
+
+The night on 1.5.0 (2026-12-23 14:20 to 2026-12-24 08:13), from both journals: no `ERROR`,
+no restart. Cycles take 0.6 s on average on B49 (longest 3.6 s) and 0.6 to 1.4 s on B52
+(longest 15 s). On B52 the SolarEdge gateway failed twice (18:31 and 04:31, up to two minutes)
+and the Eniris box twice (one read each); each came back by itself.
 
 **Next, in this order** (⛔ = production, needs the owner's "go", rule 4):
 1. Owner: the two checks left from the cut-over (compare the pages with the
    snapshot; toggle « Mode rapide »), then the C+7 clean-up of the large dump
    ([history](docs/history/ROADMAP_phases_A-C.md), "After the cut-over").
-2. After a day (2026-12-24): read the hourly bus line of both journals and look for
-   `ERROR` or silent devices.
-3. ⛔ The house: its branch `core-1.3`, after a few quiet days, once its computer is
+2. ⛔ The house: its branch `core-1.3`, after a few quiet days, once its computer is
    reachable (it was not on 2026-12-23).
-4. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
+3. Capture register fixtures again by day, with sun and a car charging (R0 step 1):
    one read-only poll on each Pi, needs the owner's agreement to the SSH access.
-5. ⛔ 1.6.0 on both Pis (`--pi-only`, `--b52-pi-only`). The web server has it; the two
-   versions work together.
 
 ---
 
