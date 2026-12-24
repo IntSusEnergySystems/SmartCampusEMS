@@ -37,7 +37,7 @@ Contents:
 | `ems-top` opens on every value (1.6.1) | released; **on both Pis since 2026-12-24** (08:39 and 08:40, owner's "go") |
 | E1 a site on one computer (1.7.0) | released; **on the house since 2026-12-24 09:00**, owner's "go"; B49 and B52 do not need it (§ 8) |
 | E2 control page of a local site (1.8.0) | released 2026-12-24; **not deployed**: nothing to control at the house before its guard relay (§ 8) |
-| Folders among the pages of a local site (2.1.0) | released 2026-12-24, for the house: its technical notes next to its readings; B49 and B52 do not need it |
+| Folders among the pages of a local site (2.1.0) | released; **on the house since 2026-12-24 11:58**, owner's "go": its technical notes next to its readings; B49 and B52 do not need it |
 | E3 room thermostats in dry run, pages brought by a site (1.9.0) | released; **on the house since 2026-12-24 10:01**, owner's "go"; drives nothing; B49 and B52 do not need it (§ 8) |
 | D11 nothing of the campus outside the tests (2.0.0) | released; **on the campus since 2026-12-24** (web 10:51, both Pis 10:52 and 10:53), owner's "go"; changes the web pages' texts and `sc.py`, not the control of any device |
 | E: the house | running since 2026-12-23 from its private repository; **on 1.9.0 since 2026-12-24 10:01**, with this repository's code only (§ 8) |
