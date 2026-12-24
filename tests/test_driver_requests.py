@@ -32,6 +32,7 @@ from smartcampus_ems.config import DeviceConfig  # noqa: E402
 from smartcampus_ems.drivers import create_driver  # noqa: E402
 
 GOLDEN = EMS_ROOT / "tests" / "golden" / "driver_requests.txt"
+NOT_MODBUS = FIXED_ENDPOINT | {"logo_s7"}
 VALUES = (0, 40, 7000)       # percent and watts; 7000 is refused as a percentage
 
 
@@ -73,7 +74,7 @@ def record() -> str:
             lines.append(f"  refused: {type(exc).__name__}")
 
     with mock.patch("time.sleep"), mock.patch.object(socket, "create_connection") as connect:
-        for name in sorted(set(SAMPLES) - FIXED_ENDPOINT):
+        for name in sorted(set(SAMPLES) - NOT_MODBUS):
             for i, extra in enumerate(SAMPLES[name]):
                 for register in (0, 1):
                     connect.side_effect = lambda address, timeout, reg=register: FakeConnection(
@@ -122,7 +123,7 @@ class DriverRequests(unittest.TestCase):
             elif "timeout=" in line:
                 blocks[title] += 1
         reads = {t.split("[")[0] for t, n in blocks.items() if t.endswith(" read") and n}
-        self.assertEqual(reads, set(SAMPLES) - FIXED_ENDPOINT)
+        self.assertEqual(reads, set(SAMPLES) - NOT_MODBUS)
         writes = {t.split("[")[0] for t, n in blocks.items() if "/" in t and n}
         self.assertEqual(writes, {"sma_tripower", "sigen_hybrid", "ambibox", "solaredge"})
 

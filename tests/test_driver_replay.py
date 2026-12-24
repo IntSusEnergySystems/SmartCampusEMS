@@ -36,7 +36,8 @@ _spec.loader.exec_module(tool)
 
 FIXTURES = sorted((EMS_ROOT / "tests" / "fixtures" / "registers").glob("*/*.json"))
 NOT_IN_USE = {"eniris_api",           # cloud driver: no site uses it, no fixture
-              "modbus_map"}           # one fixture per map: tests/test_modbus_map.py
+              "modbus_map",           # one fixture per map: tests/test_modbus_map.py
+              "logo_s7"}              # not Modbus: tests/test_logo_s7.py
 
 
 def load(path: Path) -> dict:

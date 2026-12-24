@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The bridge's SQL on a real MySQL server: the pending commands (T-STALE) and
-the catalogue (T-CAT).
+"""The server's SQL on a real MySQL server: the pending commands (T-STALE), the
+catalogue (T-CAT) and the averages (T-ROLLUP).
 
 Skipped unless EMS_TEST_MYSQL_HOST or EMS_TEST_MYSQL_SOCKET is set. Uses a
 TEMPORARY tables, which hide the real ones of the same name: nothing is written
@@ -17,12 +17,15 @@ import logging
 import os
 import re
 import sys
+import tempfile
 import threading
 import types
 import unittest
+from datetime import datetime
 from pathlib import Path
 
 EMS_ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(EMS_ROOT / "tests"), str(EMS_ROOT / "src")]
 ENV = {k: os.environ.get(f"EMS_TEST_MYSQL_{k}") for k in ("HOST", "SOCKET", "USER", "PASS", "DB")}
 
 
@@ -178,6 +181,37 @@ class CatalogueTest(SqlTest):
         self.assertTrue(self.b._catalogue_columns_missing)
         self.receive({"b": device("B")})
         self.assertEqual(sorted(self.devices()), ["a", "z"])
+
+
+class RollupTest(SqlTest):
+    """T-ROLLUP: the averages of a local site (local_store.py) are those of server/rollup.py."""
+
+    TABLES = ("ems_readings", "ems_readings_15m", "ems_readings_1h", "ems_readings_1d")
+
+    def test_same_numbers_as_sqlite(self):
+        import rollup
+        from smartcampus_ems.local_store import TIERS, History
+        from test_local_store import minutes, telemetry
+
+        self.sql("SET time_zone = '+00:00'")
+        with tempfile.TemporaryDirectory() as tmp:
+            history = History(Path(tmp) / "history.sqlite")
+            self.addCleanup(history.close)
+            for ts, value in minutes(1700):
+                history.write_telemetry(telemetry(ts.replace(" ", "T") + "Z", value))
+                self.sql("INSERT INTO ems_readings (ts, site, device, channel, value) VALUES (%s, 'x', 'd', 't', %s)",
+                         (ts, value))
+            history.update_rollups()
+            self.assertEqual([(table, seconds) for table, seconds in TIERS], rollup.TIERS)
+            for table, seconds in rollup.TIERS:
+                rollup.aggregate_window(self.db, table, seconds, datetime(2026, 1, 1), datetime(2027, 1, 1))
+                columns = "ts_bucket, avg_value, min_value, max_value, cnt"
+                theirs = [(str(r["ts_bucket"]), round(r["avg_value"], 9), r["min_value"], r["max_value"], r["cnt"])
+                          for r in self.sql(f"SELECT {columns} FROM {table} ORDER BY ts_bucket")]
+                ours = [(ts, round(avg, 9), *rest) for ts, avg, *rest
+                        in history._conn.execute(f"SELECT {columns} FROM {table} ORDER BY ts_bucket")]
+                self.assertTrue(theirs)
+                self.assertEqual(ours, theirs, table)
 
 
 if __name__ == "__main__":

@@ -9,7 +9,10 @@ import threading
 from collections.abc import Callable
 from typing import Any
 
-import paho.mqtt.client as mqtt
+try:
+    import paho.mqtt.client as mqtt
+except ImportError:             # a site with `transport: local` does not need it
+    mqtt = None
 
 from smartcampus_ems.config import MqttConfig
 from smartcampus_ems.transport.base import Transport
@@ -19,6 +22,8 @@ log = logging.getLogger(__name__)
 
 class MqttTransport(Transport):
     def __init__(self, site: str, mqtt_cfg: MqttConfig, *, realtime: bool = False) -> None:
+        if mqtt is None:
+            raise RuntimeError("`transport: mqtt` needs the package paho-mqtt")
         self._site = site
         self._cfg = mqtt_cfg
         # docs/realtime.md — see publish_feedback().

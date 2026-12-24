@@ -21,6 +21,7 @@ runs since 2026-12-23 (reading only). What is released, deployed and next: top o
 | write a control strategy | [docs/ems_strategy.md](docs/ems_strategy.md) |
 | send a setpoint, from the web or over SSH | [docs/ems_control.md](docs/ems_control.md), [scripts/README.md](scripts/README.md) |
 | watch a site live in a terminal (`ems-top`) | [docs/ems_top.md](docs/ems_top.md) |
+| run a site on one computer, without server or MQTT | [docs/local_site.md](docs/local_site.md) |
 | install or run the server side | [server/README.md](server/README.md), [docs/hosting.md](docs/hosting.md) |
 | understand the stored data | [docs/monitoring_data_strategy.md](docs/monitoring_data_strategy.md) |
 | release or deploy | [ROADMAP.md](ROADMAP.md) § 11, [CHANGELOG.md](CHANGELOG.md), then the site's own deploy script |
@@ -42,7 +43,7 @@ runs since 2026-12-23 (reading only). What is released, deployed and next: top o
   setpoints, and runs the site's strategy script (`step(ems)`). Manual control
   always wins over the strategy.
 - **Drivers** (`src/smartcampus_ems/drivers/`): one per device type (SMA
-  Tripower, Sigenergy, Ambibox, Phoenix Contact EEM-MA371, SolarEdge, Eniris).
+  Tripower, Sigenergy, Ambibox, Phoenix Contact EEM-MA371, SolarEdge, Eniris, Siemens LOGO!).
   New device types are added here.
 - **Buses** (`src/smartcampus_ems/buses.py`): one per address or RS485 line, one
   request at a time on each; the collector reads the buses in parallel.
@@ -52,9 +53,8 @@ runs since 2026-12-23 (reading only). What is released, deployed and next: top o
   their PHP API over MySQL. A host site provides the database access and its own
   extras through a small adapter ([docs/hosting.md](docs/hosting.md)).
 
-A planned second deployment mode runs everything on one small computer, with
-SQLite and a Python web server instead of MQTT, MySQL and PHP (ROADMAP.md,
-Phase E).
+A site can also run on one small computer, with SQLite files and a read-only
+status page instead of MQTT, MySQL and PHP ([docs/local_site.md](docs/local_site.md)).
 
 ## Layout
 

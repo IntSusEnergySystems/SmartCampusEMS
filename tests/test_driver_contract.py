@@ -45,6 +45,8 @@ SAMPLES: dict[str, list[dict]] = {
     "eniris_api": [{"eniris": _ENIRIS}],
     "eniris_local": [{"eniris": _ENIRIS}],
     "solaredge": [{}, {"options": {"limit_register": 62810}}],
+    "logo_s7": [{"options": {"rtd": [1, 2]}},
+                {"options": {"rtd": [1], "sensors": {"am1": None}, "inputs": {"i1": None}, "outputs": [3]}}],
 }
 
 # Drivers whose address comes from their own block, not from MAC resolution.
@@ -89,7 +91,7 @@ class DriverContract(unittest.TestCase):
     def test_the_known_types_are_registered(self):
         self.assertEqual(set(DRIVER_TYPES), {
             "sma_tripower", "eem_ma371", "sigen_hybrid", "ambibox",
-            "eniris_api", "eniris_local", "solaredge", "modbus_map"})
+            "eniris_api", "eniris_local", "solaredge", "modbus_map", "logo_s7"})
 
     def test_an_unknown_type_is_refused(self):
         with self.assertRaisesRegex(ValueError, "Unknown device type"):

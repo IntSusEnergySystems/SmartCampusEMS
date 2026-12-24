@@ -35,6 +35,7 @@ Contents:
 | R3d pages from configuration, R3e demo site, repeated commands fixed (1.5.0) | released; **deployed 2026-12-23** (web 13:09, both Pis 14:20) |
 | R4 register maps, R5 kinds of controls (1.6.0) | released 2026-12-23; **deployed** (web 2026-12-23 16:16, both Pis 2026-12-24 08:13 and 08:15) |
 | `ems-top` opens on every value (1.6.1) | released; **on both Pis since 2026-12-24** (08:39 and 08:40, owner's "go") |
+| E1 a site on one computer (1.7.0) | written and tested; **not deployed**: it concerns the house only (§ 8) |
 | E: the house | running since 2026-12-23 from its private repository; **on 1.6.0 with `ems-top` since 2026-12-24 08:25** (§ 8) |
 
 Deployed 2026-12-23, owner's "go": 1.3.0 straight over 1.1.0, without a day on 1.2.0
@@ -697,11 +698,18 @@ columns stay (nullable, ignored by old code).
 ## 8. Phase E — the house and other new sites
 
 *Status 2026-12-24:* the house has its private repository, with this one pinned
-at 1.6.0 and used unchanged. A LOGO! driver, a local transport, a SQLite store
-and a read-only status page live there and will move here. Its start-up module
-replaces `transport.mqtt_transport` and adds a driver type: keep `MqttTransport`
-and `DRIVER_TYPES` where they are until the core can be told which transport to
-use.
+at 1.6.0. Its LOGO! driver, local transport, SQLite store and status page are now here
+(E1); once the house runs 1.7.0, its repository holds configuration and tools only.
+Until then its start-up module replaces `transport.mqtt_transport` and adds a driver
+type: keep `MqttTransport` and `DRIVER_TYPES` where they are.
+
+| Step | Content | State |
+|---|---|---|
+| E1 | `transport: local`, SQLite store with averages, LOGO! driver, read-only status page ([local_site.md](docs/local_site.md)) | in 1.7.0 |
+| E2 | control from a page: the Python web backend (the owner chooses: the pages of the campus, or pages of the house's own) | open, ask first |
+| E3 | zone thermostats | open |
+| E4 | heartbeat output and systemd watchdog | open; needed before a relay is driven |
+| E5 | script versions and daily statistics in SQLite | open, with E2 |
 
 The house (a private site: heat pump, Siemens LOGO! controllers, thermostats,
 consumption meters on RS485, part of the B49 equipment) runs everything on one
@@ -712,7 +720,7 @@ on B49/B52, each with its tests:
 | Feature | Tests |
 |---|---|
 | `LocalTransport`: commands from a local SQLite queue instead of MQTT | same command-flow tests as MQTT, run against both transports |
-| SQLite store: readings, rollups, alerts, daily stats, commands, script versions; schema in `sql/sqlite/schema.sql` with the same table and column names as MySQL | T-SQL-SQLITE: every SQLite column exists in the MySQL snapshot with a compatible type; rollups give the same numbers as `server/rollup.py` on the same data |
+| SQLite store: readings, rollups, alerts, daily stats, commands, script versions; schema in `src/smartcampus_ems/sqlite/` with the same table and column names as MySQL | T-SQL-SQLITE: every SQLite column exists in the MySQL snapshot with a compatible type; rollups give the same numbers as `server/rollup.py` on the same data |
 | Python web backend serving the same four API files and pages (`ThreadingHTTPServer`, fixed routes) | the B5 contract tests run against both backends, and `web_snapshot.py pair` between them shows 0 differences |
 | S7 bus and LOGO! driver | replay of recorded S7 reads; a fake LOGO! for write tests |
 | Zone thermostats (hysteresis, minimum on/off times, sensor out of range → zone open) | scenario tests with a fake clock |
@@ -720,6 +728,18 @@ on B49/B52, each with its tests:
 | `ems-top`, a live console like htop, reading a snapshot file. **Done 2026-12-23** (1.3.0), decisions below | snapshot JSON contract test; curses rendering on a fake screen |
 
 R2 (buses) comes first: the house needs one thread per RS485 line.
+
+**E1, decisions of 2026-12-24:**
+- The schema is in `src/smartcampus_ems/sqlite/`, not `sql/sqlite/`: only `src/` is copied
+  to an edge computer, and the EMS creates and completes its databases itself. No migration
+  files: a new column is added at the next start, nothing is removed.
+- Two files, history and command queue, as the house had: a long write of one does not
+  delay the other.
+- The averages are computed by the EMS, in a thread, not by a timer: one service less.
+- Relays are controls of kind `switch` (`on`, `off`), the words of R5; the house's own
+  `engage` and `rest` go. No relay is configured anywhere yet.
+- The store and the transport have their own tests, with the cases of the bridge (overdue
+  commands, alerts, catalogue), rather than one command-flow test run on both transports.
 
 **`ems-top`, decisions of 2026-12-23** (specification: the house's software page, § 9.6):
 - Off unless `snapshot_path:` is set, on every site.
@@ -858,6 +878,10 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-R3-web | `web.<site>.yaml`: reader same as PyYAML, formulas, error messages, powers from roles, every named device, channel and control exists | local, CI | every commit | R3d |
 | T-R3-grep | no site name in `src/` or `web/` | local, CI | every commit | R3 |
 | T-DEMO | demo site end to end: simulated devices, collector, broker, bridge, MySQL, PHP, drawn pages, a setpoint and back | CI | every commit | R3 |
+| T-LOCAL | a site on one computer: store, averages, queue, transport; then the real processes on a fake LOGO!, without the MQTT library | local, CI | every commit | E1 |
+| T-SQL-SQLITE | every SQLite column exists in the MySQL snapshot with a compatible type | local, CI | every commit | E1 |
+| T-ROLLUP | averages of a local site same as `server/rollup.py` on the same readings | CI (MySQL) | every commit | E1 |
+| T-LOGO | LOGO! driver on a fake LOGO!, with values real bases answered | local, CI | every commit | E1 |
 | T-MAP | register maps: replay identical, schema valid | CI | every commit | R4 |
 | T-CTRL | control kinds: old blocks unchanged, new kinds, decimals end to end | CI | every commit | R5 |
 

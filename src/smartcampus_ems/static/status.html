@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS</title>
+<style>
+:root{color-scheme:light;--bg:#f6f7f9;--surface:#fff;--text:#191919;--muted:#666;--line:#e1e4e8;--series:#257de0;--warn:#8a5a00;--warnbg:#fff3d6}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101112;--surface:#191919;--text:#efefef;--muted:#9c9c9c;--line:#333;--series:#338ced;--warn:#f2c265;--warnbg:#3a2c08}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
+header{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between}
+h1{font-size:1.4em;margin:0}h2{font-size:1.05em;margin:28px 0 10px}
+.muted{color:var(--muted);font-size:.88em}
+.alert{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin-top:12px}
+table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line)}
+th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line)}
+th{font-size:.85em;color:var(--muted);font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}th.num{text-align:right}
+tr.old td{color:var(--muted);font-weight:400}
+.ranges{display:flex;gap:6px}
+button{font:inherit;font-size:.88em;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);cursor:pointer}
+button[aria-pressed=true]{border-color:var(--series);box-shadow:inset 0 0 0 1px var(--series)}
+.bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
+#charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:14px}
+.chart{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;position:relative}
+.chart h3{font-size:.95em;margin:0 0 4px;font-weight:600}
+.chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
+.chart text{fill:var(--muted);font-size:11px}
+.tip{position:absolute;pointer-events:none;background:var(--text);color:var(--surface);font-size:.8em;padding:3px 8px;border-radius:5px;white-space:nowrap;transform:translate(-50%,0)}
+</style></head><body><main>
+<header><h1 id="site">EMS</h1><span class="muted" id="when">Chargement…</span></header>
+<div id="alerts"></div>
+<h2>Mesures</h2>
+<table><thead><tr><th>Mesure</th><th>Appareil</th><th class="num">Valeur</th><th>Dernier relevé</th></tr></thead><tbody id="rows"></tbody></table>
+<div class="bar"><h2>Courbes</h2><div class="ranges" id="ranges"></div></div>
+<div id="charts"></div>
+</main><script>
+'use strict';
+const NS='http://www.w3.org/2000/svg', RANGES=[[6,'6 h'],[24,'24 h'],[168,'7 j'],[720,'30 j'],[8760,'1 an']];
+let hours=24, state=null;
+const $=id=>document.getElementById(id);
+function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
+function svg(tag,attrs,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e}
+const nameOf=r=>r.label||r.channel;
+const fmt=(v,unit)=>v==null?'—':v.toLocaleString('fr-BE',{maximumFractionDigits:2,minimumFractionDigits:unit?1:0})+(unit?' '+unit:'');
+const ago=s=>s<90?s+' s':s<5400?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' j';
+const stamp=t=>new Date(t*1000).toLocaleString('fr-BE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+async function get(url){const r=await fetch(url);const b=await r.json();if(!r.ok)throw new Error(b.error||r.status);return b}
+
+async function refresh(){
+  try{state=await get('/api/state')}catch(e){$('when').textContent='EMS injoignable : '+e.message;return}
+  $('site').textContent=document.title=state.site+' — EMS';
+  const newest=Math.max(0,...state.readings.map(r=>r.ts));
+  $('when').textContent=newest?'Dernière mesure il y a '+ago(state.now-newest):'Aucune mesure : aucune sonde vue';
+  $('alerts').replaceChildren(...state.alerts.map(a=>el('div','⚠ '+a.message+' (depuis le '+stamp(a.since)+')','alert')));
+  $('rows').replaceChildren(...state.readings.map(r=>{
+    const age=state.now-r.ts,tr=el('tr',null,age>3*state.poll_s?'old':'');
+    tr.append(el('td',nameOf(r)),el('td',r.device_label+' · '+r.channel),el('td',fmt(r.value,r.unit),'num'),el('td','il y a '+ago(Math.max(0,age))));
+    return tr}));
+}
+
+async function drawAll(){
+  if(!state)return;
+  const wanted=hours;
+  const cards=await Promise.all(state.readings.map(async r=>{
+    const q=new URLSearchParams({device:r.device,channel:r.channel,hours});
+    try{return card(r,await get('/api/series?'+q))}catch(e){return el('div',nameOf(r)+' : '+e.message,'chart')}
+  }));
+  // A channel with nothing connected has a line in the table, no empty curve.
+  if(wanted===hours)$('charts').replaceChildren(...cards.filter(Boolean));
+}
+
+function niceStep(span,n){const raw=span/n,p=10**Math.floor(Math.log10(raw));return [1,2,5,10].map(k=>k*p).find(s=>s>=raw)}
+
+function card(r,s){
+  if(!s.points.length&&r.value==null)return null;
+  const box=el('div',null,'chart');box.append(el('h3',nameOf(r)+(r.unit?' ('+r.unit+')':'')));
+  if(!s.points.length){box.append(el('p','Pas de mesure sur cette période','muted'));return box}
+  const W=460,H=190,L=38,R=10,T=8,B=22,vals=s.points.map(p=>p[1]);
+  let lo=Math.min(...vals),hi=Math.max(...vals);
+  if(hi-lo<1){const m=(hi+lo)/2;lo=m-.5;hi=m+.5}
+  const step=niceStep(hi-lo,4);lo=Math.floor(lo/step)*step;hi=Math.ceil(hi/step)*step;
+  const x=t=>L+(t-s.from)/(s.to-s.from)*(W-L-R),y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  const g=svg('svg',{viewBox:`0 0 ${W} ${H}`,role:'img','aria-label':`${nameOf(r)}, de ${fmt(Math.min(...vals),r.unit)} à ${fmt(Math.max(...vals),r.unit)}`});
+  const dec=Math.max(0,-Math.floor(Math.log10(step)));
+  for(let k=0;lo+k*step<=hi+step/1e6;k++){const v=lo+k*step;
+    g.append(svg('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:'var(--line)'}),svg('text',{x:L-6,y:y(v)+4,'text-anchor':'end'},v.toFixed(dec).replace('.',',')))}
+  for(let k=0;k<=4;k++){const t=s.from+(s.to-s.from)*k/4,d=new Date(t*1000);
+    g.append(svg('text',{x:x(t),y:H-5,'text-anchor':k===0?'start':k===4?'end':'middle'},hours<=24?d.toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'}):d.toLocaleDateString('fr-BE',{day:'2-digit',month:'2-digit'})))}
+  // A hole longer than three steps breaks the line: missing data is not interpolated.
+  let d='',prev=null;
+  for(const [t,v] of s.points){d+=(prev==null||t-prev>3*s.step?'M':'L')+x(Math.max(t,s.from)).toFixed(1)+' '+y(v).toFixed(1);prev=t}
+  g.append(svg('path',{d,fill:'none',stroke:'var(--series)','stroke-width':2,'stroke-linejoin':'round','stroke-linecap':'round'}));
+  const cross=svg('line',{y1:T,y2:H-B,stroke:'var(--muted)',visibility:'hidden'}),dot=svg('circle',{r:4,fill:'var(--series)',stroke:'var(--surface)','stroke-width':2,visibility:'hidden'});
+  g.append(cross,dot);box.append(g);
+  const tip=el('div',null,'tip');tip.hidden=true;box.append(tip);
+  g.addEventListener('pointermove',e=>{
+    const b=g.getBoundingClientRect(),t=s.from+((e.clientX-b.left)*W/b.width-L)/(W-L-R)*(s.to-s.from);
+    const p=s.points.reduce((a,c)=>Math.abs(c[0]-t)<Math.abs(a[0]-t)?c:a),px=x(Math.max(p[0],s.from));
+    cross.setAttribute('x1',px);cross.setAttribute('x2',px);dot.setAttribute('cx',px);dot.setAttribute('cy',y(p[1]));
+    cross.setAttribute('visibility','visible');dot.setAttribute('visibility','visible');
+    tip.hidden=false;tip.textContent=stamp(p[0])+' : '+fmt(p[1],r.unit);
+    const half=tip.offsetWidth/2;tip.style.left=Math.min(box.clientWidth-half-4,Math.max(half+4,12+px*b.width/W))+'px';tip.style.top='6px'});
+  g.addEventListener('pointerleave',()=>{tip.hidden=true;cross.setAttribute('visibility','hidden');dot.setAttribute('visibility','hidden')});
+  return box}
+
+function setRange(h){hours=h;for(const b of $('ranges').children)b.setAttribute('aria-pressed',+b.dataset.h===h);drawAll()}
+for(const [h,t] of RANGES){const b=el('button',t);b.dataset.h=h;b.onclick=()=>setRange(h);$('ranges').append(b)}
+refresh().then(()=>setRange(hours));
+setInterval(refresh,30000);setInterval(drawAll,300000);
+</script></body></html>

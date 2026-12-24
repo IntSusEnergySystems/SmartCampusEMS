@@ -46,6 +46,7 @@ from smartcampus_ems.strategy.model import PILOT_AUTO, Request
 from smartcampus_ems.strategy.pilot import PilotManager
 from smartcampus_ems.strategy.registry import build_control_index, describe_index
 from smartcampus_ems.strategy.runtime import StrategyRuntime
+from smartcampus_ems.transport.local import LocalTransport
 from smartcampus_ems.transport.mqtt_transport import MqttTransport
 from smartcampus_ems.transport.ssh_transport import SshTransport
 
@@ -72,7 +73,10 @@ class Collector(SchedulerMixin, CommandHandlerMixin, PublisherMixin, SnapshotMix
         self._running = True
         self._init_drivers(config)
 
-        self._mqtt = MqttTransport(config.site, config.mqtt, realtime=config.realtime)
+        # Named after the first transport; `transport: local` has no broker.
+        self._mqtt: LocalTransport | MqttTransport = (
+            LocalTransport(config.site, config.root / "data") if config.transport == "local"
+            else MqttTransport(config.site, config.mqtt, realtime=config.realtime))
         self._ssh: SshTransport | None = None
         if config.ssh_fallback.enabled:
             self._ssh = SshTransport(config.site, config.ssh_fallback)

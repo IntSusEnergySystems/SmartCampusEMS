@@ -4,6 +4,10 @@ site: b49
 
 poll_interval_s: 60
 
+# Where the readings go and the commands come from: mqtt (a broker and a server, the
+# default) or local (SQLite files in data/, all on this computer: docs/local_site.md).
+#transport: mqtt
+
 # Real-time switch (docs/realtime.md) — the safety switch of the faster paths:
 # a short 10 s "burst" of reads on the `burst: true` devices after a command
 # or an OCPP session start/stop, Sigen registers read in blocks, command

@@ -1,0 +1,19 @@
+# Two LOGO! bases: one with sensors and a relay, one that does not answer.
+devices:
+  - dkey: base1
+    type: logo_s7
+    label: Base 1
+    ip: 127.0.0.1
+    port: 102                     # the test puts the port of its fake LOGO! here
+    options:
+      rtd: [1, 2, 3]
+      sensors: { am1: { label: Ballon tampon, offset: 0.5 } }
+      outputs: [2]
+  - { dkey: base2, type: logo_s7, label: Base 2, ip: 127.0.0.1, port: 102, options: { rtd: [8] } }
+
+alerts:
+  - id: base_unreachable
+    check: reachability
+    devices: all
+    severity: warning
+    message: "{unreachable} base(s) sur {total} : {names}"

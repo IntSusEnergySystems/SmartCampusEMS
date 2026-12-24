@@ -164,6 +164,10 @@ class AggregateConfig:
     label: str = ""
 
 
+# Where the readings go and the commands come from: a broker, or this computer.
+TRANSPORTS = ("mqtt", "local")
+
+
 @dataclass
 class AppConfig:
     site: str
@@ -195,6 +199,8 @@ class AppConfig:
     # Local file with the current state, for the `ems-top` console (snapshot.py,
     # docs/ems_top.md). None (the default) = not written.
     snapshot_path: Path | None = None
+    # One of TRANSPORTS. "local": SQLite files in data/ (local_store.py), no `mqtt:`.
+    transport: str = "mqtt"
     root: Path = field(default_factory=Path)
 
 
@@ -233,6 +239,9 @@ def load_config(config_path: Path | None = None) -> AppConfig:
     site = str(raw.get("site") or "")
     if not site:
         raise ValueError(f"{cfg_path}: `site:` is missing (the name its data are published under)")
+    transport = str(raw.get("transport") or "mqtt")
+    if transport not in TRANSPORTS:
+        raise ValueError(f"{cfg_path}: `transport: {transport}` is not one of {', '.join(TRANSPORTS)}")
     realtime = bool(raw.get("realtime", False))
     devices_file = raw.get("devices_file", f"devices.{site}.yaml")
     devices_path = root / "config" / devices_file
@@ -368,5 +377,6 @@ def load_config(config_path: Path | None = None) -> AppConfig:
         ),
         realtime=realtime,
         snapshot_path=_rooted(raw["snapshot_path"], "") if raw.get("snapshot_path") else None,
+        transport=transport,
         root=root,
     )

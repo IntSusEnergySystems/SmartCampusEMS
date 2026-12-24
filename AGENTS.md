@@ -46,7 +46,10 @@ One cycle: read the buses in parallel → aggregates, alerts → strategy → ov
 | `strategy/`, `signals/` | the site script `step(ems)` and its inputs (prices, simulated house) |
 | `snapshot.py`, `top.py` | the local state file and the `ems-top` console that reads it |
 | `channels.py`, `roles.py`, `catalogue.py` | what a channel is; what a device is for the site (`role:`, `parent:`); both, published for the database |
-| `config.py`, `alerts.py`, `spool.py`, `transport/` | site files, alerts, offline buffer, MQTT |
+| `config.py`, `alerts.py`, `spool.py` | site files, alerts, offline buffer |
+| `transport/` | where data goes and commands come from: MQTT, or `local` (this computer) |
+| `local_store.py`, `sqlite/`, `status_page.py` | a site on one computer: storage, averages, read-only page |
+| `s7.py` | S7 client, for `drivers/logo_s7.py` |
 
 On the web side, `web/includes/ems_web.php` reads what each site shows from
 `web.<site>.yaml` ([docs/web_config.md](docs/web_config.md)); no file of `src/` or `web/`

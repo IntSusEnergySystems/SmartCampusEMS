@@ -16,6 +16,7 @@ from smartcampus_ems.drivers import (  # noqa: E402,F401  isort: skip
     eem_ma371,
     eniris_api,
     eniris_local,
+    logo_s7,
     modbus_map,
     sigen_hybrid,
     sma_tripower,

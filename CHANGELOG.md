@@ -5,6 +5,20 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- **A site on one computer**: `transport: local` in `config.yaml` keeps readings, averages
+  (15 min, 1 h, 1 day), alerts, names and the command queue in SQLite files, without broker,
+  server or `paho-mqtt`. The default stays `mqtt`. [docs/local_site.md](docs/local_site.md).
+- Read-only **status page** for such a site: `python -m smartcampus_ems.status_page`.
+- Device type **`logo_s7`**: Siemens LOGO! 8 over S7; RTD temperatures, digital inputs, and
+  the relays listed in `outputs` as controls of kind `switch`.
+
+### Production impact
+- DB migrations: none. Bridge: none. Web: none. Site changes: none.
+- Edge: nothing changes for a site without `transport:`; no need to update B49 and B52 for this.
+- The house: replaces its own start-up module, driver, storage and page. Its databases are
+  kept and completed at the first start. The modes of a relay are `on` and `off`.
+
 ## 1.6.1 — 2026-12-24
 
 ### Changed

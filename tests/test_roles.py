@@ -80,6 +80,8 @@ class TableTest(unittest.TestCase):
         for name, cls in DRIVER_TYPES.items():
             if name == "modbus_map":
                 continue            # its roles are in the map, checked when it is read
+            if name == "logo_s7":
+                continue            # temperatures and relays: it measures no power
             self.assertTrue(cls.ROLE_CHANNELS, name)
             for role, (channel, sign) in cls.ROLE_CHANNELS.items():
                 with self.subTest(driver=name, role=role):
