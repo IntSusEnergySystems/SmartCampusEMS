@@ -1,14 +1,21 @@
-"""Status page of a site with ``transport: local`` (read-only):
+"""The pages of a site with ``transport: local``:
 
-    python -m smartcampus_ems.status_page [--port 8080]
+    python -m smartcampus_ems.status_page [--port 8080] [--control]
 
     /                                     readings, active alerts, curves
     /api/state                            latest value of every channel, active alerts
     /api/series?device=&channel=&hours=   averaged curve (about 600 points at most)
 
+and only with --control (local_control.py):
+
+    /commande                             the control page
+    /api/control                          controls, what holds them, last orders
+    POST /api/order, /api/cancel          queue an order, withdraw a waiting one
+
 Listens on 127.0.0.1 only and has no login: reach it through SSH
-(``ssh -L 8080:127.0.0.1:8080 <computer>``). It reads ``data/history.sqlite`` and
-never talks to a device nor to the EMS, which runs in another process.
+(``ssh -L 8080:127.0.0.1:8080 <computer>``). It reads ``data/history.sqlite``, adds
+orders to ``data/control.sqlite``, and never talks to a device nor to the EMS, which
+runs in another process.
 """
 
 from __future__ import annotations
@@ -25,6 +32,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from smartcampus_ems.config import AppConfig, load_config
+from smartcampus_ems.local_control import LocalControl, OrderRefused
 from smartcampus_ems.local_store import TIERS
 
 log = logging.getLogger("smartcampus_ems.status_page")
@@ -32,6 +40,10 @@ log = logging.getLogger("smartcampus_ems.status_page")
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_HOURS = 24 * 366
 POINTS = 600
+MAX_BODY = 4096
+FILES = {"/": ("status.html", "text/html"), "/page.css": ("page.css", "text/css"),
+         "/page.js": ("page.js", "text/javascript")}
+CONTROL_FILES = {"/commande": ("control.html", "text/html")}
 
 
 def _epoch(column: str) -> str:
@@ -42,7 +54,7 @@ def open_history(root: Path) -> sqlite3.Connection:
     return sqlite3.connect(f"file:{root / 'data' / 'history.sqlite'}?mode=ro", uri=True, timeout=5)
 
 
-def state(conn: sqlite3.Connection, config: AppConfig) -> dict[str, Any]:
+def state(conn: sqlite3.Connection, config: AppConfig, control: bool = False) -> dict[str, Any]:
     rows = conn.execute(
         f"SELECT l.device, COALESCE(d.name, l.device), l.channel, c.label, {_epoch('l.ts')}, l.value, c.unit"
         " FROM ems_latest l"
@@ -56,6 +68,7 @@ def state(conn: sqlite3.Connection, config: AppConfig) -> dict[str, Any]:
         "site": config.site,
         "now": int(time.time()),
         "poll_s": config.poll_interval_s,
+        "control": control,
         "readings": [
             {"device": d, "device_label": name, "channel": c, "label": label or "", "ts": ts, "value": v, "unit": u or ""}
             for d, name, c, label, ts, v, u in rows
@@ -85,15 +98,21 @@ class Handler(BaseHTTPRequestHandler):
     timeout = 20
     config: AppConfig
     root: Path
+    control: LocalControl | None = None         # None: read-only
 
     def do_GET(self) -> None:  # noqa: N802
         url = urlsplit(self.path)
         try:
-            if url.path == "/":
-                self._send(200, (STATIC / "status.html").read_bytes(), "text/html; charset=utf-8")
+            files = FILES | (CONTROL_FILES if self.control else {})
+            if url.path in files:
+                name, kind = files[url.path]
+                self._send(200, (STATIC / name).read_bytes(), f"{kind}; charset=utf-8")
             elif url.path == "/api/state":
                 with closing(open_history(self.root)) as conn:
-                    self._json(200, state(conn, self.config))
+                    self._json(200, state(conn, self.config, self.control is not None))
+            elif url.path == "/api/control" and self.control:
+                with closing(open_history(self.root)) as conn:
+                    self._json(200, self.control.describe(conn))
             elif url.path == "/api/series":
                 query = {k: v[0] for k, v in parse_qs(url.query).items()}
                 try:
@@ -112,6 +131,46 @@ class Handler(BaseHTTPRequestHandler):
         except sqlite3.Error as exc:
             self._json(503, {"error": f"history unavailable: {exc}"})
 
+    def do_POST(self) -> None:  # noqa: N802
+        self.close_connection = True            # whatever is left of a refused body
+        if self.control is None or self.path not in ("/api/order", "/api/cancel"):
+            self._json(404, {"error": "not found"})
+            return
+        if not self._from_our_page():
+            self._json(403, {"error": "ordre refusé : il ne vient pas de cette page"})
+            return
+        try:
+            size = int(self.headers.get("Content-Length") or 0)
+            if not 0 < size <= MAX_BODY:
+                raise ValueError
+            body = json.loads(self.rfile.read(size))
+            if not isinstance(body, dict):
+                raise ValueError
+        except ValueError:                      # JSON and UTF-8 errors too
+            self._json(400, {"error": "ordre illisible"})
+            return
+        try:
+            if self.path == "/api/cancel":
+                self.control.cancel(body.get("id"))
+                self._json(200, {"ok": True})
+            else:
+                with closing(open_history(self.root)) as conn:
+                    self._json(200, {"id": self.control.order(body, conn)})
+        except OrderRefused as exc:
+            self._json(400, {"error": str(exc)})
+        except sqlite3.Error as exc:
+            self._json(503, {"error": f"base indisponible : {exc}"})
+
+    def _from_our_page(self) -> bool:
+        """Without a login, any web site open in the same browser could try to send
+        orders here. The header needs our agreement across sites (never given), the
+        origin must be ours, and the name used must be this computer's: a foreign name
+        made to point here is refused. The port may differ (SSH tunnel)."""
+        host = self.headers.get("Host") or ""
+        return (self.headers.get("X-Requested-With") == "XMLHttpRequest"
+                and host.split(":")[0] in ("127.0.0.1", "localhost")
+                and self.headers.get("Origin") in (None, f"http://{host}"))
+
     def _json(self, code: int, body: dict[str, Any]) -> None:
         self._send(code, json.dumps(body).encode(), "application/json")
 
@@ -121,6 +180,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(body)
 
@@ -128,18 +188,21 @@ class Handler(BaseHTTPRequestHandler):
         log.debug(fmt, *args)
 
 
-def make_server(config: AppConfig, port: int) -> ThreadingHTTPServer:
-    handler = type("BoundHandler", (Handler,), {"config": config, "root": config.root})
+def make_server(config: AppConfig, port: int, control: bool = False) -> ThreadingHTTPServer:
+    handler = type("BoundHandler", (Handler,), {
+        "config": config, "root": config.root, "control": LocalControl(config) if control else None})
     return ThreadingHTTPServer(("127.0.0.1", port), handler)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Status page of a site that runs on one computer (read-only).")
+    parser = argparse.ArgumentParser(description="Pages of a site that runs on one computer.")
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--control", action="store_true", help="also serve the control page (default: read-only)")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s [%(name)s] %(message)s")
-    with make_server(load_config(), args.port) as server:
-        log.info("status page on http://127.0.0.1:%d/", args.port)
+    with make_server(load_config(), args.port, args.control) as server:
+        log.info("status page on http://127.0.0.1:%d/ (%s)", args.port,
+                 "with control" if args.control else "read-only")
         server.serve_forever()
 
 

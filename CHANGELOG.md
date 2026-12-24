@@ -5,6 +5,20 @@ migrations, edge restart, bridge update, web change, site changes required.
 
 ## Unreleased
 
+### Added
+- **Control page for a site on one computer**: `python -m smartcampus_ems.status_page --control`
+  adds the page « Commande »: powers, switches, temperatures and modes, held for a time or until
+  further notice, now or planned, given back, automatic or manual, with the list of the orders.
+  Off by default. [docs/local_site.md](docs/local_site.md).
+
+### Changed
+- The status page shows whole watts and percents without a decimal.
+
+### Production impact
+- DB migrations: none. Bridge: none. Web: none. Site changes: none.
+- Edge: nothing for B49 and B52. The house stays read-only until its service is started with
+  `--control` and a device has a `control:` block.
+
 ## 1.7.0 — 2026-12-24
 
 ### Added

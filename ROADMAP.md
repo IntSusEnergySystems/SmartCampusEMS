@@ -709,10 +709,11 @@ the next one waits for a full interval, so one gap can last up to two minutes. H
 | Step | Content | State |
 |---|---|---|
 | E1 | `transport: local`, SQLite store with averages, LOGO! driver, read-only status page ([local_site.md](docs/local_site.md)) | done (1.7.0) |
-| E2 | control from a page: the Python web backend (the owner chooses: the pages of the campus, or pages of the house's own) | open, ask first |
+| E2 | control page of the local site, its own (owner's choice of 2026-12-24, not the campus pages) | in 1.8.0; not used by the house yet: it has nothing to control |
 | E3 | zone thermostats | open |
 | E4 | heartbeat output and systemd watchdog | open; needed before a relay is driven |
-| E5 | script versions and daily statistics in SQLite | open, with E2 |
+| E5 | script editor and versions, daily statistics, in SQLite; the views « Vue d'ensemble » and « Zones » come with the devices and with E3 | open |
+| E6 | a login, before the pages are opened to the local network | open |
 
 The house (a private site: heat pump, Siemens LOGO! controllers, thermostats,
 consumption meters on RS485, part of the B49 equipment) runs everything on one
@@ -724,7 +725,7 @@ on B49/B52, each with its tests:
 |---|---|
 | `LocalTransport`: commands from a local SQLite queue instead of MQTT | same command-flow tests as MQTT, run against both transports |
 | SQLite store: readings, rollups, alerts, daily stats, commands, script versions; schema in `src/smartcampus_ems/sqlite/` with the same table and column names as MySQL | T-SQL-SQLITE: every SQLite column exists in the MySQL snapshot with a compatible type; rollups give the same numbers as `server/rollup.py` on the same data |
-| Python web backend serving the same four API files and pages (`ThreadingHTTPServer`, fixed routes) | the B5 contract tests run against both backends, and `web_snapshot.py pair` between them shows 0 differences |
+| Pages of the local site, its own, on `ThreadingHTTPServer` with fixed routes (the plan of serving the campus pages from Python was dropped on 2026-12-24) | orders accepted and refused, orders from another web site, page to device and back |
 | S7 bus and LOGO! driver | replay of recorded S7 reads; a fake LOGO! for write tests |
 | Zone thermostats (hysteresis, minimum on/off times, sensor out of range → zone open) | scenario tests with a fake clock |
 | Heartbeat output and systemd watchdog (`sd_notify`) | heartbeat keeps its 60 s period whatever the cycle rate |
@@ -743,6 +744,16 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
   `engage` and `rest` go. No relay is configured anywhere yet.
 - The store and the transport have their own tests, with the cases of the bridge (overdue
   commands, alerts, catalogue), rather than one command-flow test run on both transports.
+
+**E2, decisions of 2026-12-24:**
+- The page is off unless the server is started with `--control`, and shows only what has a
+  `control:` block: two deliberate steps before anything can be driven from a browser.
+- Same registry blocks, mode words and meaning of 0 as the campus pages; the bounds are
+  checked by the page and the modes again by the EMS.
+- No login while it listens on 127.0.0.1 only; orders need the page's own header and origin,
+  and a local host name, so that another web site cannot send one.
+- An order for a control under automatic control is refused: the EMS would answer « done »
+  and keep the setpoint asleep.
 
 **`ems-top`, decisions of 2026-12-23** (specification: the house's software page, § 9.6):
 - Off unless `snapshot_path:` is set, on every site.
@@ -882,6 +893,7 @@ R2 (buses) comes first: the house needs one thread per RS485 line.
 | T-R3-grep | no site name in `src/` or `web/` | local, CI | every commit | R3 |
 | T-DEMO | demo site end to end: simulated devices, collector, broker, bridge, MySQL, PHP, drawn pages, a setpoint and back | CI | every commit | R3 |
 | T-LOCAL | a site on one computer: store, averages, queue, transport; then the real processes on a fake LOGO!, without the MQTT library | local, CI | every commit | E1 |
+| T-LOCAL-CTRL | orders from the local page: accepted, refused, from another web site, page to simulated device and back | local, CI | every commit | E2 |
 | T-SQL-SQLITE | every SQLite column exists in the MySQL snapshot with a compatible type | local, CI | every commit | E1 |
 | T-ROLLUP | averages of a local site same as `server/rollup.py` on the same readings | CI (MySQL) | every commit | E1 |
 | T-LOGO | LOGO! driver on a fake LOGO!, with values real bases answered | local, CI | every commit | E1 |

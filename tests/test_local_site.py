@@ -103,7 +103,7 @@ class LocalSiteTest(unittest.TestCase):
     def test_readings_commands_page_and_console(self) -> None:
         ems = self.start("smartcampus_ems")
         wait_for(lambda: (self.root / "data" / "history.sqlite").exists())
-        self.start("smartcampus_ems.status_page", "--port", str(self.web_port))
+        self.start("smartcampus_ems.status_page", "--control", "--port", str(self.web_port))
         state = wait_for(lambda: (s := self.get("/api/state"))["readings"] and s)
 
         shown = {(r["device"], r["channel"]): r for r in state["readings"]}
@@ -131,7 +131,14 @@ class LocalSiteTest(unittest.TestCase):
         wait_for(lambda: self.status(on)[0] == "done")
         refused_id = self.order("on", "q3")         # not in `outputs`
         wait_for(lambda: self.status(refused_id)[0] == "failed")
-        off = self.order("none", "q2")
+        # Given back from the page; the relay nobody declared is not on it.
+        self.assertEqual([(c["label"], c["held"]["mode"]) for c in self.get("/api/control")["controls"]],
+                         [("Circulateur", "on")])
+        order = urllib.request.Request(
+            f"http://127.0.0.1:{self.web_port}/api/order", headers={"X-Requested-With": "XMLHttpRequest"},
+            data=json.dumps({"device": "base1", "control": "q2", "mode": "none"}).encode())
+        with urllib.request.urlopen(order, timeout=5) as reply:
+            off = json.load(reply)["id"]
         wait_for(lambda: self.status(off)[0] == "done")
         wait_for(lambda: self.logo.memory[1064] == 0b100)
 

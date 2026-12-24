@@ -48,7 +48,7 @@ One cycle: read the buses in parallel → aggregates, alerts → strategy → ov
 | `channels.py`, `roles.py`, `catalogue.py` | what a channel is; what a device is for the site (`role:`, `parent:`); both, published for the database |
 | `config.py`, `alerts.py`, `spool.py` | site files, alerts, offline buffer |
 | `transport/` | where data goes and commands come from: MQTT, or `local` (this computer) |
-| `local_store.py`, `sqlite/`, `status_page.py` | a site on one computer: storage, averages, read-only page |
+| `local_store.py`, `sqlite/`, `status_page.py`, `local_control.py`, `static/` | a site on one computer: storage, averages, pages, orders |
 | `s7.py` | S7 client, for `drivers/logo_s7.py` |
 
 On the web side, `web/includes/ems_web.php` reads what each site shows from

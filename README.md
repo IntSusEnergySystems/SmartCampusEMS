@@ -53,8 +53,8 @@ runs since 2026-12-23 (reading only). What is released, deployed and next: top o
   their PHP API over MySQL. A host site provides the database access and its own
   extras through a small adapter ([docs/hosting.md](docs/hosting.md)).
 
-A site can also run on one small computer, with SQLite files and a read-only
-status page instead of MQTT, MySQL and PHP ([docs/local_site.md](docs/local_site.md)).
+A site can also run on one small computer, with SQLite files and its own
+status and control pages instead of MQTT, MySQL and PHP ([docs/local_site.md](docs/local_site.md)).
 
 ## Layout
 

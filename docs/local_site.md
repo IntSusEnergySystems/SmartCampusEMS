@@ -13,7 +13,7 @@ transport: local          # default: mqtt; no `mqtt:` block needed
 | Process | Command | Reads / writes |
 |---|---|---|
 | EMS | `python3 -m smartcampus_ems` | the devices; writes both files |
-| status page | `python3 -m smartcampus_ems.status_page [--port 8080]` | the history, read-only |
+| pages | `python3 -m smartcampus_ems.status_page [--port 8080] [--control]` | the history, read-only; with `--control`, adds orders to the queue |
 
 Both take the site folder from `SMARTCAMPUS_EMS_ROOT`. Neither needs `paho-mqtt`.
 
@@ -44,6 +44,8 @@ optionally `execute_at` in UTC) is taken within a second; the EMS writes `done` 
 server: an EMS that was stopped must not act on old orders. The commands are those of
 [ems_control.md](ems_control.md); for a relay of a LOGO!, for example:
 
+They come from the control page, or by hand:
+
 ```sql
 INSERT INTO ems_commands (site, device, command, params)
 VALUES ('<site>', '<device>', 'on', '{"control": "q2"}');
@@ -57,6 +59,33 @@ Read-only: last values, active alerts, curves from 6 hours to a year. It listens
 ```bash
 ssh -L 8080:127.0.0.1:8080 <user>@<computer>
 ```
+
+## The control page
+
+« Commande », next to the status page, only when the server is started with `--control`.
+It offers the controls that have a `control:` block in the device registry, with the bounds
+written there ([ems_control.md](ems_control.md), "Other kinds of controls"). For a relay of a LOGO!:
+
+```yaml
+    options:
+      outputs: [2]          # the EMS may drive Q2; without this, no order can reach it
+    control:
+      items:
+        - { id: q2, kind: switch, label: Circulateur, measure: { channel: q2 } }
+```
+
+- An order holds until further notice or for a time, now or from an hour within 7 days.
+  « Rendre la main » lifts it: the EMS, or the program of the device, decides again.
+  « Arrêt » is an order like another: it holds the relay open.
+- On a battery, a negative power discharges and 0 gives the control back (unless
+  `zero: hold`), as on the campus pages. When the measured channel counts the other way,
+  `measure: { scale: -1 }` puts both in the same direction.
+- Under automatic control, the page takes no manual order: switch the control to manual first.
+- The page checks each order and adds it to the queue; the EMS checks it again, applies it
+  and writes the answer, which the page shows. The page process never talks to a device.
+- **No login.** Whoever can open a connection to 127.0.0.1 on that computer can give orders,
+  as could anyone with an account there. Orders sent from another web site open in the same
+  browser are refused. Do not forward the port to a network before a login exists.
 
 ## Example
 

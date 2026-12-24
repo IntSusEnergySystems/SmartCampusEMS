@@ -243,6 +243,23 @@ class CommandQueue(_Database):
                              [(now, r[0]) for r in rows])
         return [{"id": i, "device": d, "command": c, "params": json.loads(p or "{}")} for i, d, c, p in rows]
 
+    def recent(self, site: str, count: int) -> list[dict[str, Any]]:
+        """The orders still waiting, then the last ones, newest first; times in epoch."""
+        with self._transaction() as conn:
+            rows = conn.execute(
+                "SELECT id, device, command, params, status, result, strftime('%s', created_at),"
+                " strftime('%s', execute_at) FROM ems_commands WHERE site = ?"
+                " ORDER BY status = 'pending' DESC, id DESC LIMIT ?", (site, count)).fetchall()
+        return [{"id": i, "device": d, "command": c, "params": json.loads(p or "{}"), "status": s, "result": r or "",
+                 "created": int(created), "at": at and int(at)} for i, d, c, p, s, r, created, at in rows]
+
+    def cancel(self, site: str, command_id: int) -> bool:
+        """False when the EMS already took it."""
+        with self._transaction() as conn:
+            return conn.execute("UPDATE ems_commands SET status = 'cancelled', done_at = ?"
+                                " WHERE id = ? AND site = ? AND status = 'pending'",
+                                (db_time(), command_id, site)).rowcount == 1
+
     def finish(self, command_id: int, status: str, result: str) -> None:
         with self._transaction() as conn:
             conn.execute("UPDATE ems_commands SET status = ?, result = ?, done_at = ? WHERE id = ?",

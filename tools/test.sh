@@ -11,7 +11,11 @@ PYTHONPATH=src python3 -m unittest discover -s tests
 
 echo "==> JavaScript syntax"
 if command -v node >/dev/null; then
-  for f in web/assets/js/*.js; do node --check "$f"; done
+  for f in web/assets/js/*.js src/smartcampus_ems/static/*.js; do node --check "$f"; done
+  # The script written inside each page of a local site.
+  for f in src/smartcampus_ems/static/*.html; do
+    sed -n '/<script>$/,/^<\/script>/p' "$f" | sed '1d;$d' | node --check -
+  done
   echo "ok"
 else
   echo "skipped (node not installed)"

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>EMS</title>
+<link rel="stylesheet" href="/page.css"></head><body><main>
+<header><h1 id="site">EMS</h1><span class="muted" id="when">Chargement…</span></header>
+<nav id="nav"></nav>
+<div id="alerts"></div>
+<div id="controls" class="controls"></div>
+<h2>Ordres</h2>
+<div class="scroll"><table><thead><tr><th>Donné le</th><th>Commande</th><th>Ordre</th><th>État</th><th></th></tr></thead><tbody id="orders"></tbody></table></div>
+</main>
+<script src="/page.js"></script><script>
+'use strict';
+const DURATIONS=[['','jusqu’à nouvel ordre'],[1800,'pendant 30 min'],[3600,'pendant 1 h'],[7200,'pendant 2 h'],[14400,'pendant 4 h'],[28800,'pendant 8 h'],[86400,'pendant 24 h']];
+const STATUS={pending:'en attente',sent:'en cours',done:'fait',failed:'refusé',cancelled:'annulé'};
+const cards=new Map();
+let silent=false;
+const keyOf=c=>c.device+'/'+c.control;
+const localTime=iso=>{const d=new Date(iso);return d.toDateString()===new Date().toDateString()?d.toLocaleTimeString('fr-BE',{hour:'2-digit',minute:'2-digit'}):stamp(d/1000)};
+const word=(c,mode)=>{const x=[...c.choices,...c.actions].find(a=>a.mode===mode);return x?x.label:mode};
+const heldText=(c,h)=>h.value==null?word(c,h.mode):fmt(h.value,c.unit);
+function button(text,onclick,cls){const b=el('button',text,cls);b.type='button';b.onclick=onclick;return b}
+function field(text,input){const l=el('label',text+' ');l.append(input);return l}
+function select(options){const s=el('select');for(const [v,t] of options){const o=el('option',t);o.value=v;s.append(o)}return s}
+
+// A card is built once; only its state changes afterwards, never what is being typed.
+function card(first){
+  let c=first,choice=null,touched=false;
+  const box=el('section',null,'control'),state=el('div',null,'state'),measure=el('div',null,'muted'),said=el('div',null,'said');
+  said.setAttribute('role','status');
+  const title=el('h3',c.label);if(c.device_label!==c.label)title.append(el('span',' · '+c.device_label,'muted'));
+  box.append(title,state,measure);
+  const send=async(body,text)=>{
+    said.className='said';said.textContent='Envoi…';
+    try{const {id}=await post('/api/order',{device:c.device,control:c.control,...body});said.textContent=text;start.value='';follow(id,said)}
+    catch(e){said.className='said bad';said.textContent='Refusé : '+e.message}
+    refresh()};
+
+  const what=el('div',null,'line');let number=null,slider=null;
+  const pick=[];
+  if(c.choices.length)for(const o of c.choices){
+    const b=button(o.label,()=>{choice=o.mode;touched=true;mark()});b.dataset.mode=o.mode;pick.push(b);what.append(b)}
+  else if(c.max>c.min){
+    slider=el('input');slider.type='range';number=el('input');number.type='number';
+    for(const i of [slider,number]){i.min=c.min;i.max=c.max;i.step=c.step;i.setAttribute('aria-label',c.label+' ('+c.unit+')')}
+    slider.oninput=()=>{number.value=slider.value;touched=true};number.oninput=()=>{slider.value=number.value;touched=true};
+    what.append(slider,number,el('span',c.unit,'muted'));
+    if(c.two_way)what.append(el('span',c.zero_releases?'négatif : décharge ; 0 : rendre la main':'négatif : décharge','muted'))}
+  const mark=()=>{for(const b of pick)b.setAttribute('aria-pressed',b.dataset.mode===choice)};
+
+  const howLong=select(DURATIONS),start=el('input');start.type='datetime-local';
+  let soc=null;if(c.soc&&number){soc=el('input');soc.type='number';soc.min=c.soc.min;soc.max=c.soc.max;soc.placeholder='—'}
+  const when=el('div',null,'line');when.append(field('Durée',howLong),field('À partir de',start),el('span','(vide : maintenant)','muted'));
+  if(soc)when.append(field('Arrêt à',soc),el('span','%','muted'));
+
+  const apply=button('Appliquer',()=>{
+    const body={};
+    if(c.choices.length){if(!choice){said.className='said bad';said.textContent='Choisir un état d’abord';return}body.mode=choice}
+    else{if(number.value===''||!number.checkValidity()){said.className='said bad';said.textContent=`Valeur entre ${c.min} et ${c.max} ${c.unit}`;return}body.value=+number.value}
+    if(howLong.value)body.duration_s=+howLong.value;
+    if(start.value)body.at=Math.round(new Date(start.value)/1000);
+    if(soc&&soc.value!=='')body.target_soc=+soc.value;
+    send(body,start.value?'Ordre planifié':'Ordre envoyé')},'go');
+  const release=button('Rendre la main',()=>send({mode:'none'},'Ordre envoyé'));
+  const does=el('div',null,'line');does.append(apply,release);
+  for(const a of c.actions)does.append(button(a.label,()=>send({mode:a.mode},'Ordre envoyé')));
+  const pilot=button('',()=>send({pilot:c.pilot==='auto'?'manual':'auto'},'Ordre envoyé'));does.append(pilot);
+  if(what.children.length)box.append(what,when);else apply.hidden=true;
+  box.append(does,said);
+
+  const update=next=>{
+    c=next;const h=c.held,auto=c.pilot==='auto';
+    state.className='state'+(h?' held':'');
+    state.textContent=h?(h.by_strategy?'Stratégie : ':'Consigne : ')+heldText(c,h)+(h.until?' jusqu’à '+localTime(h.until):''):auto?'Automatique, sans consigne':'Aucune consigne';
+    measure.textContent=c.measure?'Mesuré : '+(c.measure.unit==='code'||(!c.measure.unit&&c.kind==='switch')?(c.measure.value==null?'—':c.measure.value?'en marche':'à l’arrêt'):fmt(c.measure.value,c.measure.unit)):'';
+    if(!touched){
+      if(c.choices.length){choice=h&&c.choices.some(o=>o.mode===h.mode)?h.mode:null;mark()}
+      else if(number){const v=h&&h.value!=null?h.value:c.measure&&c.measure.unit===c.unit?c.measure.value:null;
+        if(v!=null){const n=Math.min(c.max,Math.max(c.min,Math.round(v/c.step)*c.step));number.value=+n.toFixed(2);slider.value=n}}}
+    pilot.hidden=c.pilot==null;pilot.textContent=auto?'Passer en manuel':'Passer en automatique';
+    for(const e of [apply,release,howLong,start,slider,number,soc,...pick])if(e)e.disabled=auto};
+  return {box,update,rest(){touched=false}}}
+
+// Says what became of an order, for as long as the EMS may take to answer.
+async function follow(id,said){
+  for(let i=0;i<15;i++){
+    await new Promise(r=>setTimeout(r,1000));await refresh();
+    const o=lastOrders.find(x=>x.id===id);
+    if(!o||o.status==='pending'&&o.at)return;
+    if(o.status==='done'){said.textContent='Appliqué';for(const c of cards.values())if(c.box.contains(said))c.rest();refresh();return}
+    if(o.status==='failed'){said.className='said bad';said.textContent='Refusé : '+o.result;return}
+  }
+  said.className='said bad';said.textContent='Pas de réponse de l’EMS : l’ordre est abandonné s’il n’est pas pris dans les 10 minutes'}
+
+let lastOrders=[];
+function orderRow(o,controls){
+  const c=controls.find(x=>x.device===o.device&&(x.control===(o.params.control||'')||!o.params.control)),p=o.params,tr=el('tr');
+  let text=o.command==='none'?'Rendre la main':o.command==='pilot'?(p.pilot==='auto'?'Passer en automatique':'Passer en manuel')
+    :p.value==null?(c?word(c,o.command):o.command):(o.command==='discharge'?'−':'')+fmt(p.value,c?c.unit:'');
+  if(p.duration_s)text+=(DURATIONS.find(d=>d[0]===p.duration_s)||[0,'pendant '+Math.round(p.duration_s/60)+' min'])[1].replace(/^/,' ');
+  if(p.target_soc!=null)text+=`, arrêt à ${p.target_soc} %`;
+  if(o.at)text+=' — le '+stamp(o.at);
+  const last=el('td');
+  if(o.status==='pending')last.append(button('Annuler',async()=>{try{await post('/api/cancel',{id:o.id})}catch(e){alert(e.message)}refresh()}));
+  const status=el('td',STATUS[o.status]||o.status);if(o.status==='failed')status.append(el('div',o.result,'bad'));
+  tr.append(el('td',stamp(o.created)),el('td',c?c.label:o.device),el('td',text),status,last);return tr}
+
+async function refresh(){
+  let state,data;
+  try{[state,data]=await Promise.all([get('/api/state'),get('/api/control')])}catch(e){$('when').textContent='EMS injoignable : '+e.message;return}
+  heading(state,'/commande');lastOrders=data.orders;
+  const newest=Math.max(0,...state.readings.map(r=>r.ts)),age=state.now-newest;
+  silent=age>3*state.poll_s;
+  $('when').textContent=newest?'Dernière mesure il y a '+ago(Math.max(0,age)):'Aucune mesure';
+  $('alerts').replaceChildren(...(silent?[el('div','⚠ L’EMS ne donne plus de mesure : un ordre pourrait ne pas être pris','alert')]:[]),
+    ...state.alerts.map(a=>el('div','⚠ '+a.message+' (depuis le '+stamp(a.since)+')','alert')));
+  for(const c of data.controls){
+    if(!cards.has(keyOf(c))){const k=card(c);cards.set(keyOf(c),k);$('controls').append(k.box)}
+    cards.get(keyOf(c)).update(c)}
+  if(!data.controls.length)$('controls').replaceChildren(el('p','Rien à commander : aucun appareil n’a de bloc « control: » dans le registre du site.','muted'));
+  $('orders').replaceChildren(...data.orders.map(o=>orderRow(o,data.controls)));
+}
+refresh();setInterval(refresh,10000);
+</script></body></html>

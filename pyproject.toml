@@ -21,7 +21,7 @@ server = ["PyMySQL>=1.1,<2"]
 version = { attr = "smartcampus_ems.__version__" }
 
 [tool.setuptools.package-data]
-smartcampus_ems = ["maps/*.yaml", "sqlite/*.sql", "static/*.html"]
+smartcampus_ems = ["maps/*.yaml", "sqlite/*.sql", "static/*"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

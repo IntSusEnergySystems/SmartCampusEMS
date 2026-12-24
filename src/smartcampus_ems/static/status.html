@@ -2,54 +2,22 @@
 <html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>EMS</title>
-<style>
-:root{color-scheme:light;--bg:#f6f7f9;--surface:#fff;--text:#191919;--muted:#666;--line:#e1e4e8;--series:#257de0;--warn:#8a5a00;--warnbg:#fff3d6}
-@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101112;--surface:#191919;--text:#efefef;--muted:#9c9c9c;--line:#333;--series:#338ced;--warn:#f2c265;--warnbg:#3a2c08}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:24px 16px 60px}
-header{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:baseline;justify-content:space-between}
-h1{font-size:1.4em;margin:0}h2{font-size:1.05em;margin:28px 0 10px}
-.muted{color:var(--muted);font-size:.88em}
-.alert{background:var(--warnbg);color:var(--warn);border-radius:8px;padding:10px 14px;margin-top:12px}
-table{width:100%;border-collapse:collapse;background:var(--surface);border:1px solid var(--line)}
-th,td{padding:8px 12px;text-align:left;border-bottom:1px solid var(--line)}
-th{font-size:.85em;color:var(--muted);font-weight:600}
-td.num{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}th.num{text-align:right}
-tr.old td{color:var(--muted);font-weight:400}
-.ranges{display:flex;gap:6px}
-button{font:inherit;font-size:.88em;padding:4px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);color:var(--text);cursor:pointer}
-button[aria-pressed=true]{border-color:var(--series);box-shadow:inset 0 0 0 1px var(--series)}
-.bar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
-#charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:14px}
-.chart{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:12px;position:relative}
-.chart h3{font-size:.95em;margin:0 0 4px;font-weight:600}
-.chart svg{display:block;width:100%;height:auto;touch-action:pan-y}
-.chart text{fill:var(--muted);font-size:11px}
-.tip{position:absolute;pointer-events:none;background:var(--text);color:var(--surface);font-size:.8em;padding:3px 8px;border-radius:5px;white-space:nowrap;transform:translate(-50%,0)}
-</style></head><body><main>
+<link rel="stylesheet" href="/page.css"></head><body><main>
 <header><h1 id="site">EMS</h1><span class="muted" id="when">Chargement…</span></header>
+<nav id="nav"></nav>
 <div id="alerts"></div>
 <h2>Mesures</h2>
 <table><thead><tr><th>Mesure</th><th>Appareil</th><th class="num">Valeur</th><th>Dernier relevé</th></tr></thead><tbody id="rows"></tbody></table>
 <div class="bar"><h2>Courbes</h2><div class="ranges" id="ranges"></div></div>
 <div id="charts"></div>
-</main><script>
+</main>
+<script src="/page.js"></script><script>
 'use strict';
-const NS='http://www.w3.org/2000/svg', RANGES=[[6,'6 h'],[24,'24 h'],[168,'7 j'],[720,'30 j'],[8760,'1 an']];
+const RANGES=[[6,'6 h'],[24,'24 h'],[168,'7 j'],[720,'30 j'],[8760,'1 an']];
 let hours=24, state=null;
-const $=id=>document.getElementById(id);
-function el(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e}
-function svg(tag,attrs,text){const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(text!=null)e.textContent=text;return e}
-const nameOf=r=>r.label||r.channel;
-const fmt=(v,unit)=>v==null?'—':v.toLocaleString('fr-BE',{maximumFractionDigits:2,minimumFractionDigits:unit?1:0})+(unit?' '+unit:'');
-const ago=s=>s<90?s+' s':s<5400?Math.round(s/60)+' min':s<172800?Math.round(s/3600)+' h':Math.round(s/86400)+' j';
-const stamp=t=>new Date(t*1000).toLocaleString('fr-BE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
-async function get(url){const r=await fetch(url);const b=await r.json();if(!r.ok)throw new Error(b.error||r.status);return b}
-
 async function refresh(){
   try{state=await get('/api/state')}catch(e){$('when').textContent='EMS injoignable : '+e.message;return}
-  $('site').textContent=document.title=state.site+' — EMS';
+  heading(state,'/');
   const newest=Math.max(0,...state.readings.map(r=>r.ts));
   $('when').textContent=newest?'Dernière mesure il y a '+ago(state.now-newest):'Aucune mesure : aucune sonde vue';
   $('alerts').replaceChildren(...state.alerts.map(a=>el('div','⚠ '+a.message+' (depuis le '+stamp(a.since)+')','alert')));

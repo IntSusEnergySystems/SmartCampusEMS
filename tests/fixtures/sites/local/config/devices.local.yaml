@@ -9,6 +9,9 @@ devices:
       rtd: [1, 2, 3]
       sensors: { am1: { label: Ballon tampon, offset: 0.5 } }
       outputs: [2]
+    control:                      # what the control page offers (status_page --control)
+      items:
+        - { id: q2, kind: switch, label: Circulateur, measure: { channel: q2 } }
   - { dkey: base2, type: logo_s7, label: Base 2, ip: 127.0.0.1, port: 102, options: { rtd: [8] } }
 
 alerts:
